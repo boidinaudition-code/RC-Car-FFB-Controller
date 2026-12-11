@@ -70,3 +70,9 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] Reproduire les 42 replays comparatifs, 34 assertions et stress 9000 ticks de tests/fixtures/profiles ; conserver références du point 6.
 - [ ] Vérifier changements de profil désarmé, résolution DIRTY, limites globales et calibration indépendantes ; courbes linéaires uniquement, aucun reverse.
 - [ ] Qualifier sur banc les trois profils à faible force, puis roulage propriétaire après portes validées. Documenter saturation, réponse et résolution HID, arrêter sur oscillation ; ne pas relever le cap pour corriger. Voir driving-profiles.md.
+
+## Complément calibration v1
+- [ ] Reproduire 43 calculs et 10 vecteurs binaires de tests/fixtures/calibration/v1.json, exécuter 38 oracles comportementaux, vérifier limites i32 et CRC, identité et invalidation durable.
+- [ ] DEV-08 : santé USB, capture stable réelle, plage/sens et axes/pédales indépendants, arrêt FFB et coupure 24 V, aucune force en assistant passif.
+- [ ] DEV-21 : moteur déconnecté, identifier servo/ESC, mesurer neutre, butées et mode, NC et perte PWM/5 V ; calibration IMU six orientations, warm-up, sens, qualité. Qualifier lease de banc avant tout essai actif. Aucun PWM brut radio.
+- [ ] Première mise en service : réparation isolée sans masquer FAILSAFE, aucun ARM/RUN, aucun réarmement automatique. Procédures et preuves dans calibration.md ; aucune validation physique effectuée par cet ajout.
