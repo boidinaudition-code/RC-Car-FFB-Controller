@@ -45,7 +45,7 @@
       "phase": "S0",
       "goal": "Relire et geler docs/contracts.md v2 et tests/fixtures/contracts/v2.json : types natifs, radio/UART, sessions, ARM_PENDING/RUN, STOP/DISARM, unités, états, erreurs, délais, événements, validité USB et configuration. Vérifier tailles, CRC/COBS et vecteurs ; résoudre ambiguïtés résiduelles et ownership avant parallélisation. Publier les types communs C++17 indépendants du matériel.",
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
-      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1.",
+      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
@@ -160,7 +160,7 @@
       "phase": "S1",
       "goal": "Implémenter modèle pur de centrage, amortissement, latéral, lacet et texture, unités et filtres selon force-feedback.md. Saturation, dt réel et données non finies ; pas de correction active du servo.",
       "deliverables": "components/ffb_model/, tests/native/ffb_model/",
-      "acceptance": "Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport.",
+      "acceptance": "Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Filtrage, unités, signe, dynamique et stabilité."
@@ -193,7 +193,7 @@
       "phase": "S2",
       "goal": "Interface de sortie testable avec backend factice par défaut ; backend PWM S3 GPIO4 servo, GPIO5 ESC, GPIO6 arrêt NC, GPIO7 LED et GPIO10 activation buffer optionnel. Profil ESC/servo conditionné à calibration réelle. Frein prioritaire ; pas de marche arrière MVP ; aucun armement en configuration usine.",
       "deliverables": "firmware/car/components/actuators/, tests/native/actuators/",
-      "acceptance": "Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté.",
+      "acceptance": "Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté. Appliquer indépendamment le cap local et refuser calibration absente selon config/parameters.json ; frein NEUTRAL_ONLY tant que mode actif sans reverse non qualifié.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Compatibilité ESC inconnue, limites et sorties sûres."
@@ -245,7 +245,7 @@
       "phase": "S1",
       "goal": "Calibration axes, profils bornés, version/CRC, défauts prudents, sauvegarde transactionnelle et écriture limitée. Pas de persistance d'armement.",
       "deliverables": "firmware/station-s3/components/settings/, tests/native/settings/",
-      "acceptance": "Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md).",
+      "acceptance": "Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md). Centraliser registre config/parameters.json et règles docs/parameters.md ; exécuter oracles de tests/fixtures/parameters/scenarios-v1.json, persistance par propriétaire et profil, DIRTY, commit asynchrone, restauration et OFF au boot/FAILSAFE.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Persistance transactionnelle et bornes."
@@ -262,7 +262,7 @@
       "phase": "S2",
       "goal": "Machine d'états UX v0.2 selon ui-preview.md : cycle D-pad horizontal, sélection verticale, molette, Enter, Rond/Triangle ; profils/calibration désarmé ; priorité GT STOP, palette gauche deadman, SELECT désarmement, Carré FFB OFF ; START maintenu ~1 s et interverrouillages. Pas de pilotage via tactile.",
       "deliverables": "firmware/station-s3/components/menu/, tests/native/menu/",
-      "acceptance": "Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md.",
+      "acceptance": "Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Événements HID et priorité des commandes de sécurité."
@@ -278,7 +278,7 @@
       "phase": "S1",
       "goal": "Écran paysage 320×240, page conduite, réglages, diagnostic/calibration, télémétrie ; rendu sur snapshots synthétiques. Driver TFT exact à confirmer selon révision ; mémoire bornée.",
       "deliverables": "firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md",
-      "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240.",
+      "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240. Afficher les réglages et valeurs confirmées conformément à docs/parameters.md ; luminosité minimale qualifiée sans extinction, aucun calcul de sécurité sur CYD.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Mémoire limitée, pilote écran et lisibilité."
