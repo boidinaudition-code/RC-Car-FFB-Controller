@@ -37,6 +37,7 @@ flowchart LR
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
 | [Contrats logiciels v2](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v2.json) |
+| [Simulation système](docs/simulation.md) | Banc virtuel, 25 scénarios exécutés sur référence abstraite ; [résultats](tests/fixtures/system/v1.json) |
 | [Assistant de calibration](docs/calibration.md) | Volant, pédales, servo, ESC, IMU, stockage et [oracles](tests/fixtures/calibration/v1.json) |
 | [Profils et courbes](docs/driving-profiles.md) | SOFT, ROUTE, TERRE ajustés sur 42 replays ; [comparaison](tests/fixtures/profiles/comparison-v1.json), courbes linéaires MVP |
 | [Modèle FFB v1](docs/force-feedback.md) | Chaîne IMU, effets, protections et [traces synthétiques](tests/fixtures/ffb/model-v1.json) |
