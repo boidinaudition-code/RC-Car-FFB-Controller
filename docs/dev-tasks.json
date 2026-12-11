@@ -109,7 +109,7 @@
       "phase": "S1",
       "goal": "Écrire décodeur propre au modèle, fixtures de référence DFGT Control avec provenance, axes calibrés, D-pad, molette, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.",
       "deliverables": "firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/",
-      "acceptance": "Rapports incomplets/inconnus invalidés ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Décoder tous les boutons UX v0.2, notamment GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08.",
+      "acceptance": "Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Confirmer la couverture GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Format HID spécifique et ambiguïtés de représentation."
@@ -142,7 +142,7 @@
         "DEV-07"
       ],
       "phase": "G1",
-      "goal": "Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.",
+      "goal": "Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; valider GT, START/SELECT, palette gauche et combinaisons, ergonomie sur débattement autorisé selon ui-preview.md ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.",
       "deliverables": "tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées",
       "acceptance": "Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi. Confirmer GT STOP, palette gauche deadman et combinaisons, maintien sur débattement autorisé, accès STOP ; bloquer si non valide et soumettre remappage au propriétaire.",
       "human_gate": true,
@@ -260,9 +260,9 @@
         "DEV-14"
       ],
       "phase": "S2",
-      "goal": "Machine d'états UX v0.2 (docs/ui-preview.md) : cycle horizontal D-pad, sélection verticale, molette/Enter, Rond annule, Triangle accueil, profils/calibration désarmé. START maintenu ~1 s, SELECT désarmement, GT STOP, palette gauche deadman, Carré FFB OFF prioritaire. Pas de tactile.",
+      "goal": "Machine d'états UX v0.2 selon ui-preview.md : cycle D-pad horizontal, sélection verticale, molette, Enter, Rond/Triangle ; profils/calibration désarmé ; priorité GT STOP, palette gauche deadman, SELECT désarmement, Carré FFB OFF ; START maintenu ~1 s et interverrouillages. Pas de pilotage via tactile.",
       "deliverables": "firmware/station-s3/components/menu/, tests/native/menu/",
-      "acceptance": "Tester cycle/rebouclage et deux pages armé, édition verrouillée, annulation et retour accueil, priorité STOP/deadman/SELECT/Carré, START maintien/relâchement et interverrouillages, appuis simultanés, aucune hausse armé et réactivation FFB uniquement désarmé selon docs/ui-preview.md.",
+      "acceptance": "Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Événements HID et priorité des commandes de sécurité."
@@ -295,7 +295,7 @@
       "phase": "S2",
       "goal": "Assembler UART CYD (GPIO27 TX, GPIO22 RX, à confirmer sur révision) vers station S3 (GPIO17 TX, GPIO18 RX), parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.",
       "deliverables": "firmware/dashboard-cyd/main/, tests/integration/dashboard/",
-      "acceptance": "Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu. Tester absence de fausse confirmation, fraîcheur et heartbeat lié au rendu selon docs/ui-preview.md.",
+      "acceptance": "Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu. Tester la fraîcheur des données selon docs/ui-preview.md.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "UART asynchrone, rendu et santé de l'interface."
