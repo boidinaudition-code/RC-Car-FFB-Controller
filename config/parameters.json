@@ -484,7 +484,7 @@
         "wheel_velocity_s_inv": 4,
         "ay_m_s2": 5,
         "yaw_rad_s": 3,
-        "road_m_s2": 10
+        "road_m_s2": 5
       },
       "activity": {
         "ax_ay_on_m_s2": 0.65,
@@ -505,7 +505,8 @@
       "telemetry_fade_start_ms": 40,
       "telemetry_fade_end_ms": 100,
       "output_slew_per_s": 1.5,
-      "quantization": "truncate_toward_zero_then_integer_clamp"
+      "quantization": "truncate_toward_zero_then_integer_clamp",
+      "slew_policy": "magnitude_increase_only; immediate_decrease; sign_change_from_zero"
     }
   }
 }
