@@ -91,3 +91,11 @@ Registre vivant : ajouter date, source, décision, impact, tests et approbation 
 | 14 | Inchangé, DEV-01 et décision licence |
 
 Les 21 vecteurs synthétiques ont été générés avec deux formulations CRC concordantes, COBS vérifié en aller-retour ; aucun codec firmware, test de machine d'états ou test matériel exécuté. La revue DEV-02 reste une condition du gel d'implémentation.
+
+## Arbitrages point 4 — matrice de sécurité, 11/12/2026
+
+[Spécification](safety-matrix.md) et [69 oracles synthétiques](../tests/fixtures/safety/scenarios-v1.json). OPEN-07 est désormais spécifié (17 bits, priorité de Reason, délais inclusifs, états et réactions multiples) ; implémentation et revue restent DEV-02/04/20/22. OPEN-01/02/04/10 complétés par la récupération séquentielle V puis S, l'invalidation session à l'arrêt, l'état inconnu après perte et l'interdiction de présumer l'arrêt mécanique.
+
+Arbitrages de conception à vérifier par le propriétaire/QA : délai expiré prioritaire sur une trame reçue au même instant ; déplacement physique des axes pendant ARM_PENDING annule ARM ; Carré + START refuse ARM pour ce maintien, Carré seul autorise conduite sans FFB ; aucune reprise FFB implicite ; neutralité station vérifiée avant plafond accélération ; véhicule récupère sur 500 ms de commandes neutres dans une nouvelle session avant station ; START relâché vérifié uniquement à la station ; côté véhicule STOP_GT désigne demande STOP reçue sans prétendre en connaître l'origine. Pas de changement des tailles, codes wire, plafonds, matériel, 24 IDs ou DAG. Causes actives et latched séparées, journal historique conservé. FFB banc actif et seuils santé IMU/USB exacts restent à spécifier aux points 6/8/10 et valider matériellement.
+
+69 oracles de test, pas de tests firmware exécutés. Si perte PWM ou alimentation logique ne neutralise pas réellement ESC, protection indépendante obligatoire avant roulage ; coupure physique 24 V accessible pour le volant. Les portes DEV-08/21/23 restent ouvertes.
