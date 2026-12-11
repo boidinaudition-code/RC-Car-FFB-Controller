@@ -59,3 +59,9 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] Reporter toutes mesures dans les preuves des tickets ; ne pas transformer une hypothèse en validation.
 
 - [ ] MP1584EN : consigner réglage à vide, mesure sous 0,6 A environ, balayage tension d'entrée NiMH (8,4 / 7,2 / 6 V et baisse progressive), marge de régulation, transitoires/ondulation, température, démarrage avec 470 µF et 100 nF. Critère rail 4,75–5,25 V, aucun reset ; déterminer limite basse réellement utilisable et bloquer roulage si non conforme. Voir BOARD_PROFILE.md.
+
+## Complément modèle FFB v1
+- [ ] Reproduire les 14 traces FFB et 18 assertions offline, ainsi que les 11 contrôles gravité idéaux, via implémentation C++ native ; comparer à tests/fixtures/ffb et registre figé.
+- [ ] Vérifier IMU 208 Hz nominal, FIFO, absence de sample >=15 ms, âge transmis >=30 ms, warm-up 200 ms, saturation et retard anti-alias ; aucun effet actif sur invalidité.
+- [ ] Mesurer cadence et latence HID, signe, résolution et arrêt réel à faible force ; contrôler oscillations et taux de saturation. Cible capteur->FFB p95 <100 ms à mesurer sur chaîne complète, sans confondre RTT ou âge estimé. Ne jamais augmenter le cap pour corriger une saturation.
+- [ ] Voir force-feedback.md, matrice de sécurité et portes DEV-08/21. Référence mathématique offline exécutée ; ces essais firmware et matériels ne le sont pas.
