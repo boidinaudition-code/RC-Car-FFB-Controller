@@ -26,6 +26,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Cibles, GPIO et alimentation | [hardware/BOARD_PROFILE.md](hardware/BOARD_PROFILE.md), [docs/wiring.md](docs/wiring.md), [hardware/BOM.csv](hardware/BOM.csv) |
 | Contrats normatifs v2, radio, UART, interfaces et vecteurs | [docs/contracts.md](docs/contracts.md), [fixtures v2](tests/fixtures/contracts/v2.json), [docs/protocol.md](docs/protocol.md) |
 | IHM, UART et commandes DFGT | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
+| Sécurité normative et oracles | [docs/safety-matrix.md](docs/safety-matrix.md), [scénarios](tests/fixtures/safety/scenarios-v1.json) |
 | Retour de force | [docs/force-feedback.md](docs/force-feedback.md) |
 | Validation et preuves | [docs/test-plan.md](docs/test-plan.md), critères du ticket |
 | Mécanique | [hardware/enclosure/README.md](hardware/enclosure/README.md), [hardware/enclosure/ROADMAP.md](hardware/enclosure/ROADMAP.md) |
@@ -79,7 +80,7 @@ ctest --test-dir build/native --output-on-failure
 
 ## 6. Invariants de sécurité
 
-Les spécifications détaillées restent celles de protocol.md, force-feedback.md, dashboard.md, ui-preview.md et test-plan.md. Ne jamais affaiblir les valeurs de sécurité pour faciliter un test.
+Les spécifications détaillées restent celles de contracts.md, safety-matrix.md, protocol.md, force-feedback.md, dashboard.md, ui-preview.md et test-plan.md. Appliquer les priorités et transitions de la matrice, notamment le délai inclusif, la récupération V puis S et les oracles de test. Ne jamais affaiblir les valeurs de sécurité pour faciliter un test.
 
 - BOOT, DISARMED et FAILSAFE : aucune traction ni couple FFB actif en fonctionnement normal. Armement volontaire uniquement après neutre 500 ms, deadman et interverrouillages ; START maintenu environ 1 s depuis Conduite sans édition. Pas de réarmement automatique après perte, reconnexion ou reboot.
 - GT STOP prioritaire, SELECT désarmement immédiat, palette gauche deadman, Carré FFB OFF ; commandes actives sur toutes les pages. Le mappage HID réel reste à valider. Le contrat v2 définit STOP et DISARM distincts ; ne pas inventer de bit radio supplémentaire. Aucun contournement du deadman ni activation implicite d'effet. Arrêt physique accessible obligatoire.
