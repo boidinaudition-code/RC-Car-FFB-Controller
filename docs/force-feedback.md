@@ -14,9 +14,12 @@ u_lateral= -Ka * clamp(ay_filtered / 5, -1, 1)
 u_yaw    = -Kr * clamp(r_filtered / 3, -1, 1)
 u_road   = Kb * clamp(az_highpass / 10, -1, 1)
 u_raw    = u_center + u_damp + motion_gate*(u_lateral + u_yaw + u_road)
-u_out    = slew_limit(clamp(u_raw, -Umax, Umax), 1.5 * dt)
+L        = Umax * gain_pct / 100  # gain validé, 0..100
+u_target = clamp(u_raw, -L, L)
+u_out    = clamp(slew_limit(u_target, 1.5 * dt), -L, L)
+# STOP, désarmement, défaut ou FFB OFF : u_out = 0 immédiatement, arrêt effet
 ```
-Paramètres initiaux prudents : Kc=0.08, Kd=0.04, Ka=0.06, Kr=0.03, Kb=0.015, Umax=0.15 ; démarrer à 0.05 sur banc, n'augmenter qu'après essai. Les normalisateurs 5 m/s², 3 rad/s, 10 m/s² et 4 s^-1 sont des choix de conception. Motion_gate (0..1) est une heuristique avec hystérésis basée sur activité gyro/accélération, pas sur position pédale ni vitesse mesurée ; mouvement rectiligne constant non détectable, inclinaison/choc pouvant fausser le retour. En cas d'incertitude réduire les effets dynamiques. Déphasage et oscillations : réduire Ka/Kr, filtrer, limiter pente, désactiver effets si nécessaire. Pour la marche arrière garder seulement centrage/amortissement dans la V1.
+Paramètres initiaux prudents : Kc=0.08, Kd=0.04, Ka=0.06, Kr=0.03, Kb=0.015, Umax=0.05 initial sur banc ; 0.15 est le maximum après validation explicite, jamais le défaut usine. Gain initial 30 % ; la baisse de limite est immédiate, sans attendre le slew limiter. Les normalisateurs 5 m/s², 3 rad/s, 10 m/s² et 4 s^-1 sont des choix de conception. Motion_gate (0..1) est une heuristique avec hystérésis basée sur activité gyro/accélération, pas sur position pédale ni vitesse mesurée ; mouvement rectiligne constant non détectable, inclinaison/choc pouvant fausser le retour. En cas d'incertitude réduire les effets dynamiques. Déphasage et oscillations : réduire Ka/Kr, filtrer, limiter pente, désactiver effets si nécessaire. La marche arrière est hors MVP ; son modèle FFB éventuel sera spécifié séparément.
 
 | Effet | Signal | V1 |
 |---|---|---|
