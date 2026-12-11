@@ -1,6 +1,6 @@
 # Plan de validation / feuille de route
 
-Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [57 oracles synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
+Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [69 oracles synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
 
 ## M0 — inventaire
 - [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie NiMH 6 cellules confirmée, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
