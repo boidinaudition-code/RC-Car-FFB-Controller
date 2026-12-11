@@ -65,3 +65,6 @@ firmware/dashboard-cyd (ESP-IDF, esp_lcd et rendu partiel ou LVGL avec buffers p
 
 ## Mappage HID de référence v0.3
 [Capture DFGT Control du 29/07/2026](https://github.com/tears-mysthrala/dfgt-control/blob/426d7007a1d40e4d2de5c5873959620f9066ec1c/INPUT-MAPPING.md) : usages HID 15 = pression molette, 17/18 = crans horaire/antihoraire, 16/19 = plus/moins ; 9/10 = Select/Start ; 13/14 = palettes. Ce sont des numéros d'usage HID et non des masques du buffer USB. Le D-pad est un hat. Vérifier format brut, appui/relâchement et impulsions sur notre modèle ; ne pas prendre les masques G923 de LogiWheelHost. Ajouter une page diagnostic axes bruts/calibrés et boutons, défauts USB/IMU et indicateur de saturation FFB, visible à l'arrêt ; la logique de sécurité reste au maître. Verrouillage des paramètres sensibles indépendant de l'écran.
+
+## Calibration guidée
+[Procédures v1](calibration.md) : volant/pédales via CYD (5 étapes chacun, capture passive), véhicule/IMU et appairage locaux sur banc. Service isolé distinct de l'exploitation, aucune autorisation RUN ; formats de records et invalidation persistante définis. Le CYD n'émet aucune commande actionneur.
