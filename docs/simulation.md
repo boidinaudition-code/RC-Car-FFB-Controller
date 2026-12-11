@@ -42,3 +42,29 @@ Traces JSONL cibles (DEV-19 finalise docs/log-format.md) : schema, run_id, seed,
 DEV-19 : format traces, outil replay natif, sorties structurées. DEV-20 : tests/system, CTest, adaptateurs déterministes, scripts de reproduction, exécution CI native et synthèse des preuves. Pas d'installation de dépendance réseau au runtime ; Node facultatif pour référence préparatoire. CI cible : échec sur invariant, scénario non exécuté obligatoire ou différence non justifiée ; pas de seuil de couverture inventé. Artifacts d'échec et seed conservés. Les builds IDF restent distincts. Revue indépendante DEV-22 et portes DEV-08/21/23 inchangées.
 
 Les résultats de la référence préparatoire sont décrits dans tests/fixtures/system/v1.json ; les limitations exactes sont documentées avec l'outil. Les cas non couverts par cette référence restent obligatoires pour le harnais natif.
+
+## Résultats de la référence préparatoire exécutée
+
+25 scénarios, 92 725 ticks simulés de 1 ms (durées cumulées, pas temps réel), 56 assertions ciblées réussies, 123 datagrammes supprimés par injection, 135 messages rejetés, aucun invariant instrumenté violé. Ce sont des comptages du modèle, pas des statistiques de fiabilité. Entrées nominales : START à 800 ms, ARM à 1800 ms, 4 ms de délai radio dans chaque sens, première RUN acceptée par V à 1844 ms ; défauts à 2400 ms sauf cas spécifiés.
+
+| Injection | Décision sûre simulée côté V |
+|---|---|
+| SELECT, USB detach, deadman perdu, CYD reset | 2404 ms (4 ms après injection) |
+| STOP GT perdu, perte commandes, corruption commandes, reboot S | 2504 ms (120 ms depuis dernière commande valide à 2384) |
+| Perte télémétrie | 2538 ms |
+| ACK figé | 2558 ms |
+| NC ouvert, IMU invalide, reset V, défaut config | 2400 ms |
+| Rendu CYD gelé | 3206 ms (surveillance du dernier rendu sain) |
+| Coupure logique V | autorisation RUN retirée à 2400 ; sortie physique non démontrable |
+
+ARM perdu, retour ARMED perdu, START tenu au reset : aucune RUN acceptée. Reconnexion avec START maintenu : aucun nouvel ARM. Après SELECT, nouveau geste explicite : deuxième ARM et nouvelle RUN. Carré OFF : RUN conservée si reste sain, FFB nul. Frein prioritaire : accélération nulle. Gain réduit : plafond entier respecté. Cas jitter/pertes : seed 12345, pertes pseudo-aléatoires indépendantes 3 % sur COMMAND/TELEMETRY, jitter additionnel entier 0..11 ms, une trace de référence seulement.
+
+### Reproduction
+
+```sh
+node --input-type=module -e 'import fs from "node:fs"; import {buildSystem} from "./tools/reference/system_reference.mjs"; const p=JSON.parse(fs.readFileSync("tests/fixtures/system/reference-config-v1.json","utf8")); console.log(JSON.stringify(buildSystem(p)))' > /tmp/system-v1.json
+```
+
+[Configuration figée](../tests/fixtures/system/reference-config-v1.json), [résultats et scripts de scénario](../tests/fixtures/system/v1.json), [source](../tools/reference/system_reference.mjs). Les traces échantillonnent les états à 20 ms et aux instants de sondage, les événements sont horodatés à 1 ms et les invariants instrumentés à chaque tick. Les temps de neutralisation désignent le retrait logique RUN, pas des PWM mesurés. FFB réutilise la fonction de référence du point 6 et les seeds SOFT du point 7 ; les données IMU synthétiques sont générées au moment de la télémétrie côté V et transportées jusqu'à S, pas une simulation d'IMU 208 Hz ni des forces réelles.
+
+**Limites de la référence :** sessions et ACK simplifiés, nonces de test, séquences sans wrap, horloge commune (pas dérive ni offset), télémétrie synthétique, santé HID/IMU injectée, pas de codec binaire/chiffrement, UI réduite au rendu/status sans UART COBS/epoch complet, pas de stockage NVS, pas de framebuffer, pas de file bornée ni saturation mémoire, pas d'énumération des fautes simultanées, pas de dynamique mécanique. Le modèle ne couvre pas exhaustivement les règles des contrats (notamment récupération et validation de chaque ACK) et ne doit pas servir de référence normative de sécurité. Les invariants instrumentés ne constituent pas une preuve formelle. DEV-20 doit implémenter les adaptateurs natifs et exécuter les oracles complets, y compris les frontières d'horloge, NVS/calibration, CRC, rendu et défauts multiples non testés ici. Aucun test firmware ni HIL effectué.
