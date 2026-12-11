@@ -65,3 +65,8 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] Vérifier IMU 208 Hz nominal, FIFO, absence de sample >=15 ms, âge transmis >=30 ms, warm-up 200 ms, saturation et retard anti-alias ; aucun effet actif sur invalidité.
 - [ ] Mesurer cadence et latence HID, signe, résolution et arrêt réel à faible force ; contrôler oscillations et taux de saturation. Cible capteur->FFB p95 <100 ms à mesurer sur chaîne complète, sans confondre RTT ou âge estimé. Ne jamais augmenter le cap pour corriger une saturation.
 - [ ] Voir force-feedback.md, matrice de sécurité et portes DEV-08/21. Référence mathématique offline exécutée ; ces essais firmware et matériels ne le sont pas.
+
+## Complément profils de conduite v1
+- [ ] Reproduire les 42 replays comparatifs, 34 assertions et stress 9000 ticks de tests/fixtures/profiles ; conserver références du point 6.
+- [ ] Vérifier changements de profil désarmé, résolution DIRTY, limites globales et calibration indépendantes ; courbes linéaires uniquement, aucun reverse.
+- [ ] Qualifier sur banc les trois profils à faible force, puis roulage propriétaire après portes validées. Documenter saturation, réponse et résolution HID, arrêter sur oscillation ; ne pas relever le cap pour corriger. Voir driving-profiles.md.
