@@ -61,15 +61,79 @@ Voir [cahier des charges du boîtier](../README.md). Aucun modèle 3D de la base
 
 ## Six vues complémentaires fournies par le porteur du projet (11 décembre 2026)
 
-Ces six vues du Logitech Driving Force GT constituent des références prioritaires pour la géométrie extérieure du futur boîtier de commande RC. Les fichiers originaux ont été préparés pour le sous-dossier `user-photos/` ; **leur transfert binaire vers GitHub reste à effectuer**. Le tableau ci-dessous est un inventaire, pas une liste de fichiers déjà présents. Le dépôt étant public, vérifier les droits de redistribution avant publication.
+Références prioritaires pour la géométrie extérieure du futur boîtier de commande RC. Les URL directes ont été retrouvées et vérifiées visuellement dans les deux sources communiquées par le porteur du projet :
 
-| Fichier prévu | Vue | Utilité pour la conception |
-|---|---|---|
-| `01-profil-produit.png` | Profil constructeur | Inclinaison de la couronne, hauteur relative du capot, pince de serrage |
-| `02-arriere-trois-quarts.webp` | Arrière trois-quarts | Relief central, aérations, molettes, levier et connectique |
-| `03-profil-sans-levier.png` | Profil latéral opposé au levier | Courbure du capot, dégagement entre la couronne et la base |
-| `04-face.webp` | Face conducteur | Axe de symétrie du volant, champ visuel, accès aux commandes |
-| `05-arriere.webp` | Arrière | Encombrement transversal, asymétrie du levier, relief et sortie du câble |
-| `06-profil-levier.webp` | Profil côté levier | Dégagement du levier, accès aux commandes et encombrement latéral |
+- [Annonce eBay 227283774769 — ResellingRoly](https://www.ebay.com/itm/227283774769), photographies de l'exemplaire E-X5C19.
+- [DEXTmall — Logitech Driving Force GT, 10 mai 2015](https://dextmall.wordpress.com/2015/05/10/logitech-driving-force-gt/), visuels produit.
+
+Les images sont intégrées ci-dessous par liens Markdown externes cliquables (pas de copies binaires dans le dépôt public ; droits de redistribution non établis). Cliquer sur une image ouvre son URL directe. Les liens externes peuvent expirer. Cinq vues correspondent visuellement aux pièces jointes ; pour la deuxième, la source fournie contient une vue produit équivalente, mais avec un fond différent.
+
+### 01 — Profil produit (sans levier)
+
+[![01 — Profil produit (sans levier)](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-5.png?h=436&w=665)](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-5.png?h=436&w=665)
+
+Source : DEXTmall. Correspond à la première pièce jointe. Inclinaison de la couronne, profil du capot, pince de serrage.
+
+### 02 — Arrière trois-quarts (vue produit)
+
+[![02 — Arrière trois-quarts (vue produit)](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-4.png?h=436&w=665)](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-4.png?h=436&w=665)
+
+Source : DEXTmall. Même angle que la deuxième pièce jointe ; version sur fond transparent/noir plutôt que la photo sur fond blanc. Relief central, aérations, molettes, levier et connectique.
+
+### 03 — Profil opposé au levier
+
+[![03 — Profil opposé au levier](https://i.ebayimg.com/images/g/qzYAAeSwvpRpzmF5/s-l1600.webp)](https://i.ebayimg.com/images/g/qzYAAeSwvpRpzmF5/s-l1600.webp)
+
+Source : eBay. Correspond à la troisième pièce jointe. Courbure du capot, dégagement entre couronne et base.
+
+### 04 — Face conducteur
+
+[![04 — Face conducteur](https://i.ebayimg.com/images/g/lNIAAeSwaWlpzmFx/s-l1600.webp)](https://i.ebayimg.com/images/g/lNIAAeSwaWlpzmFx/s-l1600.webp)
+
+Source : eBay. Correspond à la quatrième pièce jointe. Axe du volant, champ visuel, accès aux commandes.
+
+### 05 — Arrière
+
+[![05 — Arrière](https://i.ebayimg.com/images/g/ILQAAeSwOKhpzmGC/s-l1600.webp)](https://i.ebayimg.com/images/g/ILQAAeSwOKhpzmGC/s-l1600.webp)
+
+Source : eBay. Correspond à la cinquième pièce jointe. Encombrement transversal, asymétrie, relief et sortie du câble.
+
+### 06 — Profil côté levier
+
+[![06 — Profil côté levier](https://i.ebayimg.com/images/g/sxsAAeSw0GlpzmGL/s-l1600.webp)](https://i.ebayimg.com/images/g/sxsAAeSw0GlpzmGL/s-l1600.webp)
+
+Source : eBay. Correspond à la sixième pièce jointe. Dégagement du levier et encombrement latéral.
+
+## Vues complémentaires utiles pour le boîtier
+
+### 07 — Capot vu de dessus
+
+[![07 — Capot vu de dessus](https://i.ebayimg.com/images/g/PtsAAeSwLeFpzmGT/s-l1600.webp)](https://i.ebayimg.com/images/g/PtsAAeSwLeFpzmGT/s-l1600.webp)
+
+Zones d'appui potentielles, fentes et molettes.
+
+### 08 — Connecteurs côté levier
+
+[![08 — Connecteurs côté levier](https://i.ebayimg.com/images/g/Q9gAAeSwSYZpzmFn/s-l1600.webp)](https://i.ebayimg.com/images/g/Q9gAAeSwSYZpzmFn/s-l1600.webp)
+
+Dégagement des prises et accès aux câbles.
+
+### 09 — Dessous et pinces
+
+[![09 — Dessous et pinces](https://i.ebayimg.com/images/g/UesAAeSwtLtpzmFo/s-l1600.webp)](https://i.ebayimg.com/images/g/UesAAeSwtLtpzmFo/s-l1600.webp)
+
+Géométrie des pinces et points d'appui ; ne pas supposer que les trous sont des fixations exploitables.
+
+### 10 — Profil produit côté levier
+
+[![10 — Profil produit côté levier](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-3.png?h=436&w=665)](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-3.png?h=436&w=665)
+
+Inclinaison et dégagement de la pince et du levier.
+
+### 11 — Face trois-quarts produit
+
+[![11 — Face trois-quarts produit](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-1.png?w=665)](https://dextmall.wordpress.com/wp-content/uploads/2015/05/driving-gt-gaming-wheels-images-1.png?w=665)
+
+Visibilité et accès aux commandes depuis le poste conducteur.
 
 Conserver le capot et les commandes d'origine accessibles. Ne pas obstruer les aérations ni gêner le serrage, le levier ou la rotation de la couronne. Ces photos ne sont pas des plans cotés : mesurer le volant physique avant toute validation CAO ou impression définitive.
