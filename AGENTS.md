@@ -21,7 +21,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 |---|---|
 | Ordonnancement, IDs et critères d'acceptation | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/dev-tasks.json](docs/dev-tasks.json) |
 | Décisions et ambiguïtés ouvertes | [docs/decisions.md](docs/decisions.md) |
-| Orchestration | [docs/HERMES.md](docs/HERMES.md) |
+| Orchestration | [docs/HERMES.md](docs/HERMES.md), [lancement](docs/launch-hermes.md), [dispatch par ID](docs/dispatch-plan.json) |
 | Architecture | [docs/architecture.md](docs/architecture.md) |
 | Cibles, GPIO et alimentation | [hardware/BOARD_PROFILE.md](hardware/BOARD_PROFILE.md), [docs/wiring.md](docs/wiring.md), [hardware/BOM.csv](hardware/BOM.csv) |
 | Contrats normatifs v2, radio, UART, interfaces et vecteurs | [docs/contracts.md](docs/contracts.md), [fixtures v2](tests/fixtures/contracts/v2.json), [docs/protocol.md](docs/protocol.md) |
@@ -43,7 +43,7 @@ En cas de contradiction, noter les fichiers/sections, conséquences et propositi
 
 ## 3. Orchestration Hermes et Git
 
-- Les 24 IDs DEV-01 à DEV-24 et le DAG de docs/dev-tasks.json sont canoniques. Lire les outils Kanban de la version Hermes réellement installée ; le JSON n'est pas une API d'import.
+- Les 24 IDs DEV-01 à DEV-24 et le DAG de docs/dev-tasks.json sont canoniques. Joindre le complément docs/dispatch-plan.json à chaque carte ; les propositions de dépendances de docs/launch-hermes.md ne sont pas actives sans accord. DEV-01 seul prêt au lancement, DEV-02 gèle les interfaces et résout les arbitrages avant S1. Lire les outils Kanban de la version Hermes réellement installée ; le JSON n'est pas une API d'import.
 - Découvrir les profils disponibles, assigner selon role/difficulty, créer une fois par ID avec le corps complet, garder le mapping ID local -> ID Hermes. Créer les vraies dépendances selon depends_on ; une relance met à jour, jamais de doublons. Ne pas ajouter de tickets ou modifier le DAG sans décision explicite.
 - L'orchestrateur prépare, répartit et suit les cartes, coordonne contrats, intégration et revues ; ne se substitue ni aux agents assignés ni au propriétaire. DEV-01 établit l'environnement, DEV-02 verrouille les contrats avant travaux parallèles. Respecter les dépendances, ne pas contourner les portes en déclarant un succès fictif.
 - Avant chaque tâche : vérifier branche, état de travail, derniers commits, périmètre et critères ; partir du main à jour ou du commit d'intégration approuvé contenant les dépendances. Une branche par ticket : dev/DEV-XX-description. Ne pas écraser le travail d'autrui, rebaser de force ou modifier les branches d'autres agents sans coordination.
@@ -87,9 +87,9 @@ ctest --test-dir build/native --output-on-failure
 
 Les spécifications détaillées restent celles de contracts.md, safety-matrix.md, protocol.md, force-feedback.md, dashboard.md, ui-preview.md et test-plan.md. Appliquer les priorités et transitions de la matrice, notamment le délai inclusif, la récupération V puis S et les oracles de test. Ne jamais affaiblir les valeurs de sécurité pour faciliter un test.
 
-- BOOT, DISARMED et FAILSAFE : aucune traction ni couple FFB actif en fonctionnement normal. Armement volontaire uniquement après neutre 500 ms, deadman et interverrouillages ; START maintenu environ 1 s depuis Conduite sans édition. Pas de réarmement automatique après perte, reconnexion ou reboot.
+- BOOT, DISARMED, ARM_PENDING et FAILSAFE : aucune traction ni couple FFB actif en fonctionnement normal. Armement volontaire uniquement après neutre 500 ms, deadman et interverrouillages ; START maintenu environ 1 s depuis Conduite sans édition. Pas de réarmement automatique après perte, reconnexion ou reboot.
 - GT STOP prioritaire, SELECT désarmement immédiat, palette gauche deadman, Carré FFB OFF ; commandes actives sur toutes les pages. Le mappage HID réel reste à valider. Le contrat v2 définit STOP et DISARM distincts ; ne pas inventer de bit radio supplémentaire. Aucun contournement du deadman ni activation implicite d'effet. Arrêt physique accessible obligatoire.
-- Timeout commande véhicule 120 ms ; télémétrie/ACK station 150 ms selon contrat ; snapshot CYD indisponible après 500 ms ; heartbeat CYD absent plus de 1 s -> désarmement/STOP. La sécurité locale ne dépend pas de la radio ou de l'écran. Utiliser horloge monotone locale avec wrap géré.
+- Timeout commande véhicule 120 ms ; télémétrie/ACK station 150 ms selon contrat ; snapshot CYD indisponible après 500 ms ; rendu sain CYD absent >=1000 ms -> STOP (heartbeat seul insuffisant). La sécurité locale ne dépend pas de la radio ou de l'écran. Utiliser horloge monotone locale avec wrap géré.
 - Failsafe : ESC au neutre calibré, recentrage direction à pente bornée, force nulle avec arrêt prioritaire (sans slew limiter). Ne pas prétendre que le véhicule est immobilisé ou que la commande distante est confirmée si la liaison est perdue. Pas de freinage automatique supposé ni de marche arrière MVP.
 - Plafond initial FFB 0,05 en banc, 0,15 maximum uniquement après validation ; limite accélération 20 % de course calibrée. Gain UI relatif au plafond et non au moteur. Réduction immédiate autorisée armé ; hausse et changements sensibles seulement désarmé. Configuration invalide -> défauts prudents et interverrouillage conforme au contrat validé.
 - Aucun PWM/FFB d'essai implicite au boot ou à l'édition de réglages. Essais actifs uniquement dans une procédure de banc explicite, bornée, avec traction moteur déconnectée lorsque requis. Watchdogs et brownout actifs ; priorité aux arrêts même si file pleine.
