@@ -14,3 +14,5 @@ Révision contrats v2 : formats v1 supplantés, DEV-02 revoit et gèle docs/cont
 Matrice de sécurité v1.0 : lire [safety-matrix.md](safety-matrix.md) et [69 oracles](../tests/fixtures/safety/scenarios-v1.json) avant DEV-02/04 ; DEV-20 vérifie interactions, DEV-22 revue indépendante. Oracles spécifiés, non exécutés ; pas de modification des portes humaines ou du DAG.
 
 Paramètres v1 : lire [config/parameters.json](../config/parameters.json), [parameters.md](parameters.md) et [98 oracles](../tests/fixtures/parameters/scenarios-v1.json). DEV-02/14 vérifient registre/types, DEV-09/11/13/15/16/17 consomment les mêmes valeurs ; pas de doublons, pas de nouveau ticket ou format wire. Valeurs initiales non validées physiquement.
+
+Modèle FFB v1 : DEV-09/10/19 utilisent [force-feedback.md](force-feedback.md), config/parameters.json/ffb_model, tools/reference et tests/fixtures/ffb. 18 assertions FFB/filtre + 11 contrôles IMU idéaux effectués offline, aucun firmware ou matériel testé. Reproduire en C++ et vérifier intégration sécurité. Ne pas relever cap pour résoudre saturation ; point 7 affine profils.
