@@ -1,0 +1,370 @@
+{
+  "schema_version": 1,
+  "contract_version": 2,
+  "parameters": [
+    {
+      "id": 1,
+      "key": "gain_pct",
+      "label_fr": "Gain FFB",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 30,
+      "scope": "profile",
+      "access": "disarmed_edit_or_armed_decrease",
+      "persistence": "profile_nvs",
+      "page": 1,
+      "also_page": 2,
+      "description": "Fraction du plafond FFB autorisé, pas du couple physique."
+    },
+    {
+      "id": 2,
+      "key": "profile_id",
+      "label_fr": "Profil",
+      "owner": "station",
+      "type": "enum",
+      "unit": "id",
+      "allowed": [
+        0,
+        1,
+        2
+      ],
+      "default": 0,
+      "scope": "global",
+      "access": "disarmed_edit",
+      "persistence": "station_nvs",
+      "page": 2,
+      "step": 1
+    },
+    {
+      "id": 3,
+      "key": "accel_limit_pct",
+      "label_fr": "Limite accélération",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 20,
+      "step": 5,
+      "default": 20,
+      "scope": "global",
+      "access": "disarmed_edit",
+      "persistence": "station_nvs",
+      "page": 2,
+      "requires": [
+        "vehicle_calibration_valid"
+      ],
+      "description": "Pourcentage de la course calibrée, jamais pourcentage de vitesse."
+    },
+    {
+      "id": 4,
+      "key": "brightness_pct",
+      "label_fr": "Luminosité",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 10,
+      "default": 80,
+      "scope": "global",
+      "access": "disarmed_edit",
+      "persistence": "station_nvs",
+      "page": 2,
+      "description": "0 = luminosité minimale lisible qualifiée, pas extinction. 100 = maximum qualifié."
+    },
+    {
+      "id": 5,
+      "key": "center_pct",
+      "label_fr": "Recentrage",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 25,
+      "scope": "profile",
+      "access": "disarmed_edit",
+      "persistence": "profile_nvs",
+      "page": 3,
+      "coefficient": "Kc",
+      "coefficient_full_scale_millionths": 80000
+    },
+    {
+      "id": 6,
+      "key": "damping_pct",
+      "label_fr": "Amortissement",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 20,
+      "scope": "profile",
+      "access": "disarmed_edit",
+      "persistence": "profile_nvs",
+      "page": 3,
+      "coefficient": "Kd",
+      "coefficient_full_scale_millionths": 40000
+    },
+    {
+      "id": 7,
+      "key": "lateral_pct",
+      "label_fr": "Effort en virage",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 15,
+      "scope": "profile",
+      "access": "disarmed_edit",
+      "persistence": "profile_nvs",
+      "page": 3,
+      "coefficient": "Ka",
+      "coefficient_full_scale_millionths": 60000
+    },
+    {
+      "id": 8,
+      "key": "yaw_pct",
+      "label_fr": "Lacet",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 10,
+      "scope": "profile",
+      "access": "disarmed_edit",
+      "persistence": "profile_nvs",
+      "page": 3,
+      "coefficient": "Kr",
+      "coefficient_full_scale_millionths": 30000
+    },
+    {
+      "id": 9,
+      "key": "road_pct",
+      "label_fr": "Bosses",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 30,
+      "scope": "profile",
+      "access": "disarmed_edit",
+      "persistence": "profile_nvs",
+      "page": 3,
+      "coefficient": "Kb",
+      "coefficient_full_scale_millionths": 15000
+    },
+    {
+      "id": 10,
+      "key": "wheel_range_deg",
+      "label_fr": "Plage volant",
+      "owner": "station",
+      "type": "integer",
+      "unit": "degree",
+      "min": 180,
+      "max": 900,
+      "step": 30,
+      "default": 360,
+      "scope": "global",
+      "access": "disarmed_calibration",
+      "persistence": "station_calibration",
+      "page": 5,
+      "requires": [
+        "driver_range_supported",
+        "range_readback_or_qualified_confirmation",
+        "wheel_calibration_valid"
+      ],
+      "description": "Amplitude totale. Changement invalide la calibration volant jusqu'à preuve de validité."
+    },
+    {
+      "id": 11,
+      "key": "ffb_enable",
+      "label_fr": "Activer FFB",
+      "owner": "station",
+      "type": "boolean",
+      "unit": "bool",
+      "allowed": [
+        0,
+        1
+      ],
+      "default": 0,
+      "scope": "runtime",
+      "access": "off_anytime_on_explicit_disarmed",
+      "persistence": "never",
+      "page": 5,
+      "requires": [
+        "ffb_backend_healthy",
+        "configuration_valid"
+      ],
+      "description": "0 au boot, après défaut verrouillant et Carré ; 1 autorisation uniquement, pas de couple hors état autorisé."
+    },
+    {
+      "id": 12,
+      "key": "ffb_cap_permille",
+      "label_fr": "Plafond FFB",
+      "owner": "station",
+      "type": "integer",
+      "unit": "permille",
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "default": 50,
+      "scope": "safety_calibration",
+      "access": "local_service_only",
+      "persistence": "station_safety_nvs",
+      "page": null,
+      "requires": [
+        "operator_authorization",
+        "validated_cap"
+      ],
+      "description": "Maximum initial 50 ; >50 uniquement avec validation documentée. Jamais réglage CYD ordinaire."
+    }
+  ],
+  "profiles": {
+    "status": "v1_synthetic_tuned_requires_hardware_validation",
+    "default_id": 0,
+    "entries": [
+      {
+        "id": 0,
+        "key": "SOFT",
+        "gain_pct": 30,
+        "center_pct": 25,
+        "damping_pct": 20,
+        "lateral_pct": 15,
+        "yaw_pct": 10,
+        "road_pct": 30
+      },
+      {
+        "id": 1,
+        "key": "ROUTE",
+        "gain_pct": 50,
+        "center_pct": 40,
+        "damping_pct": 35,
+        "lateral_pct": 30,
+        "yaw_pct": 15,
+        "road_pct": 15
+      },
+      {
+        "id": 2,
+        "key": "TERRE",
+        "gain_pct": 40,
+        "center_pct": 25,
+        "damping_pct": 30,
+        "lateral_pct": 20,
+        "yaw_pct": 20,
+        "road_pct": 70
+      }
+    ]
+  },
+  "ffb_model": {
+    "version": 1,
+    "status": "provisional_engineering_baseline_requires_DEV_08_21",
+    "imu": {
+      "nominal_odr_hz": 208,
+      "accel_range_g": 16,
+      "gyro_range_deg_s": 2000,
+      "rail_reject_fraction": 0.98,
+      "gravity_m_s2": 9.80665,
+      "local_sample_timeout_ms": 15,
+      "telemetry_imu_age_max_exclusive_ms": 30,
+      "healthy_warmup_ms": 200,
+      "stationary_calibration_ms": 3000,
+      "calibration_gyro_norm_max_rad_s": 0.0872664626,
+      "calibration_accel_norm_tolerance_m_s2": 0.5,
+      "attitude_tau_s": 2,
+      "attitude_correction_accel_norm_tolerance_m_s2": 0.35,
+      "attitude_correction_gyro_norm_max_rad_s": 0.35,
+      "attitude_correction_residual_max_m_s2": 0.6,
+      "anti_alias_cutoff_hz": 12,
+      "anti_alias_order": 4,
+      "anti_alias_q": [
+        0.541196100146197,
+        1.306562964876377
+      ],
+      "sample_interval_min_ms": 3,
+      "sample_interval_max_exclusive_ms": 15,
+      "radio_hz": 50
+    },
+    "station": {
+      "nominal_loop_hz": 100,
+      "loop_dt_min_ms": 1,
+      "loop_dt_max_inclusive_ms": 30,
+      "wheel_velocity_lpf_hz": 12,
+      "ay_yaw_lpf_hz": 10,
+      "road_highpass_hz": 5,
+      "road_lowpass_hz": 12,
+      "normalizers": {
+        "wheel_velocity_s_inv": 4,
+        "ay_m_s2": 5,
+        "yaw_rad_s": 3,
+        "road_m_s2": 5
+      },
+      "activity": {
+        "ax_ay_on_m_s2": 0.65,
+        "ax_ay_off_m_s2": 0.35,
+        "yaw_on_rad_s": 0.22,
+        "yaw_off_rad_s": 0.12,
+        "on_hold_ms": 60,
+        "off_hold_ms": 300,
+        "attack_s": 0.15,
+        "release_s": 0.35
+      },
+      "center_idle_scale": 0.65,
+      "center_linear_fraction": 0.6,
+      "dynamic_limit_fraction": 0.6,
+      "road_limit_fraction": 0.25,
+      "assist_guard_velocity_start_s_inv": 0.5,
+      "assist_guard_velocity_end_s_inv": 2,
+      "telemetry_fade_start_ms": 40,
+      "telemetry_fade_end_ms": 100,
+      "output_slew_per_s": 1.5,
+      "quantization": "truncate_toward_zero_then_integer_clamp",
+      "slew_policy": "magnitude_increase_only; immediate_decrease; sign_change_from_zero"
+    }
+  },
+  "driving_curves": {
+    "version": 1,
+    "status": "linear_mvp_no_user_curve_parameter",
+    "steering": {
+      "input": "normalized_calibrated_axis_after_deadzone_permille",
+      "output": "servo_command_permille",
+      "mapping": "identity",
+      "range": [
+        -1000,
+        1000
+      ]
+    },
+    "accelerator": {
+      "input": "normalized_calibrated_pedal_after_deadzone_permille",
+      "mapping": "floor(pedal_permille*accel_limit_pct/100)",
+      "vehicle_mapping": "min(station_permille,local_accel_cap_pct*10)",
+      "range": [
+        0,
+        200
+      ]
+    },
+    "brake": {
+      "mapping": "priority_if_nonzero_after_deadzone",
+      "default_mode": "NEUTRAL_ONLY"
+    },
+    "experimental_offline_only": {
+      "steering_expo_pct": 35,
+      "steering_formula": "sign(x)*((1-e)*abs(x)+e*abs(x)^3)",
+      "accelerator_quadratic_blend_pct": 50,
+      "accelerator_formula": "(1-b)*p+b*p^2"
+    },
+    "notes": "No new wire IDs, UI menu, profile-specific vehicle mapping or calibration. FFB uses calibrated wheel position before any future steering curve. Experimental curves excluded from firmware MVP."
+  }
+}
