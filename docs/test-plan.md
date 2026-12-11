@@ -76,3 +76,8 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] DEV-08 : santé USB, capture stable réelle, plage/sens et axes/pédales indépendants, arrêt FFB et coupure 24 V, aucune force en assistant passif.
 - [ ] DEV-21 : moteur déconnecté, identifier servo/ESC, mesurer neutre, butées et mode, NC et perte PWM/5 V ; calibration IMU six orientations, warm-up, sens, qualité. Qualifier lease de banc avant tout essai actif. Aucun PWM brut radio.
 - [ ] Première mise en service : réparation isolée sans masquer FAILSAFE, aucun ARM/RUN, aucun réarmement automatique. Procédures et preuves dans calibration.md ; aucune validation physique effectuée par cet ajout.
+
+## Complément simulation système v1
+- [ ] Reproduire 25 scénarios/56 assertions de la référence abstraite tests/fixtures/system/v1.json avec config figée ; distinguer preuve modèle et tests natifs.
+- [ ] DEV-20 : exécuter harnais C++ avec composants de production, adaptateurs et injections selon simulation.md ; vérifier toutes fixtures et limites temporelles, horloges indépendantes, files, NVS, UART et défauts combinés.
+- [ ] CI : conserver seeds, traces et résultats PASS/FAIL/SKIP ; aucune mesure virtuelle substituée à DEV-08/21/23.
