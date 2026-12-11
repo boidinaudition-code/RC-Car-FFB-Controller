@@ -1,6 +1,6 @@
 # Plan de validation / feuille de route
 
-Aucun test matériel exécuté. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
+Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [57 oracles synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
 
 ## M0 — inventaire
 - [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie NiMH 6 cellules confirmée, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
@@ -20,7 +20,7 @@ Aucun test matériel exécuté. Cocher uniquement après preuve et consigner ver
 ## M3 — alimentation et PWM sans moteur
 - [ ] Accu débranché, vérifier continuité, polarité, absence court-circuit, BEC séparé du 5 V. Mesurer buck 5 V et 3V3 sous charge, vérifier reset ESP sans à-coups.
 - [ ] Mesurer GPIO4/5 sur scope : période, largeur, sortie au boot et arrêt ; tester compatibilité niveau logique. Ne connecter d'abord qu'un servo sans charge, puis servo direction roues levées ; arrêter avant butée.
-- [ ] Moteur déconnecté : connecter ESC, vérifier neutral et armer selon manuel exact. Stop local ouvert, câble débranché, radio coupée, hôte tué, USB unplug, ESP reset, batterie logique coupée, IMU unplug. Chaque cas doit désarmer ; mesurer neutral/absence PWM suivant cas et réponse réelle ESC. Cible timeout radio <=120 ms + un cycle PWM <=140 ms, hors temps mécanique de freinage ; tester avec un chronomètre instrumenté, pas à l'œil.
+- [ ] Moteur déconnecté : connecter ESC, vérifier neutral et armer selon manuel exact. Stop local ouvert, câble débranché, radio coupée, hôte tué, USB unplug, ESP reset, batterie logique coupée, IMU unplug. Chaque cas doit retirer l'autorisation de traction (DISARMED ou FAILSAFE selon matrice) ; mesurer neutre/absence PWM suivant cas et réponse réelle ESC. Si perte PWM ou 5 V laisse la traction active, protection indépendante obligatoire avant roulage. Cible timeout radio <=120 ms + un cycle PWM <=140 ms, hors temps mécanique de freinage ; tester avec un chronomètre instrumenté, pas à l'œil.
 
 ## M4 — moteur / roulage très lent
 - [ ] Roues levées, zone dégagée, moteur reconnecté. Profil ESC sans marche arrière si possible, limite logicielle 20 %, pas de marche arrière, test accélération + frein priorité. Observer courant/tension, servo sous charge, brownouts ; arrêt physique accessible.
