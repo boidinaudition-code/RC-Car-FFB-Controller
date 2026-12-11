@@ -33,11 +33,13 @@ D-pad gauche/droite : cycle des cinq pages dans cet ordre, avec rebouclage. Arm�
 
 ## Pages et contenu
 
+Valeurs initiales, pas, bornes, droits d'édition et persistance : [registre des paramètres](parameters.md). Les IDs restent ceux du contrat v2. Le CYD ne recalcule ni gain ni limites.
+
 | Page | Contenu et interactions MVP |
 |---|---|
 | 01 Conduite (défaut) | Gain FFB global en grand, profil, barre signée de commande de couple (distincte du gain), accélérateur/frein et direction normalisés, état radio et FFB. Molette −5 points immédiatement ; +5 points uniquement désarmé. |
 | 02 Réglages rapides | Gain global (5 points), profil (choix), limite accélération (5 points dans plage validée, désarmé), luminosité (10 points). Sensibilité direction proposée en évolution ; ne pas afficher de réglage non implémenté. |
-| 03 FFB avancé | Recentrage, amortissement, effort en virage, lacet, bosses ; cinq lignes avec valeur relative et barre. Un cran = 5 points proposé, bornes du maître. Une description courte pour chaque effet (voir ci-dessous). Désarmé uniquement. |
+| 03 FFB avancé | Recentrage, amortissement, effort en virage, lacet, bosses ; cinq lignes avec valeur relative et barre. Un cran = 5 points, bornes du maître. Une description courte pour chaque effet (voir ci-dessous). Désarmé uniquement. |
 | 04 Télémétrie | RSSI en dBm, RTT d'écho en ms (estimé), âge télémétrie en ms, accélération latérale m/s², lacet °/s, tension batterie V uniquement si mesurée ; -- si absente/périmée. Sous-page technique PWM/IMU si données disponibles. |
 | 05 Système | États USB/Radio/IMU/CYD, axes et boutons HID bruts/calibrés, calibration guidée, plage volant, appairage et versions, restauration avec confirmation. Indiquer clairement pourquoi une opération est verrouillée. |
 | Défaut (overlay prioritaire) | STOP/FAILSAFE ou STATION INDISPONIBLE, cause explicite, état véhicule inconnu si retour perdu, données périmées grisées ou --. Consigne de réarmement manuel après disparition de la cause ; pas de reprise automatique. |
@@ -84,8 +86,8 @@ DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche
 
 1. Sélection : contour cyan et valeur actuelle confirmée. Enter ouvre une édition sur la ligne, pied « ENTER : VALIDER / ○ : ANNULER ».
 2. Molette : maître calcule le candidat, contrôle état et bornes ; le CYD affiche uniquement le snapshot confirmé. Si refus, garder ancienne valeur et expliquer (ex. « Désarmer pour augmenter »).
-3. Pour les paramètres non critiques, prévisualisation réversible dans la configuration de travail désarmée. Calibration véhicule/IMU et appairage restent locaux sur banc ; le CYD affiche état et instructions, pas de PWM ou provisioning distant. La limite accélération agit côté station sous plafond indépendant voiture. Aucun couple ni traction en DISARMED ; ressentir un effet impose un mode de test banc explicitement autorisé et borné par la sécurité existante, ou un nouvel armement volontaire après validation. Aucun test actif implicite par édition.
-4. Enter valide et enregistre transactionnellement à l'arrêt. Rond annule et restaure le dernier réglage validé ; si défaut, annuler l'édition sans restauration pouvant augmenter un gain en état dangereux. Pas d'écriture NVS à chaque cran ; le raccourci de baisse armé agit immédiatement en RAM, persistance seulement désarmé.
+3. Prévisualisation réversible de luminosité si qualifiée ; autres paramètres restent candidats jusqu'à validation. Calibration véhicule/IMU et appairage restent locaux sur banc ; le CYD affiche état et instructions, pas de PWM ou provisioning distant. La limite accélération agit côté station sous plafond indépendant voiture. Aucun couple ni traction en DISARMED ; ressentir un effet impose un mode de test banc explicitement autorisé et borné par la sécurité existante, ou un nouvel armement volontaire après validation. Aucun test actif implicite par édition.
+4. Enter valide et enregistre transactionnellement à l'arrêt ; le gain direct en RAM se sauvegarde via Rapides/gain. ARM interdit pendant commit/calibration. Si profil DIRTY, demander sauvegarde ou abandon explicite avant changement. Rond annule et restaure le dernier réglage validé ; si défaut, annuler l'édition sans restauration pouvant augmenter un gain en état dangereux. Pas d'écriture NVS à chaque cran ; le raccourci de baisse armé agit immédiatement en RAM, persistance seulement désarmé.
 5. Les paramètres sensibles (calibration, limites servo/ESC, plafond de couple, accélération, plage volant) sont verrouillés armé et font l'objet d'une validation explicite, jamais d'un test automatique. Calibration des sorties moteur déconnecté, avec procédure de banc.
 
 | Profil | Gain de départ illustratif | Intention |
@@ -95,7 +97,7 @@ DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche
 | TERRE | 40 % | Texture du terrain |
 | CUSTOM | Dernier réglage validé | Personnalisation (proposition) |
 
-Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; valeurs d'effets à définir et valider sur banc, pas de préréglages prétendument testés. CUSTOM, sauvegarde de sensibilité, zone morte et limite accélération par profil sont des propositions d'évolution ; préserver les plafonds globaux et calibration hors profil. Changement de profil exclusivement désarmé ; jamais de hausse indirecte du gain armé. FFB OFF toujours autorisé via Carré ; réactivation explicite désarmée seulement.
+Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; seeds d'effets communs provisoires dans parameters.md, différenciation point 7 et validation sur banc, pas de préréglages prétendument testés. CUSTOM, sauvegarde de sensibilité, zone morte et limite accélération par profil sont des propositions d'évolution ; préserver les plafonds globaux et calibration hors profil. Changement de profil exclusivement désarmé ; jamais de hausse indirecte du gain armé. FFB OFF toujours autorisé via Carré ; réactivation explicite désarmée seulement.
 
 ## États et alertes
 
