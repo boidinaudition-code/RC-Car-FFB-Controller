@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "owner_approved_design_v4_preflight_required",
+  "status": "owner_approved_design_v4_reference_preflight_pass",
   "date": "2026-12-11",
   "base_commit": "d13b159dcb2d0cc725c9e2d4afc778e2e9ff1695",
   "approved_spec": "docs/driving-v4.md",
@@ -24,5 +24,23 @@
     "DEV-21",
     "DEV-23"
   ],
-  "verification": "Run actual GitHub Actions preflight and retain run URL. No firmware, hardware, native or Hermes dispatch performed. Historical v3 simulation is unchanged; v4 abstract tests do not prove production safety. Qualification of independent indicator, live FFB, ESC brake, wheel range pending."
+  "verification": "The referenced commit passed actual Node preflight. Re-run on final documentation head and main. No native firmware, physical qualification, Hermes dispatch or independent hardware review performed. Historical v3 simulation is unchanged; v4 abstract tests do not prove production safety. Qualification of independent indicator, live FFB, ESC brake, wheel range pending.",
+  "reference_preflight": {
+    "commit": "8e0c85af40cb9505ef6cce4c28ad2e4b7118c985",
+    "run_id": 48877721446,
+    "url": "https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/runs/48877721446",
+    "conclusion": "success",
+    "node": "22.16.0",
+    "checks": {
+      "parameter_numeric": 89,
+      "document_refs": 39,
+      "wire_reference_pass": 41,
+      "steering_points": 30015,
+      "accelerator_points": 105105,
+      "double_cap_combinations": 2207205,
+      "abstract_policy_cases": 50,
+      "abstract_field_assertions": 135,
+      "ramp_checks": 109
+    }
+  }
 }

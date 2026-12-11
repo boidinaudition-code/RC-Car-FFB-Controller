@@ -5,7 +5,7 @@ Décision utilisateur du 11/12/2026 : aucun Raspberry Pi, aucune passerelle Linu
 **Objectif MVP :** deux ESP32-S3 N16R8 identiques (station et récepteur) et CYD 320x240 ; volant et pédales DFGT, FFB synthétique IMU, interface depuis les boutons, arrêt sûr sur défaut. Pas d'autonomie véhicule, marche arrière, vitesse estimée, OTA ou extension de portée. Les spécifications de sécurité et plafonds existants restent applicables.
 
 ## Matériel de référence v0.6
-Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deux N16R8, station et véhicule ciblent esp32s3, CYD cible esp32. L'ancien matériel WROOM-32E et la carte S3-USB-OTG dédiée sont abandonnés. GPIO véhicule 8/9 I2C, 4/5 PWM, 6 arrêt, 7 LED, 10 buffer ; station 17/18 UART et 19/20 USB. Les portes matérielles DEV-08/21 valident VBUS, alimentation et cartes réelles. Batterie NiMH 7,2 V, MP1584EN ajustable réglé 5,00 V, fusible initial 1 A. Aucun changement de DAG ni d'objectif logiciel.
+Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deux N16R8, station et véhicule ciblent esp32s3, CYD cible esp32. L'ancien matériel WROOM-32E et la carte S3-USB-OTG dédiée sont abandonnés. GPIO véhicule 8/9 I2C, 4/5 PWM, 6 arrêt, 7 LED, 10 buffer ; station 17/18 UART et 19/20 USB. Les portes matérielles DEV-08/21 valident VBUS, alimentation et cartes réelles. Batterie NiMH 7,2 V, MP1584EN ajustable réglé 5,00 V, fusible initial 1 A. Matériel inchangé ; DAG v4 approuvé et périmètre logiciel selon driving-v4.md.
 
 ## Coordination avec le boîtier V0.7
 

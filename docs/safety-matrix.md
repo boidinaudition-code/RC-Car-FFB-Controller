@@ -32,20 +32,24 @@ Notation : S = station ; V = véhicule ; C = CYD. SAFE = ESC neutre et recentrag
 
 | État courant | Condition prioritaire | État suivant | Action |
 |---|---|---|---|
-| BOOT | autotests et configuration requis valides, aucune cause bloquante | DISARMED | ZERO, aucune RUN, FFB verrouillé, START relâchement obligatoire ; liens initiaux non sains |
+| BOOT | autotests et configuration requis valides, aucune cause bloquante | DISARMED | ZERO, aucune RUN, FFB autorisation OFF ; verrou si marqueur non clôturé/ambigu ou cause de défaut, START relâchement obligatoire ; liens initiaux non sains |
 | BOOT | autotest/config/reset dangereux | FAILSAFE | ZERO, aucun ARM, diagnostic |
 | DISARMED | liaison/USB/CYD initialement absents, aucune exploitation précédente | DISARMED non prêt | ZERO, ARM interdit, diagnostic/handshake ; défaut explicite si panne connue |
 | DISARMED | GT ou défaut local explicite bloquant (config, IMU, FFB transport, interne, alimentation, NC distant confirmé, etc.) | FAILSAFE | ZERO ; invalider session lors du front de défaut, puis diagnostics seulement |
 | DISARMED | START maintien complet et toutes conditions valides | ARM_PENDING | un ARM neutre, RUN=0, ZERO, deadline 150 ms |
 | DISARMED | START refusé, déjà tenu au boot, page/édition/axes non neutres ou santé insuffisante | DISARMED | motif, aucun ARM, consommer maintien jusqu'à relâchement |
-| ARM_PENDING | télémétrie ARMED fraîche du tuple, ACK ARM ou suivant valide avant échéance, santé, axes toujours neutres | ARMED | autoriser RUN ; FFB seulement si explicitement enabled et valide |
+| ARM_PENDING | télémétrie ARMED fraîche du tuple, ACK ARM ou suivant valide avant échéance, santé, axes toujours neutres | ARMED | autoriser RUN ; FFB seulement en NORMAL, préférence ON, qualification et marqueur relu, sans verrou |
 | ARM_PENDING | mouvement volant/pédales avant confirmation, refus voiture, délai, défaut ou STOP | FAILSAFE | ZERO, STOP, invalider ; jamais envoyer neutre fictif pour masquer une entrée déplacée |
 | ARMED | STOP/défaut bloquant/retour V FAILSAFE ou inattendu DISARMED | FAILSAFE | ZERO, STOP, invalider |
 | ARM_PENDING ou ARMED | SELECT sans défaut concurrent | DISARMED | ZERO, DISARM, invalider ; état V UNKNOWN jusqu'à nouvelle confirmation |
 | ARMED | Carré seul, aucun autre défaut | ARMED | ZERO, FFB verrouillé ; RUN encore permis si autres conditions satisfaites |
-| ARMED | baisse gain | ARMED | clamp immédiat, RAM uniquement |
-| ARMED | hausse gain, modification profil/limites/calibration | ARMED | refus sans changement |
-| FAILSAFE | cause toujours présente ou santé/neutralité/release non prouvés | FAILSAFE | ZERO, diagnostic ; ne pas recréer une session à chaque cycle |
+| ARMED NORMAL | baisse gain | ARMED | clamp immédiat, RAM uniquement |
+| ARMED NORMAL | hausse gain qualifiée, transition profil qualifiée ou luminosité qualifiée | ARMED | appliquer règles v4 ; RAM uniquement, aucune hausse cap |
+| ARMED | hausse/transition/luminosité non qualifiée, effet individuel/courbe/limite/calibration ; ou toute édition en DEGRADED_CYD | ARMED | refus sans changement |
+| FAILSAFE | cause toujours présente ou santé/neutralité/release non prouvés | FAILSAFE | ZERO, diagnostic ; ne pas recréer une session à chaque cycle ; seule exception de récupération CYD ci-dessous |
+| FAILSAFE | seul CYD_INVALID actif ; V DISARMED frais, autres interverrouillages et indicateur qualifiés/sains, neutre >=500 ms, PS frais >=2000 ms puis relâché, START/GT/SELECT relâchés | DISARMED DEGRADED_CYD | ZERO, conserver faute active CYD, nouveau START obligatoire |
+| ARMED DEGRADED_CYD | retour CYD sain seul | ARMED DEGRADED_CYD | FFB OFF, aucune navigation ; retour NORMAL après SELECT confirmé |
+| DEGRADED_CYD | perte indicateur ou toute autre faute bloquante | FAILSAFE NORMAL | ZERO/STOP, invalider mode/session ; nouvelle récupération obligatoire |
 | FAILSAFE | causes actives disparues, liens et configs sains, V DISARMED frais, axes neutres >=500 ms, START relâché, GT/SELECT relâchés, cycle distinct de l'arrêt | DISARMED | ZERO, aucune ARM ; nouveau front START exigé, pas de réactivation FFB implicite |
 
 SELECT en DISARMED annule édition, reste DISARMED, bloque ARM du même cycle ; si session valide, DISARM/invalidation au front (pas répétition). GT en DISARMED crée FAILSAFE, même sans lien. Carré verrouille FFB et préférence RAM OFF. Acquittement après FAILSAFE/coupure uniquement DISARMED sain, jamais de force en résultat ; préférence ON relue et session clôturée permettent FFB seulement après ARM neuf confirmé qualifié en NORMAL. Release START = observation d'un niveau valide relâché après boot/perte USB/refus/arrêt ; un START maintenu pendant récupération ne déclenche jamais ARM. Toute sortie de FAILSAFE consomme le cycle : aucun ARM simultané.
