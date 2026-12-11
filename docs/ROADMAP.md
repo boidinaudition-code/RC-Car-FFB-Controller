@@ -13,7 +13,7 @@ Conception mécanique approuvée par le propriétaire le 11/12/2026 : support fi
 
 ## Spécification ergonomique CYD
 
-Voir [UX v0.1 et critères d'acceptation](ui-preview.md) et [maquettes SVG](ui/cyd-wireframes.svg). DEV-02 fige les champs nécessaires et leur validité avant implémentation ; DEV-14 gère validation/annulation et NVS ; DEV-15 implémente la navigation au volant et les verrouillages ; DEV-16 rend les cinq pages, menu, édition et défaut ; DEV-17 garantit la fraîcheur des données et la santé du rendu ; DEV-21 vérifie lisibilité et réactivité sur le matériel réel. Aucun changement de DAG, de nombre de tickets ou de plafonds ; sensibilité direction, statistiques session et profils avancés restent des options hors MVP.
+Voir [UX v0.2 et critères d'acceptation](ui-preview.md) et [maquettes SVG](ui/cyd-wireframes.svg). DEV-02 fige les champs nécessaires et leur validité avant implémentation ; DEV-06/08 confirment les commandes HID et l'ergonomie physique GT/palette gauche ; DEV-14 gère validation/annulation et NVS ; DEV-15 implémente le cycle horizontal D-pad, sélection verticale, molette, Enter, Rond/Triangle et verrouillages, START maintenu, SELECT désarmement, GT STOP, palette gauche deadman et Carré FFB OFF ; DEV-16 rend les cinq pages, pagination, édition et défaut ; DEV-17 garantit la fraîcheur des données et la santé du rendu ; DEV-21 vérifie lisibilité et réactivité sur le matériel réel. Aucun changement de DAG, de nombre de tickets ou de plafonds ; sensibilité direction, statistiques session et profils avancés restent des options hors MVP.
 
 ## Stack proposée (décision à confirmer par DEV-01)
 ESP-IDF stable compatible avec les deux cibles MCU et trois firmwares, C++17, FreeRTOS, CMake ; composant USB HID host Espressif sur S3, esp_lcd/TFT et éventuellement LVGL selon RAM et révision CYD, I2C LSM6DSOX, NVS, tests natifs CMake/CTest et CI GitHub. Épingler les versions exactes après preuve de compilation. Préférer composants natifs à trois frameworks divergents. [USB Host Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/usb_host.html) ; [exemple HID](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/hid). Références DFGT dans prior-art.md. Aucun code tiers importé sans vérifier droits et conserver notices ; choix de licence du dépôt laissé au propriétaire.
@@ -137,7 +137,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/.
 
-**Acceptation :** Rapports incomplets/inconnus invalidés ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle.
+**Acceptation :** Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle.
 
 ### DEV-07 — Backend FFB Logitech
 **Difficulté : 5/5** · Profil : usb-ffb · Phase : S2 · Dépendances : DEV-05, DEV-06
@@ -155,7 +155,7 @@ flowchart TD
 
 **Justification de difficulté :** Manipulation réelle du volant et preuves physiques indispensables.
 
-**But et travail :** Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.
+**But et travail :** Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; valider GT, START/SELECT, palette gauche et combinaisons, ergonomie sur débattement autorisé selon ui-preview.md ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.
 
 **Livrables :** tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées.
 
@@ -232,11 +232,11 @@ flowchart TD
 
 **Justification de difficulté :** Événements HID et priorité des commandes de sécurité.
 
-**But et travail :** Machine d'états menus, molette, Enter, D-pad, choix profil et calibration à l'arrêt ; priorité STOP/deadman en toutes pages. Pas de pilotage via tactile.
+**But et travail :** Machine d'états UX v0.2 selon ui-preview.md : cycle D-pad horizontal, sélection verticale, molette, Enter, Rond/Triangle ; profils/calibration désarmé ; priorité GT STOP, palette gauche deadman, SELECT désarmement, Carré FFB OFF ; START maintenu ~1 s et interverrouillages. Pas de pilotage via tactile.
 
 **Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
 
-**Acceptation :** Séquences d'événements simulées, répétition, appui simultané, verrouillage des hausses armé, aucun conflit STOP/deadman.
+**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé.
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
