@@ -132,20 +132,22 @@ Types C++17 dans components/contracts, codecs séparés components/wire. Interfa
 
 ## 6. Configuration et persistance
 
+Registre normatif des paramètres : [config/parameters.json](../config/parameters.json), sémantique et règles de modification [parameters.md](parameters.md). Les IDs wire 1–12 restent inchangés ; valeurs initiales de conception, à valider. Les constantes de sécurité ne sont jamais modifiables par NVS ou UI.
+
 | Param ID u16 | Unité / limites contractuelles | Propriétaire |
 |---:|---|---|
 | 1 gain | % 0..100, défaut 30, pas 5 | station |
 | 2 profil | 0..2 | station |
 | 3 limite accélération | % 0..20, pas 5, défaut plafond 20 sous réserve calibration | station (limite effective), voiture plafond local <=20 |
-| 4 luminosité | % 0..100, pas 10 ; défaut à préciser point 5 | station |
-| 5..9 center/damping/lateral/yaw/road | % 0..100, pas 5 ; conversion coefficients point 5/6 | station |
-| 10 plage volant | degrés 180..900 uniquement si supporté/validé, 360 proposé | station |
+| 4 luminosité | % 0..100, pas 10 ; défaut 80 ; 0 = minimum lisible qualifié, pas extinction | station |
+| 5..9 center/damping/lateral/yaw/road | % 0..100, pas 5 ; conversion linéaire selon parameters.md ; modèle point 6 | station |
+| 10 plage volant | degrés 180..900 uniquement si supporté/validé, 360 proposé, pas 30 et choix supportés/qualifiés uniquement | station |
 | 11 FFB enable | bool 0/1, réactivation explicite désarmé | station |
 | 12 FFB cap | millièmes 0..150 ; 50 initial, >50 uniquement avec validation documentée | station, service banc, pas hausse UI ordinaire |
 
 IDs inconnus rejetés. Pas de réglage de sécurité désactivable. Station limite accelerator radio = floor(normalized_pedal * accel_limit_pct /100), donc <=200 ; véhicule applique en plus min(accelerator, local_accel_cap_pct*10), plafonds locaux valides nécessaires. UI indique limite station et cap voiture si valide, pas de promesse de configuration distante. Calibration servo/ESC, IMU, plafond local et appairage restent procédures locales de banc via port diagnostic, moteur déconnecté ; Système affiche état et instructions, pas de requête PWM distante. Calibration volant/pédales locale à station possible via CYD, étapes point 8. Ce choix évite un protocole supplémentaire de commande véhicule dans MVP ; si calibration entièrement distante exigée, soumettre extension distincte.
 
-NVS par propriétaire : enregistrement versionné (schema_version, payload_len, revision, payload canonique, CRC), deux slots A/B avec commit atomique du record complet et vérification relue ; choisir dernier record valide et committé (ordre modulo, pas de réutilisation ambiguë). Coupure avant commit conserve ancien valide ; corruption/incompatibilité sans record valide -> configuration invalide, armement interdit, défauts prudents uniquement affichage. Calibration et validation de cap stockées séparément des profils ; aucun profil ne modifie les plafonds ni calibration. Valeurs usine jamais armées. Pas de persistance d'ARM, RUN ou FFB actif ; au boot FFB désactivé/verrouillé jusqu'à réactivation explicite désarmée (choix conservateur). Carré OFF verrouille immédiatement en RAM ; réactivation explicite uniquement DISARMED, conditions de santé, ne produit aucun couple. Réduction gain armé RAM uniquement, hausse/édition/profil désarmé, Enter commit explicite (pas à chaque cran), annulation restaure état antérieur sauf si augmente une limite après défaut ; STOP annule brouillon et conserve borne la plus restrictive. Pas d'armement en cas d'échec de sauvegarde critique. Les valeurs/coefs détaillés et profils restent point 5–7, sans changer IDs.
+NVS par propriétaire : enregistrement versionné (schema_version, payload_len, revision, payload canonique, CRC), deux slots A/B avec commit atomique du record complet et vérification relue ; choisir dernier record valide et committé (ordre modulo, pas de réutilisation ambiguë). Coupure avant commit conserve ancien valide ; corruption/incompatibilité sans record valide -> configuration invalide, armement interdit, défauts prudents uniquement affichage. Calibration et validation de cap stockées séparément des profils ; aucun profil ne modifie les plafonds ni calibration. Valeurs usine jamais armées. Pas de persistance d'ARM, RUN ou FFB actif ; au boot FFB désactivé/verrouillé jusqu'à réactivation explicite désarmée (choix conservateur). Carré OFF verrouille immédiatement en RAM ; réactivation explicite uniquement DISARMED, conditions de santé, ne produit aucun couple. Réduction gain armé RAM uniquement, hausse/édition/profil désarmé, Enter commit explicite (pas à chaque cran), annulation restaure état antérieur sauf si augmente une limite après défaut ; STOP annule brouillon et conserve borne la plus restrictive. Pas d'armement en cas d'échec de sauvegarde critique. Les valeurs et conversions sont définies dans parameters.md ; le point 6 approfondit les filtres et le point 7 différencie les profils. Après FAILSAFE, FFB verrouillé jusqu'à activation explicite désarmée. Aucun changement des IDs.
 
 ## 7. Preuves et compatibilité
 
