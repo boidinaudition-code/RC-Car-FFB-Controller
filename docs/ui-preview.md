@@ -1,6 +1,6 @@
 # Ergonomie CYD — spécification UX v0.2 (11/12/2026)
 
-**Statut : ergonomie et affectations de principe approuvées par le propriétaire le 11/12/2026 ; aucun firmware, rendu matériel ni mappage HID validé.** Cette v0.2 remplace la navigation v0.1 avec menu principal et Select retour. Complément à [dashboard.md](dashboard.md), qui conserve l'architecture et le contrat UART de référence ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
+**Statut : ergonomie et affectations de principe approuvées par le propriétaire le 11/12/2026 ; aucun firmware, rendu matériel ni mappage HID validé.** Cette v0.2 remplace la navigation v0.1 avec menu principal et Select retour. Complément à [dashboard.md](dashboard.md), qui conserve l'architecture ; [contracts.md](contracts.md) définit les formats v2 ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
 
 ![Maquettes statiques 320 × 240](ui/cyd-wireframes.svg)
 
@@ -74,7 +74,7 @@ Fonctions logiques retenues ; codes HID et faisabilité physique à confirmer lo
 | Palette arrière droite | Réservée, inactive |
 | Croix ×, +/− argentés, levier, PS | Non affectés, aucune action dans le MVP |
 
-Sécurité : STOP, désarmement, deadman et FFB OFF sont traités avant la navigation et dans toutes les pages. STOP et perte du deadman dominent une demande ARM simultanée. SELECT annule l'édition et désarme ; DEV-02 doit figer sa traduction dans le contrat existant (ne pas inventer de bit radio ; si nécessaire STOP existant et retour désarmé selon machine d'états). Carré coupe le FFB et verrouille sa réactivation ; réactivation explicite uniquement désarmé, via réglage FFB dédié à figer par DEV-02/15, jamais par un nouvel appui sur Carré ni simple rotation de molette. Une coupure FFB n'arme pas et ne réarme pas le véhicule.
+Sécurité : STOP, désarmement, deadman et FFB OFF sont traités avant la navigation et dans toutes les pages. STOP et perte du deadman dominent une demande ARM simultanée. SELECT annule l'édition et désarme ; le contrat v2 définit un flag DISARM distinct de STOP, avec priorité STOP et renouvellement de session. Carré coupe le FFB et verrouille sa réactivation ; réactivation explicite uniquement désarmé, via le réglage FFB_ENABLE de contracts.md à implémenter DEV-15, jamais par un nouvel appui sur Carré ni simple rotation de molette. Une coupure FFB n'arme pas et ne réarme pas le véhicule.
 
 START : détection front puis maintien continu ~1 s (cible à tester), conditions existantes dont neutre 500 ms et deadman, état sain, configuration validée, page Conduite et aucune édition ; sinon refus, pas de demande différée. Émettre au plus une demande par maintien, exiger relâchement et nouvel appui après refus, reboot, perte USB, défaut ou changement d'état ; ne pas armer depuis un bouton déjà pressé à la connexion. Un ARM accepté revient à Conduite ; toute transition de sécurité annule l'édition sans restauration dangereuse. Aucun réarmement automatique.
 
@@ -84,7 +84,7 @@ DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche
 
 1. Sélection : contour cyan et valeur actuelle confirmée. Enter ouvre une édition sur la ligne, pied « ENTER : VALIDER / ○ : ANNULER ».
 2. Molette : maître calcule le candidat, contrôle état et bornes ; le CYD affiche uniquement le snapshot confirmé. Si refus, garder ancienne valeur et expliquer (ex. « Désarmer pour augmenter »).
-3. Pour les paramètres non critiques, prévisualisation réversible dans la configuration de travail désarmée. Aucun couple ni traction en DISARMED ; ressentir un effet impose un mode de test banc explicitement autorisé et borné par la sécurité existante, ou un nouvel armement volontaire après validation. Aucun test actif implicite par édition.
+3. Pour les paramètres non critiques, prévisualisation réversible dans la configuration de travail désarmée. Calibration véhicule/IMU et appairage restent locaux sur banc ; le CYD affiche état et instructions, pas de PWM ou provisioning distant. La limite accélération agit côté station sous plafond indépendant voiture. Aucun couple ni traction en DISARMED ; ressentir un effet impose un mode de test banc explicitement autorisé et borné par la sécurité existante, ou un nouvel armement volontaire après validation. Aucun test actif implicite par édition.
 4. Enter valide et enregistre transactionnellement à l'arrêt. Rond annule et restaure le dernier réglage validé ; si défaut, annuler l'édition sans restauration pouvant augmenter un gain en état dangereux. Pas d'écriture NVS à chaque cran ; le raccourci de baisse armé agit immédiatement en RAM, persistance seulement désarmé.
 5. Les paramètres sensibles (calibration, limites servo/ESC, plafond de couple, accélération, plage volant) sont verrouillés armé et font l'objet d'une validation explicite, jamais d'un test automatique. Calibration des sorties moteur déconnecté, avec procédure de banc.
 
@@ -107,13 +107,13 @@ Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; valeur
 | FAILSAFE | Écran rouge prioritaire sur toute page ; annulation édition ; données non valides -- ; STOP et FFB coupé selon état confirmé |
 | Liaison rétablie | Retour désarmé selon machine d'états, aucune reprise automatique ; nouvel ARM volontaire |
 
-Ne pas présenter la neutralisation réelle du véhicule comme confirmée lorsque la radio est perdue ; véhicule peut rouler en roue libre. Timers existants inchangés : perte télémétrie 150 ms, timeout véhicule 120 ms selon protocol.md, snapshot CYD >500 ms indisponible, heartbeat CYD absent >1 s désarmement/STOP maître. STOP logiciel ne remplace pas l'arrêt physique. L'interface ne doit pas retarder la boucle sécurité.
+Ne pas présenter la neutralisation réelle du véhicule comme confirmée lorsque la radio est perdue ; véhicule peut rouler en roue libre. Timers existants inchangés (seuils inclusifs v2) : perte télémétrie 150 ms, timeout véhicule 120 ms selon protocol.md, snapshot CYD >=500 ms indisponible, rendu sain CYD absent >=1 s désarmement/STOP maître. STOP logiciel ne remplace pas l'arrêt physique. L'interface ne doit pas retarder la boucle sécurité.
 
 ## Implémentation et contrat
 
 Cibles : snapshots 10–20 Hz (20 cible), retour visuel <100 ms à mesurer sur banc, rendu partiel des régions modifiées, aucun blocage ; buffer borné, esp_lcd ou LVGL à décider DEV-01. Couleurs RGB565 et lisibilité plein jour à valider sur révision CYD réelle. Les données manquantes sont explicitement invalidées et jamais réutilisées comme actuelles. Le maître possède menus, état d'édition, profils, paramètres, NVS et sécurité ; CYD rendu et santé de rendu.
 
-DEV-02 doit figer page/selection/mode édition, motif de verrouillage/refus, valeurs confirmées, identifiant/révision de config et champs supplémentaires requis (limite accélération, validité par mesure, états diagnostic, PWM, axes bruts si retenus) avant implémentation. Ne pas modifier le format radio/UART unilatéralement ; documenter taille/version/vecteurs et respecter limite UART décodée 128 octets. L'UART v1 actuel ne contient pas tous les champs de ces maquettes. Les pages peuvent être prototypées avec snapshots synthétiques, sans commande matérielle.
+Le contrat v2 définit page/sélection/mode édition, motifs de refus, valeurs et révisions confirmées, limite accélération, validités, PWM et diagnostic HID. DEV-02 en effectue la revue avant implémentation. Ne pas modifier les formats unilatéralement ; limite UART décodée 128 octets et vecteurs de référence dans tests/fixtures/contracts/v2.json. Les pages peuvent être prototypées avec snapshots synthétiques, sans commande matérielle.
 
 ## Critères d'acceptation et tests
 
