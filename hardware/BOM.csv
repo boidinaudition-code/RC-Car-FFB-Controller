@@ -1,0 +1,20 @@
+id;phase;designation;reference;quantite;prix_min_unitaire_eur;prix_max_unitaire_eur;statut;note;url
+01;A+B;Voiture RC;Traxxas Rustler;1;0;0;Possédé;Version et batterie à relever;
+02;A+B;Volant et pédales;Logitech Driving Force GT;1;0;0;Possédé;Bloc origine 24 V 0,75 A à confirmer;https://support.logi.com/hc/en-150/articles/360023376193-AC-adapters-for-Logitech-Wheels
+03;A;Ordinateur;Raspberry Pi 3 ou PC Linux;1;0;0;Réemploi;Hors coût si disponible;https://www.raspberrypi.com/products/raspberry-pi-3-model-b/
+04;A;Passerelle USB radio;ESP32 DevKitC V4 WROOM-32E;1;8;12;Acheter si absent;USB UART;https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html
+05;A+B;Récepteur embarqué;ESP32 DevKitC V4 WROOM-32E;1;8;12;Acheter;Connecteurs à souder si nécessaire;https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html
+06;A+B;IMU 6 axes;Adafruit LSM6DSOX #4438;1;14;22;Acheter;I2C 3,3 V;https://www.digikey.fr/fr/products/detail/adafruit-industries-llc/4438/11497501
+07;A+B;Buck 5 V 1 A;Pololu D24V10F5 #2831;1;10;16;Acheter;Vérifier tension minimale et pics;https://www.pololu.com/product/2831
+08;A+B;Faisceau Y batterie + fusible + porte-fusible + interrupteur logique;Compatible batterie Traxxas;1;6;12;Après identification;Fusible indicatif 1 A à valider;
+09;A+B;Connecteurs servo et distribution BEC;Rallonges servo JR/Futaba à vérifier;1;3;5;Acheter;Pas de liaison BEC positif vers ESP32;
+10;A+B;Passifs et fils;470 uF 16 V + 100 nF + 220R x2 + 10k x3 + 330R + LED + fil;1;3;6;Acheter;Condensateur polarisé;
+11;A+B;Arrêt local NC;Interrupteur normalement fermé + fil;1;3;6;Acheter;Logique seulement pas coupure traction;
+12;A+B;Boîtier et fixation IMU;PETG + entretoises + vis M2/M3 + colliers;1;3;5;Fabriquer;Impression 3D;
+13;A;Câble USB data;Adapté au DevKitC;1;0;3;Réemploi;Vérifier câble données;
+14;B;Poste USB Host;ESP32-S3-USB-OTG Espressif;1;20;40;Alternative à 03-04-13;VBUS host protégé;https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-usb-otg/user_guide.html
+15;Option;Buffer niveau logique;SN74AHCT125 + 2N3904 + R + C;1;2;5;Si nécessaire;Valider logique servo et ESC;
+16;Option;Alimentation Pi;5 V 2,5 A micro USB;1;8;15;Si absente;Pi 3;https://www.raspberrypi.com/documentation/computers/getting-started.html
+17;Option;Capteur roue;Hall + aimant + support;1;4;10;V3;Mesure vitesse à calibrer;
+18;Option;Arrêt traction indépendant;Dispositif dimensionné courant ESC;1;;;À dimensionner;Aucune référence avant identification ESC et accu;
+19;Option;Alimentation station S3;USB 5 V stable et câble;1;5;12;Si absente;Vérifier puissance VBUS;

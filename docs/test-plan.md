@@ -1,0 +1,37 @@
+# Plan de validation / feuille de route
+
+Aucun test matériel exécuté. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
+
+## M0 — inventaire
+- [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
+- [ ] Vérifier volant/pédales avec alimentation d'origine et Pi/PC. Identifier les axes, boutons et capacité FF_CONSTANT. Établir plage souhaitée.
+- [ ] Relever courant ESP32/IMU, marge buck et protection accu ; vérifier possibilité de déconnecter traction facilement.
+
+## M1 — volant seul
+- [ ] lsusb, evtest, fftest : mode natif, axes séparés, neutral, direction positive gauche, bouton deadman et stop. Calibration persistée.
+- [ ] Couper autocenter, couple +/-5 % puis retour zéro. Vérifier sens. Test de retour à zéro sur fin d'effet, kill processus, unplug USB ; noter si bloc 24 V doit être coupé.
+- [ ] Injecter données synthétiques, vérifier limites FFB, filtre, signes, pas d'oscillation et zéro immédiat sur erreur.
+
+## M2 — radio / IMU seule
+- [ ] Deux ESP32, appairage chiffré, données fictives ; journaliser 10 min à 50 Hz. Mesurer RTT p50/p95/p99 et pertes, cible RTT p95 <50 ms et pertes <1% sur banc ; aucun délai de commande dépassant timeout sans désarmement.
+- [ ] Tests CRC, longueur, version, valeurs hors plage, doublons, ordre inversé, séquence wrap, reboot station/voiture, changement session, ACK bloqué. Vérifier stop et pas de réarmement seul.
+- [ ] IMU immobile gyro proche de zéro (cible <1 deg/s après calibration), norme accel brute proche de g (±0,5 m/s²), orientation vérifiée par rotations à la main. Tester déconnexion IMU et saturation.
+
+## M3 — alimentation et PWM sans moteur
+- [ ] Accu débranché, vérifier continuité, polarité, absence court-circuit, BEC séparé du 5 V. Mesurer buck 5 V et 3V3 sous charge, vérifier reset ESP sans à-coups.
+- [ ] Mesurer GPIO25/26 sur scope : période, largeur, sortie au boot et arrêt ; tester compatibilité niveau logique. Ne connecter d'abord qu'un servo sans charge, puis servo direction roues levées ; arrêter avant butée.
+- [ ] Moteur déconnecté : connecter ESC, vérifier neutral et armer selon manuel exact. Stop local ouvert, câble débranché, radio coupée, hôte tué, USB unplug, ESP reset, batterie logique coupée, IMU unplug. Chaque cas doit désarmer ; mesurer neutral/absence PWM suivant cas et réponse réelle ESC. Cible timeout radio <=120 ms + un cycle PWM <=140 ms, hors temps mécanique de freinage ; tester avec un chronomètre instrumenté, pas à l'œil.
+
+## M4 — moteur / roulage très lent
+- [ ] Roues levées, zone dégagée, moteur reconnecté. Profil ESC sans marche arrière si possible, limite logicielle 20 %, pas de marche arrière, test accélération + frein priorité. Observer courant/tension, servo sous charge, brownouts ; arrêt physique accessible.
+- [ ] Au sol à vue, espace privé fermé, sans public/animaux, assistant de sécurité conseillé. Petits cercles, lignes droites, arrêts. Tester FFB 5 % puis 10–15 % uniquement si stable. Comparer r et ay avec sensations, pas de correction automatique servo.
+- [ ] Mesurer portée et pertes à distance progressive, à faible vitesse ; conserver marge et arrêter si dégradation. Essais VTX éteint/allumé pour EMI, aucune modification vidéo. Cible latence capteur→application FFB p95 <100 ms (mesure horodatée synchronisée ou écho et instrumentation).
+- [ ] Vérifier frein à basse vitesse, perte radio et coupure hôte en zone sécurisée. Ne pas faire d'essai de perte de contrôle en pleine vitesse.
+
+## M5 — station autonome
+- [ ] ESP32-S3 USB Host : VBUS, énumération, mode natif, axes, compatibilité réelle bibliothèque.
+- [ ] Capture usbmon sous Linux, reproduire force constante et stop à faible niveau. Test blocage firmware / watchdog, expiration réelle d'effet, reprise USB désarmée.
+- [ ] Remplacer Pi + passerelle sans changer protocole voiture. Refaire M1–M4 avant d'augmenter plage ou vitesse.
+
+## M6 — options
+Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant direction, retour radio classique, boîtier résistant aux projections, profils asphalte/terre. Ces améliorations ne sont pas des prérequis V1.

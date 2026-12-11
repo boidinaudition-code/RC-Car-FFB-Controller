@@ -39,4 +39,4 @@ flowchart LR
 
 Identifier la variante du Rustler (2WD/4WD, XL-5/VXL/autre), référence ESC, servo, batterie, BEC, connecteur, tension logique et mode de freinage. Vérifier la disponibilité du bloc 24 V d'origine du volant. Ne jamais brancher la batterie de traction directement sur un ESP32. Tester le volant et le failsafe roues levées avant tout roulage. Utiliser uniquement sur un espace privé dégagé, à faible vitesse, avec arrêt accessible.
 
-Budget indicatif prototype A : environ 50–95 € hors Pi, alimentation Pi et composants déjà possédés (détail dans BOM). Prototype B : remplacer Pi et passerelle par une carte USB Host ; coût à confirmer selon carte. Aucune commande effectuée.
+Budget indicatif prototype A : 58–99 € hors Pi, alimentation Pi, matériel possédé et options (détail dans BOM). Prototype B autonome : 70–124 € hors alimentation S3 et options. Prix indicatifs, hors livraison. Aucune commande effectuée.
