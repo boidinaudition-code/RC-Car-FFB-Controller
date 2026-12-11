@@ -43,9 +43,9 @@
         "DEV-01"
       ],
       "phase": "S0",
-      "goal": "Figer schémas radio/UI, unités, états, erreurs, délais, événements et interfaces ; lever ambiguïtés session/ACK, wrap, validité USB et tailles. Publier vecteurs de référence et ownership avant parallélisation.",
+      "goal": "Relire et geler docs/contracts.md v2 et tests/fixtures/contracts/v2.json : types natifs, radio/UART, sessions, ARM_PENDING/RUN, STOP/DISARM, unités, états, erreurs, délais, événements, validité USB et configuration. Vérifier tailles, CRC/COBS et vecteurs ; résoudre ambiguïtés résiduelles et ownership avant parallélisation. Publier les types communs C++17 indépendants du matériel.",
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
-      "acceptance": "Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites. Figer aussi le contrat d'affichage, les champs/validités, édition et motifs de refus (docs/ui-preview.md). Figer sémantique SELECT désarmement et réactivation FFB explicite désarmée sans nouveau bit radio implicite.",
+      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
