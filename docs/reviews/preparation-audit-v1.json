@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "status": "preparation_audit_only",
+  "date": "2026-12-11",
+  "checks": {
+    "manifest_roadmap_goal_deliverables_acceptance_equal": true,
+    "dispatch_ids_equal": true,
+    "acyclic": true,
+    "all_dispatch_references_exist": true,
+    "wire_15_valid_crc_size_cobs": true,
+    "parameters_71_numeric": true,
+    "ffb_replay_exact": true,
+    "imu_replay_exact": true,
+    "profiles_replay_exact": true,
+    "calibration_replay_exact": true,
+    "system_replay_exact": true,
+    "diagnostics_replay_exact": true
+  },
+  "counts": {
+    "tickets": 24,
+    "edges": 46,
+    "document_refs": 35,
+    "wire_vectors": 21,
+    "wire_valid_rechecked": 15,
+    "safety_oracles": 69,
+    "parameter_oracles": 98,
+    "parameter_numeric_rechecked": 71,
+    "ffb_assertions": 18,
+    "imu_checks": 11,
+    "profiles_assertions": 34,
+    "calibration_numeric": 43,
+    "calibration_record_vectors": 10,
+    "system_assertions": 56,
+    "diagnostic_cases": 66
+  },
+  "waves": [
+    [
+      "DEV-01"
+    ],
+    [
+      "DEV-02"
+    ],
+    [
+      "DEV-03",
+      "DEV-04",
+      "DEV-05",
+      "DEV-06",
+      "DEV-09",
+      "DEV-10",
+      "DEV-14",
+      "DEV-16"
+    ],
+    [
+      "DEV-07",
+      "DEV-11",
+      "DEV-12",
+      "DEV-15",
+      "DEV-17",
+      "DEV-19"
+    ],
+    [
+      "DEV-08",
+      "DEV-13",
+      "DEV-18"
+    ],
+    [
+      "DEV-20"
+    ],
+    [
+      "DEV-21"
+    ],
+    [
+      "DEV-22"
+    ],
+    [
+      "DEV-23"
+    ],
+    [
+      "DEV-24"
+    ]
+  ],
+  "proposed_waves": [
+    [
+      "DEV-01"
+    ],
+    [
+      "DEV-02"
+    ],
+    [
+      "DEV-03",
+      "DEV-04",
+      "DEV-05",
+      "DEV-06",
+      "DEV-09",
+      "DEV-10",
+      "DEV-14",
+      "DEV-16"
+    ],
+    [
+      "DEV-07",
+      "DEV-11",
+      "DEV-12",
+      "DEV-15",
+      "DEV-17",
+      "DEV-19"
+    ],
+    [
+      "DEV-08",
+      "DEV-13",
+      "DEV-18"
+    ],
+    [
+      "DEV-20"
+    ],
+    [
+      "DEV-21"
+    ],
+    [
+      "DEV-22"
+    ],
+    [
+      "DEV-23"
+    ],
+    [
+      "DEV-24"
+    ]
+  ],
+  "proposed_edges": [
+    {
+      "parent": "DEV-04",
+      "child": "DEV-08",
+      "reason": "G1 bench lease must use shared safety module before active test."
+    },
+    {
+      "parent": "DEV-14",
+      "child": "DEV-13",
+      "reason": "Vehicle integration consumes common calibration codec and persistence contract."
+    },
+    {
+      "parent": "DEV-04",
+      "child": "DEV-17",
+      "reason": "CYD local diagnostic console consumes common parser/authorization; no duplicate implementation."
+    }
+  ],
+  "human_gates": [
+    "DEV-08",
+    "DEV-21",
+    "DEV-23"
+  ],
+  "limitations": "Read-back and offline reference reproducibility only. No ESP-IDF build, C++ native CI, hardware test or Hermes board access. Six executable models replayed from repo source against pinned fixtures. 6 negative wire vectors remain to be run through production codec. No proof of correctness by replay equality alone. Proposed edges require explicit owner approval."
+}
