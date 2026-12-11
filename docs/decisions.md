@@ -1,0 +1,72 @@
+# Registre des décisions et audit de cohérence — 11/12/2026
+
+Statut : audit documentaire préparatoire, pas validation matérielle ou logicielle. Périmètre : documents de conception actifs du README, instructions agents, manifeste des 24 tickets, nomenclature/guide d'achat, notices mécaniques V0.7. Les anciennes révisions restent historiques. Pas de nouvel essai, compilation, analyse de solides ou vérification externe des références commerciales. Les décisions utilisateur priment ; voir AGENTS.md.
+
+## Décisions acquises (ne pas rouvrir sans demande)
+
+| ID | Décision | Autorité |
+|---|---|---|
+| DEC-01 | Deux S3 N16R8 identiques station/voiture et CYD ESP32 ; aucun Pi/PC en exploitation ; Caddx indépendant | architecture.md, BOARD_PROFILE.md v0.6 |
+| DEC-02 | ESP-NOW unicast chiffré, UART 3,3 V pour CYD ; maître propriétaire de l'IHM et FFB, voiture propriétaire des sorties et sécurité locale | protocol.md, dashboard.md |
+| DEC-03 | NiMH 6 cellules 7,2 V, MP1584EN ajusté 5 V, fusible logique initial 1 A à mesurer, BEC séparé ; VBUS OTG à vérifier avant DFGT | BOARD_PROFILE.md, wiring.md |
+| DEC-04 | MVP sans marche arrière, vitesse inventée, autonomie, OTA, tactile actif ni changement radio ; IMU n'agit pas sur le servo | ROADMAP.md, architecture.md |
+| DEC-05 | UX v0.2 : cinq pages, D-pad/molette/Enter, GT STOP, SELECT désarmement, palette gauche deadman, START maintien, Carré FFB OFF ; affectations logiques approuvées, rapports HID non prouvés | ui-preview.md |
+| DEC-06 | Plafond FFB 0,05 initial banc, 0,15 maximum après validation ; gain initial 30 % relatif, accélération <=20 % course calibrée ; aucun réarmement automatique | dashboard.md, force-feedback.md, protocol.md |
+| DEC-07 | Boîtier V0.7 compact, support U fixe deux appuis + sangles, antenne arrière basse ; géométrie approuvée, pas de validation physique | hardware/enclosure/v0.7/README.md |
+| DEC-08 | 24 tickets, DAG canonique JSON, G1 DEV-08/G2 DEV-21/G4 DEV-23 portes humaines, G3 DEV-22 indépendant, release DEV-24 sur accord | ROADMAP.md, dev-tasks.json, HERMES.md |
+
+## Corrections documentaires certaines
+
+| ID | Écart identifié et correction | Fichiers |
+|---|---|---|
+| AUD-01 | Libellé profil matériel v0.5 dans README et rubrique alimentation v0.5 dans architecture alors que révision courante v0.6. Corriger les libellés, conserver l'historique explicite. | README.md, architecture.md |
+| AUD-02 | Modèle FFB indiquait Umax=0,15 comme paramètre initial alors que banc =0,05. Clarifier plafond initial et maximum conditionnel ; le gain utilisateur borne la sortie, réduction de limite immédiate et STOP hors slew. | force-feedback.md |
+| AUD-03 | Mention d'un comportement marche arrière en V1 dans FFB, alors que MVP sans marche arrière. Reporter ce comportement éventuel hors MVP. | force-feedback.md |
+| AUD-04 | Schéma d'arborescence roadmap décrivait car comme ESP32 (ambigu avec ESP32 classique) ; cible esp32s3 explicite. Diagnostic CYD du plan de tests évoquait UART ou USB série alors que transport cible UART remappé, USB-UART réservé diagnostic/flash. | ROADMAP.md, test-plan.md |
+| AUD-05 | Critères UX ajoutés au JSON non tous repris dans les cartes détaillées roadmap (DEV-02/06/08/14/15/16/17/21), et objectif DEV-08 plus précis dans roadmap. Conserver l'union des exigences déjà écrites, aligner ces champs, sans ID/DAG supplémentaire. | ROADMAP.md, dev-tasks.json |
+| AUD-06 | BOM ID22 et guide d'achat décrivaient inserts M3 comme fixation du boîtier alors que V0.7 prévoit deux M4, vis M2,5, patins et sangles. Actualiser les indications de quincaillerie selon notice, longueurs à vérifier sur coupon ; coût inconnu du nouveau lot. | hardware/BOM.csv, hardware/SHOPPING.md |
+| AUD-07 | Porte G1 sans boîtier doit rester possible ; aucune force avec boîtier monté avant contrôle de retenue/dégagement hors tension. La mention d'interdiction FFB avant validation mécanique globale pourrait faire dépendre M9 de lui-même. Préciser précontrôle M8 avant essai FFB de M9 ; G2/G4 selon gates existantes. | hardware/enclosure/README.md, test-plan.md |
+
+## Questions à arbitrer avant gel des contrats (DEV-02, point 3 de la préparation)
+
+Ce tableau n'autorise aucun changement de protocole ou de plafond. Les propositions sont des directions de travail, non des décisions validées.
+
+| ID | Gravité | Ambiguïté / risque | Livrable attendu et responsable |
+|---|---|---|---|
+| OPEN-01 | Critique | STOP bit2 seul, mais SELECT demande un désarmement volontaire distinct ; ARMED->DISARMED et ARMED->FAILSAFE existent. | DEV-02/04 : sémantique explicite et priorité simultanée, acquittement/retour état, pas de bit inventé. Préférer arrêt conservateur si distinction impossible ; aucun réarmement. |
+| OPEN-02 | Critique | ARM est un front unique dans une liaison non fiable ; session fraîche station mais reboot voiture, séquence initiale, ACK initial et détection de wrap non entièrement définis. | DEV-02/03/04/12 : négociation au repos, identités boot, traitement perdu/dupliqué/rejoué, renouvellement sécurisé, fenêtre modulo et ACK ; aucun ARM différé ou implicite. |
+| OPEN-03 | Critique | Fraîcheur USB : périphérique potentiellement événementiel ; heartbeat de tâche seul insuffisant. FFB : si transport USB bloqué ou alimentation station coupée, STOP logiciel non garanti. | DEV-02/05/07/08 : définir santé distincte d'activité, invalider à erreur/reset, preuve réelle arrêt/expiration et coupure 24 V accessible. |
+| OPEN-04 | Critique | Station affiche un état véhicule confirmé mais radio perdue : un état unique ne distingue pas demande locale, dernier état véhicule, fraîcheur et force réellement appliquée. | DEV-02/04/15/16/17 : états locaux/distants séparés, validité explicite, défauts simultanés et absence de fausse confirmation. |
+| OPEN-05 | Critique | Contrat radio commande/télémétrie ne contient ni configuration véhicule ni protocole de calibration à distance ; UX propose calibration servo/ESC, limite accélération et appairage. | DEV-02/11/13/14/15 : propriétaire des calibrations, stockage local véhicule, contrôle local de plafond, méthode de provisioning/validation. Ne pas ajouter de commande PWM distante générique, ni permettre calibration moteur actif. Si fonction non implémentable sans extension, écran verrouillé explicite et procédure banc documentée, soumettre au propriétaire. |
+| OPEN-06 | Élevée | Snapshot UART actuel ne contient pas mode d'édition, motif refus/verrouillage, candidat/valeur validée, tous champs système, boutons bruts, PWM, versions, validité individuelle. UI_CONFIG révision/ordre de réception incomplets. | DEV-02/03/14/15/16/17 : contrat typé, identifiants, validité par champ, cohérence révision/boot, trames <=128 octets décodées ou segmentation versionnée ; règles de reprise et santé de rendu. |
+| OPEN-07 | Critique | Fault radio uint8 : liste de bits sans positions exactes ; motifs locaux USB/CYD/NVS/STOP/IMU distincts, défauts multiples non hiérarchisés. Timeout ACK, télémétrie, entrée et heartbeat doivent être indépendants. | DEV-02/04 : table bits/états, règles de priorité, conditions de retour désarmé, temporisations inclusives/exclusives et horloge simulée ; matrice de sécurité point 4. |
+| OPEN-08 | Élevée | Gain FFB et coefficients UI : plages et conversion physique normalisée non figées ; échelle ffb_permille et effets à zéro, motion_gate, dérivée, dt irrégulier, reset de filtres et bruit non définis précisément. | DEV-02/09/14 : définir unités, bornes, plafonds, conversion, clamp/slew, constantes/filtres et scénarios ; points 5–7. Ne jamais dépasser 0,05 initial / 0,15 conditionnel. |
+| OPEN-09 | Élevée | Filtrage IMU au véhicule et au poste : risque double filtrage, aliasing lors de décimation 208->50 Hz ; telemetry az corrigée gravité vs az_highpass ; attitude/biais et saturation à définir. | DEV-02/09/10/19 : propriété des filtres, bande passante anti-alias, signaux bruts/corrigés, conversion ddeg/s->rad/s, fixtures et trace versionnée. |
+| OPEN-10 | Critique | Sorties sûres lorsque véhicule redémarre, perd 5 V, PWM absent ou ESC reste actif ; logiciel ne garantit pas coupure traction. Frein sous neutre peut provoquer marche arrière. | DEV-11/13/21 : comportement ESC exact, mode sans reverse ou frein=neutre, seuils et mesures ; si perte PWM non sûre, protection indépendante obligatoire avant roulage. |
+| OPEN-11 | Élevée | Tension batterie télémétrie réservée, aucun ADC ni diviseur dans profil matériel actif ; fault voltage ne peut pas annoncer une mesure absente. | DEV-02/10/13/16 : MVP tension inconnue 0xffff/-- V, ne pas inventer ADC ou % ; distinguer brownout/alimentation et mesure accu ; ajout matériel sur accord. |
+| OPEN-12 | Élevée | Luminosité, profils, plage volant, calibration/NVS : propriété, révision, limites et récupération transactionnelle à figer ; restauration et réactivation FFB ne doivent pas armer. | DEV-02/14/15/17 : schéma persistance, profil, reset, invalidité, révision et étapes de calibration. |
+| OPEN-13 | Moyenne | RTT écho/ACK et pertes : pas de synchronisation des horloges, méthodes p95 et âge de télémétrie non complètement définies. | DEV-02/12/19/20 : méthodes d'écho/mesure, données absentes, latence aller-retour vs latence capteur->FFB, pas de soustraction naïve d'horloges. |
+| OPEN-14 | Moyenne | Stack/version ESP-IDF, pilote TFT et dépendances ; licence dépôt non choisie. | DEV-01 : preuve 3 builds, versions épinglées, CI et docs/toolchain.md. Propriétaire décide licence avant réutilisation incompatible ou publication ; pas de copie GPL. |
+
+## Inconnues physiques et conditions de déblocage
+
+| ID | État non confirmé | Preuve / porte |
+|---|---|---|
+| HW-01 | Clone N16R8 : révision, flash/PSRAM, ports natif/UART, VBUS/CC/protection/anti-retour, référence exacte antenne externe | DEV-08, DEV-21, BOARD_PROFILE.md |
+| HW-02 | DFGT : descripteurs, format HID, boutons, crans, signe et arrêt/expiration FFB, confort deadman/STOP | DEV-08 ; pas de remappage implicite |
+| HW-03 | Rustler : variante, ESC/servo/BEC, prises, PWM neutre et limites, freinage/perte PWM | DEV-21 moteur déconnecté |
+| HW-04 | MP1584EN : marge à basse tension, ondulation, température, courant d'appel, fusible, absence réinjection | DEV-21 ; aucune garantie 3 A ou 5 V à 4,5 V entrée |
+| HW-05 | IMU #4438 achat non confirmé, identité, axes, stabilité et fréquence réelle | DEV-10/21 |
+| HW-06 | CYD : révision, driver, GPIO22/27 disponibles, rendu et santé réelle | DEV-16/17/21 |
+| HW-07 | V0.7 : SMA/RP-SMA/U.FL, passage coaxial/OTG, taraudages, sangles, mains, évents, température et RF | M8/M9 + DEV-08/21 selon montage |
+| HW-08 | Portée ESP-NOW et interférences Caddx/moteur, délai et pertes, neutralisation et roulage | DEV-21 puis DEV-23 ; pas d'optimisation portée MVP |
+
+## Contrôles effectués et suite
+
+- Lecture des documents actifs et de la notice V0.7 ; comparaison des responsabilités, versions, statuts, GPIO, états, paramètres, critères de tickets et nomenclature. Les révisions historiques signalées ne sont pas des conflits si explicitement supplantées.
+- Analyse JSON : 24 IDs uniques, toutes dépendances résolues, ordre topologique complet sans cycle ; portes humaines DEV-08, DEV-21, DEV-23. Comparaison des objectifs, livrables et acceptations des cartes avec la roadmap. Le DAG et les ID restent inchangés.
+- Vérification arithmétique radio : enveloppe 24 octets CRC compris ; commandes 8/32, télémétrie 24/48 octets cohérents. UART : enveloppe 12 octets décodée, longueur <=128 ; format détaillé à compléter DEV-02.
+- Aucun firmware ou essai physique exécuté ; les fichiers CAO n'ont pas été recalculés. Pas d'audit complet de code/STEP ou des archives, ni de vérification des prix/liens marchands.
+- Point suivant : figer les contrats (docs/contracts.md et vecteurs de référence), résoudre OPEN-01 à 13 selon leur responsabilité, sans présumer les mesures HW. Les décisions de calibration/FFB/profils/simulation et diagnostics seront précisées aux étapes suivantes. Ne pas marquer une porte humaine ou une release validée sur la base de cet audit.
+
+Registre vivant : ajouter date, source, décision, impact, tests et approbation lorsque chaque OPEN est résolu. Conserver l'historique ; aucune nouvelle fonctionnalité implicite.
