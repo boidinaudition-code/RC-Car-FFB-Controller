@@ -36,7 +36,8 @@ flowchart LR
 | [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
-| [Protocole et firmware](docs/protocol.md) | Contrats de messages, états, fréquence, sécurité |
+| [Contrats logiciels v2](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v2.json) |
+| [Protocole et firmware](docs/protocol.md) | Synthèse radio, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
 | [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons DFGT approuvés, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
