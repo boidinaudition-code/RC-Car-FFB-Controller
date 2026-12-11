@@ -37,8 +37,8 @@ Valeurs initiales, pas, bornes, droits d'édition et persistance : [registre des
 
 | Page | Contenu et interactions MVP |
 |---|---|
-| 01 Conduite (défaut) | Gain FFB global en grand, profil, barre signée de commande de couple (distincte du gain), accélérateur/frein et direction normalisés, état radio et FFB. Molette −5 points immédiatement ; +5 points désarmé ou armé qualifié (un pas/250 ms). |
-| 02 Réglages rapides | Gain global (5 points), profil (choix), limite accélération (5 points dans plage validée, désarmé), luminosité (10 points). Expo direction (35 %, 0..70) et progressivité accél. (50 %, 0..100), pas 5, désarmé. Six lignes, quatre visibles avec défilement ; index 0..5. |
+| 01 Conduite (défaut) | Gain FFB du profil actif en grand, profil, barre signée de commande de couple (distincte du gain), accélérateur/frein et direction normalisés, état radio et FFB. Molette −5 points immédiatement ; +5 points désarmé ou armé qualifié (un pas/250 ms). |
+| 02 Réglages rapides | Gain du profil actif (5 points), profil (choix), limite accélération (5 points dans plage validée, désarmé), luminosité (10 points). Expo direction (35 %, 0..70) et progressivité accél. (50 %, 0..100), pas 5, désarmé. Six lignes, quatre visibles avec défilement ; index 0..5. |
 | 03 FFB avancé | Recentrage, amortissement, effort en virage, lacet, bosses ; cinq lignes avec valeur relative et barre. Un cran = 5 points, bornes du maître. Une description courte pour chaque effet (voir ci-dessous). Désarmé uniquement. |
 | 04 Télémétrie | RSSI en dBm, RTT d'écho en ms (estimé), âge télémétrie en ms, accélération latérale m/s², lacet °/s, tension batterie V uniquement si mesurée ; -- si absente/périmée. Sous-page technique PWM/IMU si données disponibles. |
 | 05 Système | États USB/Radio/IMU/CYD, axes et boutons HID bruts/calibrés, calibration guidée, plage volant, appairage et versions, restauration avec confirmation. Indiquer clairement pourquoi une opération est verrouillée. |
@@ -64,7 +64,7 @@ Fonctions logiques retenues ; codes HID et faisabilité physique à confirmer lo
 |---|---|
 | D-pad gauche/droite | Page précédente/suivante (cycle), seulement hors édition et hors sous-écran |
 | D-pad haut/bas | Ligne précédente/suivante, hors édition |
-| Molette rouge | Gain global ±5 points sur Conduite ; valeur ± un pas en édition ; sinon aucune action |
+| Molette rouge | Gain du profil actif ±5 points sur Conduite ; valeur ± un pas en édition ; sinon aucune action |
 | Enter (centre molette) | Réglages rapides depuis Conduite NORMAL ; ouvrir la ligne/sous-écran ; valider édition |
 | Rond ○ | Retour / annulation sans sauvegarde |
 | Triangle △ | Accueil immédiat ; annuler édition ou sous-écran sans sauvegarde |
@@ -114,7 +114,7 @@ Profils SOFT/ROUTE/TERRE : seeds inchangées selon driving-profiles.md, qualific
 | FAILSAFE | Écran rouge prioritaire sur toute page ; annulation édition ; données non valides -- ; STOP et FFB coupé selon état confirmé |
 | Liaison rétablie | Retour désarmé selon machine d'états, aucune reprise automatique ; nouvel ARM volontaire |
 
-Ne pas présenter la neutralisation réelle du véhicule comme confirmée lorsque la radio est perdue ; véhicule peut rouler en roue libre. Timers existants inchangés (seuils inclusifs v3) : perte télémétrie 150 ms, timeout véhicule 120 ms selon protocol.md, snapshot CYD >=500 ms indisponible, rendu sain CYD absent >=1 s désarmement/STOP maître. STOP logiciel ne remplace pas l'arrêt physique. L'interface ne doit pas retarder la boucle sécurité.
+Ne pas présenter la neutralisation réelle du véhicule comme confirmée lorsque la radio est perdue ; véhicule peut rouler en roue libre. Timers existants inchangés (seuils inclusifs v4) : perte télémétrie 150 ms, timeout véhicule 120 ms selon protocol.md, snapshot CYD >=500 ms indisponible, rendu sain CYD absent >=1 s désarmement/STOP maître. STOP logiciel ne remplace pas l'arrêt physique. L'interface ne doit pas retarder la boucle sécurité.
 
 ## Implémentation et contrat
 
@@ -145,3 +145,5 @@ Statistiques session min/max/pertes/saturation, profil CUSTOM et paramètres vé
 ## Maquette et état v4
 
 [driving-v4.md](driving-v4.md) définit les verrouillages. Rapides : 0 gain, 1 profil, 2 limite accélération, 3 luminosité, 4 expo, 5 progressivité ; 4 lignes visibles, scroll automatique pour garder sélection visible. Armé, griser lignes 2/4/5 et toute qualification manquante. PS réservé à la récupération CYD ; indicateur indépendant affiche état réel, ne pas afficher faux ARMED ou faux CYD_OK. Le snapshot v4 distingue préférence et autorisation. L'écran revenu en dégradé affiche DEGRADED_CYD, FFB OFF, instruction SELECT ; pas de menu ni reprise. Voir [maquette v4](ui/cyd-rapides-v4.svg).
+
+Maquettes complémentaires (propositions à vérifier DEV-16) : [sauvegarde, acquittement, transition, retour CYD](ui/audit-states-v4.svg). Afficher transition seulement si état disponible via interface confirmée ; ne pas inventer une progression depuis le CYD. Maquettes historiques indicatives, la page Rapides v4 et le contrat priment.

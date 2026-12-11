@@ -98,3 +98,7 @@ Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôle
 **Conduite v4 :** START maintenu 1 s pour armer après neutralité et santé confirmées ; aucun bouton maintenu en conduite, palettes réservées. SELECT désarme, GT STOP, NC et failsafes automatiques conservés. Le lâcher des mains seul n'arrête plus la voiture. Les trois firmwares doivent partager le contrat v4.
 
 Licence [MIT](LICENSE) pour le projet original ; conserver licences et notices tierces. V4 approuvée : plage 270° à qualifier, expo35/progress50, frein proportionnel sans reverse qualifié, FFB et réglages live qualifiés, CYD seul dégradé avec indication indépendante. Aucune reprise automatique. Préflight Node avant dispatch, agents non lancés. Revue DEV-02 et portes humaines obligatoires.
+
+## Correctifs audit v4
+
+[Plan et interfaces de responsabilité](docs/audit-corrections-v4.md) ; [états CYD complémentaires](docs/ui/audit-states-v4.svg). Préflight automatique sur PR ; preuves liées au SHA dans Actions. Les contrôles abstraits ne lèvent aucune porte humaine. Les agents restent non lancés.
