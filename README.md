@@ -37,6 +37,7 @@ flowchart LR
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
 | [Contrats logiciels v2](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v2.json) |
+| [Modèle FFB v1](docs/force-feedback.md) | Chaîne IMU, effets, protections et [traces synthétiques](tests/fixtures/ffb/model-v1.json) |
 | [Registre des paramètres](config/parameters.json) | 12 paramètres v2, calibration et constantes ; [sémantique](docs/parameters.md), [98 oracles](tests/fixtures/parameters/scenarios-v1.json) |
 | [Matrice de sécurité](docs/safety-matrix.md) | Transitions, 17 défauts, priorités et [69 scénarios de test](tests/fixtures/safety/scenarios-v1.json) |
 | [Protocole et firmware](docs/protocol.md) | Synthèse radio, états, fréquence, sécurité |
