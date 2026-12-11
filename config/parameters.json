@@ -541,5 +541,50 @@
       "accelerator_formula": "(1-b)*p+b*p^2"
     },
     "notes": "No new wire IDs, UI menu, profile-specific vehicle mapping or calibration. FFB uses calibrated wheel position before any future steering curve. Experimental curves excluded from firmware MVP."
+  },
+  "calibration": {
+    "version": 1,
+    "status": "design_thresholds_require_hardware_qualification",
+    "capture": {
+      "window_ms": 500,
+      "min_distinct_observations": 10,
+      "noise_span_fraction": 0.005,
+      "min_noise_counts": 2,
+      "wheel_half_min_span_fraction": 0.2,
+      "wheel_half_ratio_max": 1.5,
+      "wheel_return_half_fraction": 0.02,
+      "pedal_travel_min_span_fraction": 0.6,
+      "pedal_rest_span_fraction": 0.03,
+      "inactivity_timeout_ms": 60000,
+      "total_timeout_ms": 300000
+    },
+    "assistant": {
+      "wheel_steps": 5,
+      "pedal_steps": 5,
+      "requires_isolation": true,
+      "ffb_off": true,
+      "run_allowed": false
+    },
+    "bench": {
+      "max_renewal_interval_ms": 100,
+      "lease_ms": 250,
+      "max_activation_ms": 5000,
+      "ffb_max_permille": 50,
+      "physical_isolation_required": true
+    },
+    "records": {
+      "magic": 17217,
+      "schema_version": 1,
+      "header_bytes": 12,
+      "crc_bytes": 2,
+      "kinds": {
+        "wheel": 48,
+        "pedals": 50,
+        "vehicle": 48,
+        "imu": 66,
+        "ffb_cap": 66
+      },
+      "invalidation_marker": "per_kind durable presence blocks arm; absent only after verified replacement and identity proof"
+    }
   }
 }
