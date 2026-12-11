@@ -24,7 +24,9 @@ UART 115200 8N1, fils courts (<30 cm cible), TX/RX croisés et masse. Sur S3 N16
 Alimentation : source 5 V régulée 2–3 A partagée via distribution USB protégée, chaque branche dédiée. S3 N16R8 : alimentation par USB-UART, adaptateur OTG sur USB natif. Vérifier VBUS, courant disponible, protection et absence de retour de tension avant DFGT ; si nécessaire interface host externe protégée. Ne pas appliquer les commandes de sélection VBUS de l'ancienne carte USB-OTG. Voir ../hardware/BOARD_PROFILE.md. Pas de double alimentation. CYD 5 V via son connecteur USB ou VIN 5 V confirmé, jamais via CN1 3V3. Pas de 24 V dans le boîtier, alimentation originale intacte. Tester brownouts avec volant actif et écran à pleine luminosité. Sur le banc, programmer avec source unique.
 
 ## UX 320x240 paysage
-Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquement état prêt/actif, rouge défaut/stop, ambre avertissement. Pas d'animation bloquante ni de texte minuscule. Écran non tactile en conduite ; tactile optionnel uniquement désarmé. Afficher des valeurs réellement mesurées, pas de fausse vitesse.
+
+La [spécification UX v0.1](ui-preview.md) complète cette section : cinq pages, menu, édition, alertes et [maquettes SVG](ui/cyd-wireframes.svg). Elle précise la navigation et les tests DEV-02/14/15/16/17/21 sans modifier le protocole local v1 ni les limites de sécurité. MVP : tactile désactivé, même désarmé ; les nouveaux champs UI sont à figer par DEV-02.
+Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquement état prêt/actif, rouge défaut/stop, ambre avertissement. Pas d'animation bloquante ni de texte minuscule. Écran non tactile dans le MVP ; tactile éventuel hors MVP. Afficher des valeurs réellement mesurées, pas de fausse vitesse.
 
 ### Page conduite (écran par défaut)
 - Bandeau 24 px : état véhicule DISARMED/ARMED/FAILSAFE, liaison, FFB actif/off.
@@ -55,7 +57,7 @@ COBS + CRC16-CCITT-FALSE (même variante que protocol.md), little endian. Trame 
 - Si snapshot absent >500 ms : afficher écran indisponible. Si heartbeat absent >1 s : maître coupe FFB, désarme et demande STOP pour la version intégrée ; pas de réarmement au retour. En version banc sans CYD, mode explicite bench sans IHM, uniquement désarmé au changement. Un CYD qui continue à envoyer heartbeat mais dont écran est bloqué n'est pas forcément détectable : watchdog de rendu, arrêt physique accessible.
 
 ## Persistance
-NVS maître, profils versionnés et bornés, défauts prudents si CRC/version invalides. Enregistrer seulement validation explicite à l'arrêt ou temporisation de 2 s après réglage désarmé, pas à chaque cran. CYD garde seulement réglages locaux d'affichage éventuels ; pas d'ancienne configuration de couple faisant foi. Au boot, toujours DISARMED, couple 0, ne jamais reprendre automatiquement le roulage.
+NVS maître, profils versionnés et bornés, défauts prudents si CRC/version invalides. Enregistrer sur validation explicite à l'arrêt ; la baisse rapide armée reste en RAM jusqu'à validation désarmée, pas d'écriture à chaque cran. CYD garde seulement réglages locaux d'affichage éventuels ; pas d'ancienne configuration de couple faisant foi. Au boot, toujours DISARMED, couple 0, ne jamais reprendre automatiquement le roulage.
 
 ## Implémentation future
 firmware/dashboard-cyd (ESP-IDF, esp_lcd et rendu partiel ou LVGL avec buffers par lignes ; choix/version après test mémoire et compilation DEV-01 ; pas de double framebuffer plein écran si RAM insuffisante). Driver ILI9341 ou ST7789 selon carte, rotation et couleurs vérifiées, code non bloquant. Rafraîchir chiffres et barres modifiés seulement. Priorité commandes/FFB/radio sur maître, IHM 10–20 Hz indépendante. Un prototype écran synthétique peut être développé avant validation USB FFB.
