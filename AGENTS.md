@@ -24,14 +24,14 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Orchestration | [docs/HERMES.md](docs/HERMES.md) |
 | Architecture | [docs/architecture.md](docs/architecture.md) |
 | Cibles, GPIO et alimentation | [hardware/BOARD_PROFILE.md](hardware/BOARD_PROFILE.md), [docs/wiring.md](docs/wiring.md), [hardware/BOM.csv](hardware/BOM.csv) |
-| Radio, état et sécurité | [docs/protocol.md](docs/protocol.md) |
+| Contrats normatifs v2, radio, UART, interfaces et vecteurs | [docs/contracts.md](docs/contracts.md), [fixtures v2](tests/fixtures/contracts/v2.json), [docs/protocol.md](docs/protocol.md) |
 | IHM, UART et commandes DFGT | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
 | Retour de force | [docs/force-feedback.md](docs/force-feedback.md) |
 | Validation et preuves | [docs/test-plan.md](docs/test-plan.md), critères du ticket |
 | Mécanique | [hardware/enclosure/README.md](hardware/enclosure/README.md), [hardware/enclosure/ROADMAP.md](hardware/enclosure/ROADMAP.md) |
 | Références externes | [docs/prior-art.md](docs/prior-art.md), [docs/references.md](docs/references.md) |
 
-Les décisions explicites du propriétaire et contraintes de sécurité priment ; les spécifications spécialisées et révisions approuvées priment sur les résumés obsolètes. Les tickets définissent le travail, pas une permission de changer un contrat. DEV-02 fige les interfaces et vecteurs de référence ; après validation, suivre ses artefacts contractuels versionnés (notamment docs/contracts.md lorsqu'il existera). Les snippets de roadmap ne sont pas normatifs.
+Les décisions explicites du propriétaire et contraintes de sécurité priment ; les spécifications spécialisées et révisions approuvées priment sur les résumés obsolètes. Les tickets définissent le travail, pas une permission de changer un contrat. DEV-02 revoit et gèle les interfaces et vecteurs v2 déjà spécifiés dans docs/contracts.md et tests/fixtures/contracts/v2.json, puis publie les types communs. Après validation, suivre les artefacts versionnés. Les snippets de roadmap ne sont pas normatifs.
 
 En cas de contradiction, noter les fichiers/sections, conséquences et proposition dans le ticket ; bloquer uniquement le travail dépendant. Ne pas choisir silencieusement une valeur critique, abaisser une protection, ni modifier un contrat pour faire passer un test. Arbitrage par l'intégrateur et revue sécurité ; accord propriétaire pour changement de périmètre, matériel, UX approuvée ou limite critique. Une mesure réelle peut invalider une hypothèse : documenter, corriger la spécification et revalider avant de poursuivre.
 
@@ -82,7 +82,7 @@ ctest --test-dir build/native --output-on-failure
 Les spécifications détaillées restent celles de protocol.md, force-feedback.md, dashboard.md, ui-preview.md et test-plan.md. Ne jamais affaiblir les valeurs de sécurité pour faciliter un test.
 
 - BOOT, DISARMED et FAILSAFE : aucune traction ni couple FFB actif en fonctionnement normal. Armement volontaire uniquement après neutre 500 ms, deadman et interverrouillages ; START maintenu environ 1 s depuis Conduite sans édition. Pas de réarmement automatique après perte, reconnexion ou reboot.
-- GT STOP prioritaire, SELECT désarmement immédiat, palette gauche deadman, Carré FFB OFF ; commandes actives sur toutes les pages. Le mappage HID réel reste à valider. DEV-02 arbitre la traduction STOP/SELECT ; ne pas inventer de bit radio. Aucun contournement du deadman ni activation implicite d'effet. Arrêt physique accessible obligatoire.
+- GT STOP prioritaire, SELECT désarmement immédiat, palette gauche deadman, Carré FFB OFF ; commandes actives sur toutes les pages. Le mappage HID réel reste à valider. Le contrat v2 définit STOP et DISARM distincts ; ne pas inventer de bit radio supplémentaire. Aucun contournement du deadman ni activation implicite d'effet. Arrêt physique accessible obligatoire.
 - Timeout commande véhicule 120 ms ; télémétrie/ACK station 150 ms selon contrat ; snapshot CYD indisponible après 500 ms ; heartbeat CYD absent plus de 1 s -> désarmement/STOP. La sécurité locale ne dépend pas de la radio ou de l'écran. Utiliser horloge monotone locale avec wrap géré.
 - Failsafe : ESC au neutre calibré, recentrage direction à pente bornée, force nulle avec arrêt prioritaire (sans slew limiter). Ne pas prétendre que le véhicule est immobilisé ou que la commande distante est confirmée si la liaison est perdue. Pas de freinage automatique supposé ni de marche arrière MVP.
 - Plafond initial FFB 0,05 en banc, 0,15 maximum uniquement après validation ; limite accélération 20 % de course calibrée. Gain UI relatif au plafond et non au moteur. Réduction immédiate autorisée armé ; hausse et changements sensibles seulement désarmé. Configuration invalide -> défauts prudents et interverrouillage conforme au contrat validé.
