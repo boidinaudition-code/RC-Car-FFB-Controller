@@ -28,6 +28,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | IHM, UART et commandes DFGT | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
 | Paramètres et persistance | [config/parameters.json](config/parameters.json), [docs/parameters.md](docs/parameters.md), [oracles](tests/fixtures/parameters/scenarios-v1.json) |
 | Sécurité normative et oracles | [docs/safety-matrix.md](docs/safety-matrix.md), [scénarios](tests/fixtures/safety/scenarios-v1.json) |
+| Calibration et service local | [docs/calibration.md](docs/calibration.md), [fixtures](tests/fixtures/calibration/v1.json) |
 | Profils et courbes | [docs/driving-profiles.md](docs/driving-profiles.md), [comparaisons](tests/fixtures/profiles/comparison-v1.json) |
 | Retour de force | [docs/force-feedback.md](docs/force-feedback.md), [traces modèle](tests/fixtures/ffb/model-v1.json), [contrôles IMU](tests/fixtures/ffb/imu-gravity-v1.json) |
 | Validation et preuves | [docs/test-plan.md](docs/test-plan.md), critères du ticket |
