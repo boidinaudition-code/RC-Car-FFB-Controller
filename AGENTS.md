@@ -28,7 +28,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | IHM, UART et commandes DFGT | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
 | Paramètres et persistance | [config/parameters.json](config/parameters.json), [docs/parameters.md](docs/parameters.md), [oracles](tests/fixtures/parameters/scenarios-v1.json) |
 | Sécurité normative et oracles | [docs/safety-matrix.md](docs/safety-matrix.md), [scénarios](tests/fixtures/safety/scenarios-v1.json) |
-| Retour de force | [docs/force-feedback.md](docs/force-feedback.md) |
+| Retour de force | [docs/force-feedback.md](docs/force-feedback.md), [traces modèle](tests/fixtures/ffb/model-v1.json), [contrôles IMU](tests/fixtures/ffb/imu-gravity-v1.json) |
 | Validation et preuves | [docs/test-plan.md](docs/test-plan.md), critères du ticket |
 | Mécanique | [hardware/enclosure/README.md](hardware/enclosure/README.md), [hardware/enclosure/ROADMAP.md](hardware/enclosure/ROADMAP.md) |
 | Références externes | [docs/prior-art.md](docs/prior-art.md), [docs/references.md](docs/references.md) |
