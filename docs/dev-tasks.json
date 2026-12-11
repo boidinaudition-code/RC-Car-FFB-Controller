@@ -45,7 +45,7 @@
       "phase": "S0",
       "goal": "Relire et geler docs/contracts.md v2 et tests/fixtures/contracts/v2.json : types natifs, radio/UART, sessions, ARM_PENDING/RUN, STOP/DISARM, unités, états, erreurs, délais, événements, validité USB et configuration. Vérifier tailles, CRC/COBS et vecteurs ; résoudre ambiguïtés résiduelles et ownership avant parallélisation. Publier les types communs C++17 indépendants du matériel.",
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
-      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée.",
+      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
@@ -77,7 +77,7 @@
       "phase": "S1",
       "goal": "Implémenter logique déterministe BOOT/DISARMED/ARMED/FAILSAFE, autorisation volontaire, priorité STOP, perte USB/radio/UI/IMU et neutralisation. Aucun accès GPIO dans le module.",
       "deliverables": "components/safety/, tests/native/safety/",
-      "acceptance": "Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise.",
+      "acceptance": "Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise. Implémenter les priorités, transitions, délais inclusifs, états et causes actives/latched de docs/safety-matrix.md ; exécuter les oracles station/voiture de tests/fixtures/safety/scenarios-v1.json et les propriétés de sécurité, vérifier sorties et non-réarmement.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "États concurrents et conséquences de défauts."
@@ -352,7 +352,7 @@
       "phase": "S4",
       "goal": "Harnais simulant station, radio, voiture et CYD sans actionneur ; injection pertes, crash, reconnect, horloge, entrées invalides ; CI reproductible.",
       "deliverables": "tests/system/, .github/workflows/ (modification coordonnée DEV-01)",
-      "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés.",
+      "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Injection de défauts multi-composants."
@@ -388,7 +388,7 @@
       "phase": "G3",
       "goal": "Revue des PR, code et preuves, vérification interfaces et chemins de défaillance ; interdire la fusion release si anomalie critique ou preuve manquante. Auteur des modules critiques distinct du reviewer.",
       "deliverables": "docs/reviews/DEV-22.md",
-      "acceptance": "Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation.",
+      "acceptance": "Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4.",
       "human_gate": false,
       "priority": "blocking",
       "difficulty_reason": "Analyse indépendante de défauts et des preuves."
