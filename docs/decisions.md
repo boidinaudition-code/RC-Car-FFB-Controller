@@ -70,3 +70,24 @@ Ce tableau n'autorise aucun changement de protocole ou de plafond. Les propositi
 - Point suivant : figer les contrats (docs/contracts.md et vecteurs de référence), résoudre OPEN-01 à 13 selon leur responsabilité, sans présumer les mesures HW. Les décisions de calibration/FFB/profils/simulation et diagnostics seront précisées aux étapes suivantes. Ne pas marquer une porte humaine ou une release validée sur la base de cet audit.
 
 Registre vivant : ajouter date, source, décision, impact, tests et approbation lorsque chaque OPEN est résolu. Conserver l'historique ; aucune nouvelle fonctionnalité implicite.
+
+## Arbitrages point 3 — contrat v2, 11/12/2026
+
+[Contrat commun v2](contracts.md) et [vecteurs de référence](../tests/fixtures/contracts/v2.json) rédigés avant DEV-02, revue indépendante requise. Décisions de conception nouvelles proposées dans le cadre du MVP : STOP distinct de DISARM, tuple nonce station/epoch voiture avec renouvellement après arrêt et ARM confirmé avant RUN ; calibration véhicule/IMU et appairage locaux sur banc, limitation accélération station + plafond indépendant véhicule ; FFB verrouillé au boot jusqu'à réactivation explicite désarmée. Aucun changement de limites, matériel, 24 IDs ou DAG. L'interface conserve les cinq pages mais affiche instructions/état pour les procédures locales ; si calibration entièrement distante exigée, soumettre extension distincte.
+
+| OPEN | Avancement après point 3 |
+|---|---|
+| 01/02 | Spécifiés : flags, handshake, ACK, ARM_PENDING, RUN, renouvellement session ; tests et revue DEV-02/04/12 requis |
+| 03 | Interface de santé et interdiction ARM définies ; preuve USB/FFB physique DEV-08 ouverte |
+| 04/06 | Spécifiés : états séparés, validités, snapshot complet, diag, séquences et rendu sain |
+| 05 | Arbitrage MVP local véhicule, limite station + cap local ; procédure et calibration réelles points 8/10 et DEV-21 |
+| 07 | Bits, codes et timers spécifiés ; matrice exhaustive point 4 ouverte |
+| 08 | Unités, IDs, limites et interface fixés ; coefficients et filtres points 5–7 ouverts |
+| 09 | Propriété filtres et unités fixée ; paramètres anti-alias/filtrage à préciser point 6 |
+| 10 | Règles sûres conservées ; ESC/perte PWM à vérifier DEV-21 |
+| 11 | Batterie inconnue MVP, aucun ADC ni pourcentage inventé |
+| 12 | Propriété NVS et schéma transactionnel conceptuel fixés ; paramètres/defaults/calibration points 5/8 |
+| 13 | RTT local sur ACK progressant, âge RX/IMU séparés ; méthode de mesure physique et tests DEV-19/20/21 ouverts |
+| 14 | Inchangé, DEV-01 et décision licence |
+
+Les 21 vecteurs synthétiques ont été générés avec deux formulations CRC concordantes, COBS vérifié en aller-retour ; aucun codec firmware, test de machine d'états ou test matériel exécuté. La revue DEV-02 reste une condition du gel d'implémentation.
