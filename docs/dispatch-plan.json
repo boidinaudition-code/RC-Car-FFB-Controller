@@ -24,7 +24,7 @@
       "id": "DEV-02",
       "owner_domain": "architecture et types",
       "write_scope": "components/contracts/; docs/contracts.md; config/parameters.json (schéma et constantes coordonnés)",
-      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler v4 selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés.",
+      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler v4 selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés. Geler les interfaces et responsabilités de docs/audit-corrections-v4.md, revue des nouveaux cas de régression et matrice PASS/FAIL/SKIP par oracle avant S1.",
       "handoff": "DEV-03/04/05/06/09/10/14/16",
       "read_first": [
         "AGENTS.md",
@@ -36,7 +36,8 @@
         "docs/diagnostics.md",
         "docs/log-format.md",
         "tests/fixtures/contracts/v4.json",
-        "docs/driving-v4.md"
+        "docs/driving-v4.md",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -60,7 +61,7 @@
       "id": "DEV-04",
       "owner_domain": "sécurité pure et service",
       "write_scope": "components/safety/; tests/native/safety/; module pur console/lease (chemin à geler DEV-02)",
-      "required_evidence": "69 oracles répartis par niveau, transitions et priorité; 66 cas diagnostic abstraits selon périmètre; revue distincte ; ARM/RUN sans palette et arrêts inchangés ; Implémenter séparation active/latched/blocking masks, STOP NORMAL puis PS 2 s + relâchement et START neuf, CYD seule exception avec indicateur qualifié, retour normal après SELECT, perte indication/autre défaut STOP. Préférence/marker/locks, FFB OFF dégradé et priorité STOP ; exécuter oracles v4.",
+      "required_evidence": "69 oracles répartis par niveau, transitions et priorité; 66 cas diagnostic abstraits selon périmètre; revue distincte ; ARM/RUN sans palette et arrêts inchangés ; Implémenter séparation active/latched/blocking masks, STOP NORMAL puis PS 2 s + relâchement et START neuf, CYD seule exception avec indicateur qualifié, retour normal après SELECT, perte indication/autre défaut STOP. Préférence/marker/locks, FFB OFF dégradé et priorité STOP ; exécuter oracles v4. Tester gestes PS annulés en continu, fronts frais, événements simultanés atomiques, ARM_PENDING avec ACK/tuple/santé/neutralité et délai inclusif ; autorisation seule, pas de NVS direct.",
       "handoff": "DEV-11/13/18",
       "read_first": [
         "AGENTS.md",
@@ -71,7 +72,8 @@
         "tests/fixtures/safety/scenarios-v1.json",
         "tests/fixtures/diagnostics/v1.json",
         "docs/driving-v4.md",
-        "tests/fixtures/v4/behavior-v1.json"
+        "tests/fixtures/v4/behavior-v1.json",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -235,7 +237,7 @@
       "id": "DEV-14",
       "owner_domain": "registre et persistance",
       "write_scope": "firmware/station-s3/components/settings/; tests/native/settings/; codec calibration commun (chemin DEV-02)",
-      "required_evidence": "116 oracles, cinq kinds, invalidation durable, A/B; pas d'accès au backend PWM ; 14 paramètres, courbes globales 35/50, préférence FFB persistée ID11, schéma ordinaire 2, marqueur non clôturé durable relu avant ARM, autosave Enter/750 ms désarmé et confirmation post-SELECT, invalidation qualifications ; tests coupures et rollback sans force.",
+      "required_evidence": "116 oracles, cinq kinds, invalidation durable, A/B; pas d'accès au backend PWM ; 14 paramètres, courbes globales 35/50, préférence FFB persistée ID11, schéma ordinaire 2, marqueur non clôturé durable relu avant ARM, autosave Enter/750 ms désarmé et confirmation post-SELECT, invalidation qualifications ; tests coupures et rollback sans force. Exposer demande/busy/commit relu/échec et marqueur transactionnel ; tester coupures à toutes frontières, aucune autorisation actionneur.",
       "handoff": "DEV-15/18",
       "read_first": [
         "AGENTS.md",
@@ -246,7 +248,8 @@
         "tests/fixtures/parameters/scenarios-v1.json",
         "tests/fixtures/calibration/v1.json",
         "docs/driving-v4.md",
-        "tests/fixtures/v4/behavior-v1.json"
+        "tests/fixtures/v4/behavior-v1.json",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -255,7 +258,7 @@
       "id": "DEV-15",
       "owner_domain": "navigation et calibration UI",
       "write_scope": "firmware/station-s3/components/menu/; tests/native/menu/",
-      "required_evidence": "intentions UI, 5+5 étapes, no ARM depuis Enter, DIRTY, états verrouillés ; Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé.",
+      "required_evidence": "intentions UI, 5+5 étapes, no ARM depuis Enter, DIRTY, états verrouillés ; Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé. Consommer les décisions de sécurité DEV-04 via interface gelée DEV-02 ; aucun second automate ARM/FFB ; afficher confirmation et acquittement.",
       "handoff": "DEV-18",
       "read_first": [
         "AGENTS.md",
@@ -265,7 +268,8 @@
         "docs/parameters.md",
         "docs/driving-profiles.md",
         "docs/driving-v4.md",
-        "tests/fixtures/v4/behavior-v1.json"
+        "tests/fixtures/v4/behavior-v1.json",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -274,7 +278,7 @@
       "id": "DEV-16",
       "owner_domain": "rendu écran",
       "write_scope": "firmware/dashboard-cyd/components/display/; tests/fixtures/ui/; docs/ui-preview.md",
-      "required_evidence": "5 pages, états, maquettes 320×240, mires, pas de calcul sécurité ; Rendre 6 lignes Rapides avec scroll 4 visibles, droits qualifiés, préférence distincte d'autorisation, dégradé/FFB OFF/SELECT et vérité des faults ; maquette docs/ui/cyd-rapides-v4.svg.",
+      "required_evidence": "5 pages, états, maquettes 320×240, mires, pas de calcul sécurité ; Rendre 6 lignes Rapides avec scroll 4 visibles, droits qualifiés, préférence distincte d'autorisation, dégradé/FFB OFF/SELECT et vérité des faults ; maquette docs/ui/cyd-rapides-v4.svg. Compléter les états UX proposés dans docs/ui/audit-states-v4.svg ; aucune progression fictive ; distinguer non qualifié, verrouillé, indisponible.",
       "handoff": "DEV-17",
       "read_first": [
         "AGENTS.md",
@@ -284,7 +288,9 @@
         "docs/contracts.md",
         "docs/calibration.md",
         "docs/driving-v4.md",
-        "docs/ui/cyd-rapides-v4.svg"
+        "docs/ui/cyd-rapides-v4.svg",
+        "docs/audit-corrections-v4.md",
+        "docs/ui/audit-states-v4.svg"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -310,7 +316,7 @@
       "id": "DEV-18",
       "owner_domain": "composition station",
       "write_scope": "firmware/station-s3/main/; sdkconfig.defaults station; tests/integration/station/",
-      "required_evidence": "build, adaptateurs factices, temps de boucle et STOP, intégration UI/USB/radio ; Calculer courbes i64 station, vérifier axes pré-courbe pour neutralité et FFB ; intégrer marker, qualification, transition, indicateur indépendant après choix matériel approuvé et tests, mode dégradé, journaux v4.",
+      "required_evidence": "build, adaptateurs factices, temps de boucle et STOP, intégration UI/USB/radio ; Calculer courbes i64 station, vérifier axes pré-courbe pour neutralité et FFB ; intégrer marker, qualification, transition, indicateur indépendant après choix matériel approuvé et tests, mode dégradé, journaux v4. Propriétaire de l'adaptateur indicateur et composition des courbes pures i64 ; ne pas inventer de preuve indicateur, ni dupliquer sécurité ou stockage.",
       "handoff": "DEV-20/21",
       "read_first": [
         "AGENTS.md",
@@ -318,7 +324,8 @@
         "docs/architecture.md",
         "docs/diagnostics.md",
         "docs/simulation.md",
-        "docs/driving-v4.md"
+        "docs/driving-v4.md",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -344,7 +351,7 @@
       "id": "DEV-20",
       "owner_domain": "QA système et CI",
       "write_scope": "tests/system/; CI coordonnée DEV-01",
-      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter tous les 50 cas de politique abstraite et 24 oracles natifs/HIL v4 aux niveaux appropriés ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP.",
+      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter tous les cas de politique abstraite et 24 oracles natifs/HIL v4 aux niveaux appropriés ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous oracles v4 ; distinguer abstrait/natif/HIL ; CI PR verte avant fusion.",
       "handoff": "DEV-21/22",
       "read_first": [
         "AGENTS.md",
@@ -355,7 +362,8 @@
         "tests/fixtures/diagnostics/v1.json",
         "tests/fixtures/calibration/v1.json",
         "docs/driving-v4.md",
-        "tests/fixtures/v4/behavior-v1.json"
+        "tests/fixtures/v4/behavior-v1.json",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -384,7 +392,7 @@
       "id": "DEV-22",
       "owner_domain": "audit indépendant G3",
       "write_scope": "docs/reviews/DEV-22.md",
-      "required_evidence": "go/no-go avec preuves G1/G2 et corrections; reviewer distinct de l'auteur ; Auditer CYD seule exemption, preuve indication indépendante, NVS/FFB après coupure, transitions/caps, frein proportionnel et absence de reverse, contrats v4 et gates ; aucune qualification par simple trace.",
+      "required_evidence": "go/no-go avec preuves G1/G2 et corrections; reviewer distinct de l'auteur ; Auditer CYD seule exemption, preuve indication indépendante, NVS/FFB après coupure, transitions/caps, frein proportionnel et absence de reverse, contrats v4 et gates ; aucune qualification par simple trace. Vérifier interfaces de responsabilité et preuves par oracle ; pas de fusion critique sans revue indépendante.",
       "handoff": "DEV-23",
       "read_first": [
         "AGENTS.md",
@@ -394,7 +402,8 @@
         "docs/simulation.md",
         "docs/test-plan.md",
         "docs/driving-v4.md",
-        "tests/fixtures/v4/behavior-v1.json"
+        "tests/fixtures/v4/behavior-v1.json",
+        "docs/audit-corrections-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false

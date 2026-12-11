@@ -42,5 +42,14 @@
       "abstract_field_assertions": 135,
       "ramp_checks": 109
     }
+  },
+  "audit_corrections": {
+    "status": "correction_branch_preflight_pending",
+    "base_commit": "d93afd2bcc261a04557711b2eb96b88333a1aba5",
+    "base_main_run": "https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/runs/48878327387",
+    "policy_cases": 71,
+    "semantic_negative_mutations": 16,
+    "parameter_behavioral_cases": 27,
+    "limitations": "Prior results are historical; new CI result must be verified by SHA. 69 native safety and 24 native/HIL oracles not executed on production."
   }
 }
