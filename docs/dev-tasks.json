@@ -229,7 +229,7 @@
       "phase": "S3",
       "goal": "Assembler IMU, radio, état de sécurité et sorties ; tâches FreeRTOS et watchdog ; config initiale diagnostic sans moteur. Le FFB ne commande jamais la direction.",
       "deliverables": "firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/",
-      "acceptance": "Build ESP32-S3 N16R8 (esp32s3) ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire.",
+      "acceptance": "Build ESP32-S3 N16R8 (esp32s3) ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire. Exposer des adaptateurs clock/radio/IMU/PWM/NC injectables pour le harnais natif selon docs/simulation.md ; aucune duplication de sécurité entre production et tests.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Intégration concurrente de modules critiques."
@@ -317,7 +317,7 @@
       "phase": "S3",
       "goal": "Assembler USB Host natif GPIO19/20, FFB, radio, UI UART GPIO17/18 et sécurité avec tâches non bloquantes, writer unique et traces. Logs USB-UART. États diagnostic et exploitation séparés ; défaut USB/UI/radio neutralise. Ne pas dépendre d'un mux USB-OTG absent sur la carte N16R8.",
       "deliverables": "firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/",
-      "acceptance": "Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés.",
+      "acceptance": "Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés. Exposer clock/HID/FFB/radio/UART/NVS injectables, même logique de production dans le harnais natif ; vérifier priorité arrêt sur rendu/log.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "USB, radio, FFB et affichage en concurrence."
@@ -334,7 +334,7 @@
       "phase": "S2",
       "goal": "Outil hors ligne Python ou C++ de lecture traces CSV/JSONL, relecture du même modèle FFB via exécutable natif, rapports et provenance ; PC de développement seulement.",
       "deliverables": "tools/replay/, tests/fixtures/traces/, docs/log-format.md",
-      "acceptance": "Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif. Reproduire comparaisons profils et stress déterministe 9000 ticks avec référence figée tests/fixtures/profiles/reference-config-v1.json ; rapporter taux de saturation et pics.",
+      "acceptance": "Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif. Reproduire comparaisons profils et stress déterministe 9000 ticks avec référence figée tests/fixtures/profiles/reference-config-v1.json ; rapporter taux de saturation et pics. Définir format JSONL/CSV et provenance, quantiles et timestamps selon docs/simulation.md ; conserver trace, seed, SHA et statut ; reproduire référence préparatoire séparément du replay natif.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Reproductibilité du modèle et format des traces."
@@ -352,7 +352,7 @@
       "phase": "S4",
       "goal": "Harnais simulant station, radio, voiture et CYD sans actionneur ; injection pertes, crash, reconnect, horloge, entrées invalides ; CI reproductible.",
       "deliverables": "tests/system/, .github/workflows/ (modification coordonnée DEV-01)",
-      "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline. Exécuter les 38 oracles comportementaux de calibration/v1.json, y compris première mise en service, invalidation durable, corruption et interverrouillage service/ARM ; tester sans sortie réelle.",
+      "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline. Exécuter les 38 oracles comportementaux de calibration/v1.json, y compris première mise en service, invalidation durable, corruption et interverrouillage service/ARM ; tester sans sortie réelle. Construire harnais déterministe C++ avec composants de production et adaptateurs factices selon docs/simulation.md ; reproduire 25 scénarios/56 assertions de tests/fixtures/system/v1.json puis couvrir oracles complets, codecs, horloges indépendantes/wrap, NVS, files, UART et défauts combinés. Rapports PASS/FAIL/SKIP et traces en CI ; référence JS non normative, pas de preuve HIL.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Injection de défauts multi-composants."
@@ -388,7 +388,7 @@
       "phase": "G3",
       "goal": "Revue des PR, code et preuves, vérification interfaces et chemins de défaillance ; interdire la fusion release si anomalie critique ou preuve manquante. Auteur des modules critiques distinct du reviewer.",
       "deliverables": "docs/reviews/DEV-22.md",
-      "acceptance": "Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4.",
+      "acceptance": "Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4. Auditer la séparation modèle abstrait, tests natifs et HIL selon docs/simulation.md ; vérifier la couverture des oracles critiques et preuves CI réelles.",
       "human_gate": false,
       "priority": "blocking",
       "difficulty_reason": "Analyse indépendante de défauts et des preuves."
