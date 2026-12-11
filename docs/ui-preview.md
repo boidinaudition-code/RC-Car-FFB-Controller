@@ -90,14 +90,14 @@ DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche
 4. Enter valide et enregistre transactionnellement à l'arrêt ; le gain direct en RAM se sauvegarde via Rapides/gain. ARM interdit pendant commit/calibration. Si profil DIRTY, demander sauvegarde ou abandon explicite avant changement. Rond annule et restaure le dernier réglage validé ; si défaut, annuler l'édition sans restauration pouvant augmenter un gain en état dangereux. Pas d'écriture NVS à chaque cran ; le raccourci de baisse armé agit immédiatement en RAM, persistance seulement désarmé.
 5. Les paramètres sensibles (calibration, limites servo/ESC, plafond de couple, accélération, plage volant) sont verrouillés armé et font l'objet d'une validation explicite, jamais d'un test automatique. Calibration des sorties moteur déconnecté, avec procédure de banc.
 
-| Profil | Gain de départ illustratif | Intention |
+| Profil | Gain initial (simulation) | Intention |
 |---|---:|---|
 | SOFT | 30 % | Doux / prise en main |
 | ROUTE | 50 % | Direction plus ferme |
 | TERRE | 40 % | Texture du terrain |
 | CUSTOM | Dernier réglage validé | Personnalisation (proposition) |
 
-Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; seeds d'effets communs provisoires dans parameters.md, différenciation point 7 et validation sur banc, pas de préréglages prétendument testés. CUSTOM, sauvegarde de sensibilité, zone morte et limite accélération par profil sont des propositions d'évolution ; préserver les plafonds globaux et calibration hors profil. Changement de profil exclusivement désarmé ; jamais de hausse indirecte du gain armé. FFB OFF toujours autorisé via Carré ; réactivation explicite désarmée seulement.
+Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; seeds différenciés selon [driving-profiles.md](driving-profiles.md) et config/parameters.json, ajustés sur simulations, validation sur banc requise, pas de préréglages prétendument testés. CUSTOM, sauvegarde de sensibilité, zone morte et limite accélération par profil sont des propositions d'évolution ; préserver les plafonds globaux et calibration hors profil. Changement de profil exclusivement désarmé ; appliquer atomiquement profil et six réglages, résoudre DIRTY avant validation ; jamais de hausse indirecte du gain armé. FFB OFF toujours autorisé via Carré ; réactivation explicite désarmée seulement.
 
 ## États et alertes
 
