@@ -27,4 +27,6 @@ Diagnostic v1 : lire [diagnostics.md](diagnostics.md), [log-format.md](log-forma
 
 Décision propriétaire : supprimer le deadman de conduite (palettes réservées), conserver START volontaire/SELECT/GT/NC, délais et toutes autres protections. Contrat radio/UART v4 strict ; réviser cartes existantes avant dispatch, aucune compatibilité v1/v2/v3. Lease d'essai de banc séparé, sans palette imposée.
 
-QCM approuvé : [driving-v4.md](driving-v4.md), 14 paramètres, 41 vecteurs, 50 cas de politique abstraite + 24 oracles natifs/HIL à vérifier, trois dépendances appliquées, licence MIT. Vérifier préflight Node réel v4 avant dispatch ; ne pas lancer les agents sans autorisation explicite. Indicateur indépendant, FFB live, frein et plage 270° restent à qualifier. Les six modèles historiques ne sont pas preuve firmware.
+QCM approuvé : [driving-v4.md](driving-v4.md), 14 paramètres, 41 vecteurs, cas de politique abstraite v4 + 24 oracles natifs/HIL à vérifier, trois dépendances appliquées, licence MIT. Vérifier préflight Node réel v4 avant dispatch ; ne pas lancer les agents sans autorisation explicite. Indicateur indépendant, FFB live, frein et plage 270° restent à qualifier. Les six modèles historiques ne sont pas preuve firmware.
+
+Correctifs audit : [responsabilités et couverture](audit-corrections-v4.md), exécuter audit_consistency.mjs en plus du préflight ; conserver résultats par oracle et SHA.
