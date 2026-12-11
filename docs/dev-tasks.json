@@ -45,7 +45,7 @@
       "phase": "S0",
       "goal": "Relire et geler docs/contracts.md v2 et tests/fixtures/contracts/v2.json : types natifs, radio/UART, sessions, ARM_PENDING/RUN, STOP/DISARM, unités, états, erreurs, délais, événements, validité USB et configuration. Vérifier tailles, CRC/COBS et vecteurs ; résoudre ambiguïtés résiduelles et ownership avant parallélisation. Publier les types communs C++17 indépendants du matériel.",
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
-      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes.",
+      "acceptance": "Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes. Revoir les extensions natives (âge RX, âge IMU, validités et stop_requested) du modèle v1, sans changer les formats wire.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
@@ -160,7 +160,7 @@
       "phase": "S1",
       "goal": "Implémenter modèle pur de centrage, amortissement, latéral, lacet et texture, unités et filtres selon force-feedback.md. Saturation, dt réel et données non finies ; pas de correction active du servo.",
       "deliverables": "components/ffb_model/, tests/native/ffb_model/",
-      "acceptance": "Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification.",
+      "acceptance": "Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification. Reproduire le modèle v1 de docs/force-feedback.md et les 14 traces/18 assertions tests/fixtures/ffb/model-v1.json en C++17, utiliser référence figée, tester les bornes, garde dynamique, hystérésis, vieillissement, dt et arrêt ; documenter saturation sans relever cap.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Filtrage, unités, signe, dynamique et stabilité."
@@ -176,7 +176,7 @@
       "phase": "S1",
       "goal": "Driver LSM6DSOX I2C sur S3 véhicule GPIO8 SDA et GPIO9 SCL, identité, unités, repère configurable, biais immobile, filtre gravité et indicateur de validité. Logs de diagnostic sans traction.",
       "deliverables": "firmware/car/components/imu/, tests/native/imu/",
-      "acceptance": "Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide.",
+      "acceptance": "Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide. Appliquer repère droit, compensation gravité et anti-alias ordre 4 à 12 Hz avant 50 Hz selon force-feedback.md ; reproduire 11 contrôles imu-gravity-v1.json, tester FIFO/gap/saturation et âge IMU, qualifier cadence réelle et warm-up avant armement.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Capteur physique, biais, repère et erreurs I2C."
@@ -334,7 +334,7 @@
       "phase": "S2",
       "goal": "Outil hors ligne Python ou C++ de lecture traces CSV/JSONL, relecture du même modèle FFB via exécutable natif, rapports et provenance ; PC de développement seulement.",
       "deliverables": "tools/replay/, tests/fixtures/traces/, docs/log-format.md",
-      "acceptance": "Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire.",
+      "acceptance": "Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Reproductibilité du modèle et format des traces."
@@ -352,7 +352,7 @@
       "phase": "S4",
       "goal": "Harnais simulant station, radio, voiture et CYD sans actionneur ; injection pertes, crash, reconnect, horloge, entrées invalides ; CI reproductible.",
       "deliverables": "tests/system/, .github/workflows/ (modification coordonnée DEV-01)",
-      "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique.",
+      "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Injection de défauts multi-composants."
@@ -371,7 +371,7 @@
       "phase": "G2",
       "goal": "Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, MP1584EN réglé 5,00 V avant connexion, test sous charge factice puis réelle et marge de régulation NiMH, ondulation et température, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.",
       "deliverables": "tests/hil/bench/, docs/evidence/DEV-21.md",
-      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté.",
+      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté. Qualifier résolution/signe et arrêt FFB réel, cadence IMU, délai capteur->FFB p95 et effets à faible plafond selon docs/force-feedback.md ; documenter oscillations/saturation et arrêt physique, pas de hausse du cap pour masquer les défauts.",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Mesures physiques et calibration réelle."
