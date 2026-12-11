@@ -58,3 +58,18 @@ Le capot est asymétrique à cause du levier. La zone centrale présente un reli
 Préférence : pont amovible au-dessus du capot, deux pieds réglables latéralement avec patins TPU sur zones fixes libres, ou fixation indépendante au bureau si aucune zone d'appui satisfaisante. Conserver accès aux pinces. La fixation par simple patins nécessite une retenue mécanique indépendante (bride adaptée ou ancrage au bureau) ; pas de boîtier simplement posé soumis aux vibrations. Aucun perçage ni collage permanent. Un petit gabarit imprimé sans électronique permet de valider la position avant CAO finale. L'enveloppe CYD proposée (110 x 70 x 35–45 mm) reste un objectif, pas une cote mesurée sur le DFGT.
 
 Voir [cahier des charges du boîtier](../README.md). Aucun modèle 3D de la base n'a été validé. Les photos suffisent pour le concept et les contraintes visibles, pas pour garantir un ajustement mécanique précis.
+
+## Six vues complémentaires fournies par le porteur du projet (11 décembre 2026)
+
+Ces six vues du Logitech Driving Force GT constituent des références prioritaires pour la géométrie extérieure du futur boîtier de commande RC. Les fichiers originaux ont été préparés pour le sous-dossier `user-photos/` ; **leur transfert binaire vers GitHub reste à effectuer**. Le tableau ci-dessous est un inventaire, pas une liste de fichiers déjà présents. Le dépôt étant public, vérifier les droits de redistribution avant publication.
+
+| Fichier prévu | Vue | Utilité pour la conception |
+|---|---|---|
+| `01-profil-produit.png` | Profil constructeur | Inclinaison de la couronne, hauteur relative du capot, pince de serrage |
+| `02-arriere-trois-quarts.webp` | Arrière trois-quarts | Relief central, aérations, molettes, levier et connectique |
+| `03-profil-sans-levier.png` | Profil latéral opposé au levier | Courbure du capot, dégagement entre la couronne et la base |
+| `04-face.webp` | Face conducteur | Axe de symétrie du volant, champ visuel, accès aux commandes |
+| `05-arriere.webp` | Arrière | Encombrement transversal, asymétrie du levier, relief et sortie du câble |
+| `06-profil-levier.webp` | Profil côté levier | Dégagement du levier, accès aux commandes et encombrement latéral |
+
+Conserver le capot et les commandes d'origine accessibles. Ne pas obstruer les aérations ni gêner le serrage, le levier ou la rotation de la couronne. Ces photos ne sont pas des plans cotés : mesurer le volant physique avant toute validation CAO ou impression définitive.
