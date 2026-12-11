@@ -1,0 +1,1624 @@
+{
+  "schema_version": 1,
+  "contract_version": 2,
+  "status": "specified_not_executed",
+  "description": "Oracles, not an implemented test runner. Each case is isolated; initial_profile establishes healthy defaults and valid timers unless overridden. Events with same at_ms are atomic input batch; evaluate deadlines before inputs. Unspecified fields are don't-care, fault_contains is subset not equality. tick advances injected monotonic clock. For assertions at t without event, runner ticks at t; maintain unaffected health via synthetic valid streams unless case disables them. Output labels describe logical commands, not physical measurements. Power-loss HIL outcome cannot be proven in simulation.",
+  "initial_profiles": {
+    "BOOT_HEALTHY": "Power-on, no session, valid local configuration and autotests available; station link initially not ready.",
+    "BOOT_UNCALIBRATED": "Power-on, vehicle calibration invalid, no safe PWM known.",
+    "DISARMED_READY": "Fresh session, health true, valid config, station page Conduite, no edit, deadman held, raw calibrated axes zero >=500 ms, START released after boot; FFB enabled unless stated.",
+    "ARM_PENDING_AT_0": "Station sent one ARM at time 0, deadline 150, all health and neutral maintained unless event overrides.",
+    "ARMED_HEALTHY": "Current session, ARM completed, RUN active, healthy input/deadman/IMU/UI, confirmed config, FFB enabled on station; calibrated safe PWM on car, non-qualified brake.",
+    "ARMED_FFB_50_GAIN_100": "ARMED_HEALTHY with FFB cap 50 and gain 100.",
+    "ARMED_TELEMETRY_LAST_0": "ARMED_HEALTHY except last valid telemetry at 0, independently other timers healthy.",
+    "ARMED_ACK_LAST_0": "ARMED_HEALTHY except last ACK progress at 0, others healthy.",
+    "ARMED_ACK_AND_TELEMETRY_LAST_0": "ARMED_HEALTHY except last telemetry and ACK progress both at 0.",
+    "ARMED_UI_LAST_0": "ARMED_HEALTHY except last healthy UI render status at 0.",
+    "FAILSAFE_CAUSE_CLEARED": "Station FAILSAFE, cause cleared but session invalid and START release required; axes neutral, local health otherwise good.",
+    "DISARMED_EDITING": "DISARMED_READY with noncritical or critical settings edit as event specifies.",
+    "ARMED_WAIT_RUN_AT_0": "Car accepted ARM at 0; awaiting first RUN, safe outputs, valid neutral command stream and all health maintained.",
+    "ARMED_COMMAND_LAST_0": "ARMED_HEALTHY except last valid command at 0; no valid refresh unless event permits.",
+    "ARMED_CAP_10": "ARMED_HEALTHY, vehicle local acceleration cap 10%.",
+    "FAILSAFE_LOCAL_CAUSE_CLEARED": "Car FAILSAFE, physical fault cleared, awaiting fresh session and neutral proof.",
+    "ARMED_COMMAND_LAST_WRAP": "ARMED_HEALTHY except last valid command at 0xfffffff0.",
+    "DISPLAY_SNAPSHOT_LAST_0": "CYD has rendered last valid snapshot at 0; no subsequent valid snapshot unless specified.",
+    "BOTH_ARMED": "Both S and V ARMED and RUN active, fresh session, valid last command and telemetry at 0; health true before event."
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "component": "station",
+      "initial": "BOOT_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "autotests_pass"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "ffb_locked": true,
+          "arm_request": false,
+          "start_release_required": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S02",
+      "component": "station",
+      "initial": "BOOT_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "config_invalid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "fault_contains": [
+            "CONFIG_INVALID"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S03",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 999,
+          "event": "tick"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 999,
+          "state": "DISARMED",
+          "arm_request": false
+        },
+        {
+          "at_ms": 1000,
+          "state": "ARM_PENDING",
+          "arm_request": true,
+          "run_allowed": false,
+          "ffb_command_permille": 0
+        }
+      ],
+      "notes": "Maintain health, deadman, neutral throughout."
+    },
+    {
+      "id": "S04",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 999,
+          "event": "start_release"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 1000,
+          "state": "DISARMED",
+          "arm_request": false,
+          "run_allowed": false,
+          "ffb_command_permille": 0
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S05",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 900,
+          "event": "physical_accel",
+          "value": 100
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        },
+        {
+          "at_ms": 1200,
+          "event": "physical_accel",
+          "value": 0
+        },
+        {
+          "at_ms": 1800,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 1000,
+          "state": "DISARMED",
+          "arm_request": false,
+          "reason": "NOT_NEUTRAL"
+        },
+        {
+          "at_ms": 1800,
+          "arm_request": false,
+          "run_allowed": false,
+          "ffb_command_permille": 0
+        }
+      ],
+      "notes": "No deferred ARM."
+    },
+    {
+      "id": "S06",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "gt_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 1000,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "arm_request": false,
+          "reason": "STOP",
+          "fault_contains": [
+            "STOP_GT"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S07",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "select_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 1000,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "arm_request": false,
+          "disarm_request": true,
+          "session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S08",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "square_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 1000,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "ffb_locked": true,
+          "arm_request": false
+        },
+        {
+          "at_ms": 1001,
+          "arm_request": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S09",
+      "component": "station",
+      "initial": "ARM_PENDING_AT_0",
+      "events": [
+        {
+          "at_ms": 149,
+          "event": "telemetry_armed_ack_arm"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 149,
+          "state": "ARMED",
+          "run_allowed": true,
+          "arm_request": false
+        }
+      ],
+      "notes": "All interlocks healthy, axes zero."
+    },
+    {
+      "id": "S10",
+      "component": "station",
+      "initial": "ARM_PENDING_AT_0",
+      "events": [
+        {
+          "at_ms": 150,
+          "event": "telemetry_armed_ack_arm"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 150,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "session_valid": false,
+          "stop_request": true,
+          "arm_request": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S11",
+      "component": "station",
+      "initial": "ARM_PENDING_AT_0",
+      "events": [
+        {
+          "at_ms": 30,
+          "event": "physical_steering",
+          "value": 300
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 30,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "stop_request": true,
+          "session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S12",
+      "component": "station",
+      "initial": "ARM_PENDING_AT_0",
+      "events": [
+        {
+          "at_ms": 40,
+          "event": "deadman_release"
+        },
+        {
+          "at_ms": 40,
+          "event": "telemetry_armed_ack_arm"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 40,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "reason": "DEADMAN",
+          "fault_contains": [
+            "DEADMAN_LOST"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S13",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "select_press"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "disarm_request": true,
+          "session_valid": false,
+          "car_state": "UNKNOWN"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S14",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "select_press"
+        },
+        {
+          "at_ms": 0,
+          "event": "gt_press"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "stop_request": true,
+          "disarm_request": false,
+          "reason": "STOP"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S15",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "square_press"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "run_allowed": true,
+          "ffb_command_permille": 0,
+          "ffb_locked": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S16",
+      "component": "station",
+      "initial": "ARMED_FFB_50_GAIN_100",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "gain_decrease",
+          "new_gain_pct": 20
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "run_allowed": true,
+          "abs_ffb_max_permille": 10,
+          "dirty": true,
+          "nvs_writes": 0
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S17",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "gain_increase",
+          "new_gain_pct": 100
+        },
+        {
+          "at_ms": 0,
+          "event": "profile_change",
+          "profile": 1
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "gain_unchanged": true,
+          "profile_unchanged": true,
+          "nvs_writes": 0
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S18",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "usb_detach"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "stop_request": true,
+          "session_valid": false,
+          "fault_contains": [
+            "USB_INVALID"
+          ],
+          "physical_ffb_confirmed": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S19",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "ffb_transport_error"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "stop_request": true,
+          "fault_contains": [
+            "FFB_TRANSPORT"
+          ],
+          "physical_ffb_confirmed": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S20",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "imu_invalid_remote"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "stop_request": true,
+          "fault_contains": [
+            "IMU_INVALID"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S21",
+      "component": "station",
+      "initial": "ARMED_TELEMETRY_LAST_0",
+      "events": [
+        {
+          "at_ms": 149,
+          "event": "tick"
+        },
+        {
+          "at_ms": 150,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 149,
+          "state": "ARMED"
+        },
+        {
+          "at_ms": 150,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "car_state": "UNKNOWN",
+          "fault_contains": [
+            "TELEMETRY_TIMEOUT"
+          ]
+        }
+      ],
+      "notes": "Other timers healthy; no new telemetry."
+    },
+    {
+      "id": "S22",
+      "component": "station",
+      "initial": "ARMED_ACK_LAST_0",
+      "events": [
+        {
+          "at_ms": 149,
+          "event": "valid_telemetry_repeated_ack"
+        },
+        {
+          "at_ms": 150,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 149,
+          "state": "ARMED"
+        },
+        {
+          "at_ms": 150,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "fault_contains": [
+            "ACK_TIMEOUT"
+          ]
+        }
+      ],
+      "notes": "Other timers healthy; repeated ACK initially within history window."
+    },
+    {
+      "id": "S23",
+      "component": "station",
+      "initial": "ARMED_ACK_AND_TELEMETRY_LAST_0",
+      "events": [
+        {
+          "at_ms": 150,
+          "event": "deadman_release"
+        },
+        {
+          "at_ms": 150,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 150,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "reason": "DEADMAN",
+          "fault_contains": [
+            "DEADMAN_LOST",
+            "TELEMETRY_TIMEOUT",
+            "ACK_TIMEOUT"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S24",
+      "component": "station",
+      "initial": "ARMED_UI_LAST_0",
+      "events": [
+        {
+          "at_ms": 999,
+          "event": "ui_status_no_render_progress"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 999,
+          "state": "ARMED"
+        },
+        {
+          "at_ms": 1000,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "fault_contains": [
+            "CYD_INVALID"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S25",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "ui_new_epoch"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "fault_contains": [
+            "CYD_INVALID"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S26",
+      "component": "station",
+      "initial": "FAILSAFE_CAUSE_CLEARED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "new_session_car_disarmed"
+        },
+        {
+          "at_ms": 500,
+          "event": "start_held"
+        },
+        {
+          "at_ms": 501,
+          "event": "tick"
+        },
+        {
+          "at_ms": 502,
+          "event": "start_release"
+        },
+        {
+          "at_ms": 503,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 501,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "arm_request": false
+        },
+        {
+          "at_ms": 503,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "arm_request": false
+        }
+      ],
+      "notes": "Neutral and all health conditions maintained; no ARM until a fresh front after recovery."
+    },
+    {
+      "id": "S27",
+      "component": "station",
+      "initial": "DISARMED_EDITING",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "nvs_critical_save_failure"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "fault_contains": [
+            "CONFIG_INVALID"
+          ],
+          "previous_valid_record_preserved": true,
+          "edit_active": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S28",
+      "component": "station",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "event_queue_overflow_critical"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "ffb_command_permille": 0,
+          "fault_contains": [
+            "USB_INVALID"
+          ],
+          "stop_request": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "S29",
+      "component": "station",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "physical_accel",
+          "value": 500
+        },
+        {
+          "at_ms": 0,
+          "event": "accel_limit",
+          "value": 0
+        },
+        {
+          "at_ms": 0,
+          "event": "start_press"
+        },
+        {
+          "at_ms": 1000,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 1000,
+          "state": "DISARMED",
+          "arm_request": false,
+          "reason": "NOT_NEUTRAL",
+          "run_allowed": false,
+          "ffb_command_permille": 0
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V01",
+      "component": "car",
+      "initial": "BOOT_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "autotests_pass"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V02",
+      "component": "car",
+      "initial": "BOOT_UNCALIBRATED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "autotests_fail"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "INHIBIT",
+          "pwm_valid": false,
+          "fault_contains": [
+            "CONFIG_INVALID"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V03",
+      "component": "car",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_arm_valid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "awaiting_run": true,
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V04",
+      "component": "car",
+      "initial": "ARMED_WAIT_RUN_AT_0",
+      "events": [
+        {
+          "at_ms": 149,
+          "event": "command_run_valid",
+          "steering": 100,
+          "accelerator": 100
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 149,
+          "state": "ARMED",
+          "run_allowed": true,
+          "awaiting_run": false,
+          "accelerator_applied_max": 100
+        }
+      ],
+      "notes": "Other timers kept fresh by neutral non-RUN commands."
+    },
+    {
+      "id": "V05",
+      "component": "car",
+      "initial": "ARMED_WAIT_RUN_AT_0",
+      "events": [
+        {
+          "at_ms": 150,
+          "event": "command_run_valid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 150,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false
+        }
+      ],
+      "notes": "Other timers healthy; RUN deadline wins."
+    },
+    {
+      "id": "V06",
+      "component": "car",
+      "initial": "DISARMED_READY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_run_valid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V07",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "stop_nc_open"
+        },
+        {
+          "at_ms": 0,
+          "event": "command_run_valid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false,
+          "fault_contains": [
+            "STOP_NC"
+          ],
+          "reason": "STOP"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V08",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_stop_valid_stale_ack"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false,
+          "fault_contains": [
+            "STOP_GT"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V09",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_disarm_valid_stale_ack"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V10",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_run_without_deadman"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "fault_contains": [
+            "DEADMAN_LOST"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V11",
+      "component": "car",
+      "initial": "ARMED_COMMAND_LAST_0",
+      "events": [
+        {
+          "at_ms": 119,
+          "event": "tick"
+        },
+        {
+          "at_ms": 120,
+          "event": "command_run_valid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 119,
+          "state": "ARMED"
+        },
+        {
+          "at_ms": 120,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false,
+          "fault_contains": [
+            "COMMAND_TIMEOUT"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V12",
+      "component": "car",
+      "initial": "ARMED_COMMAND_LAST_0",
+      "events": [
+        {
+          "at_ms": 60,
+          "event": "command_bad_crc"
+        },
+        {
+          "at_ms": 80,
+          "event": "command_old_tuple"
+        },
+        {
+          "at_ms": 100,
+          "event": "command_duplicate"
+        },
+        {
+          "at_ms": 120,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 100,
+          "last_valid_command_ms": 0
+        },
+        {
+          "at_ms": 120,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "fault_contains": [
+            "COMMAND_TIMEOUT"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V13",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "imu_saturation"
+        },
+        {
+          "at_ms": 0,
+          "event": "stop_nc_open"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "reason": "STOP",
+          "fault_contains": [
+            "IMU_INVALID",
+            "STOP_NC"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V14",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "pwm_backend_error"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "INHIBIT",
+          "pwm_valid": false,
+          "fault_contains": [
+            "PWM_UNSAFE"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V15",
+      "component": "car",
+      "initial": "ARMED_CAP_10",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_run_valid",
+          "accelerator": 200,
+          "brake": 0
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "run_allowed": true,
+          "accelerator_applied_max": 100
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V16",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_run_valid",
+          "accelerator": 200,
+          "brake": 1000
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "accelerator_applied_max": 0,
+          "esc": "CALIBRATED_NEUTRAL"
+        }
+      ],
+      "notes": "Brake not qualified, no reverse."
+    },
+    {
+      "id": "V17",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "command_no_run_no_arm"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "V18",
+      "component": "car",
+      "initial": "FAILSAFE_LOCAL_CAUSE_CLEARED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "new_session"
+        },
+        {
+          "at_ms": 0,
+          "event": "neutral_no_run_stream_start"
+        },
+        {
+          "at_ms": 499,
+          "event": "tick"
+        },
+        {
+          "at_ms": 500,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 499,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER"
+        },
+        {
+          "at_ms": 500,
+          "state": "DISARMED",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER"
+        }
+      ],
+      "notes": "Fresh neutral stream every 20 ms, no ARM/RUN, no deadman requirement; station START status not a vehicle input."
+    },
+    {
+      "id": "V19",
+      "component": "car",
+      "initial": "ARMED_HEALTHY",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "hello_new_station_nonce"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "state": "ARMED",
+          "session_unchanged": true
+        }
+      ],
+      "notes": "HELLO ignored; timeout if no valid commands."
+    },
+    {
+      "id": "V20",
+      "component": "car",
+      "initial": "ARMED_COMMAND_LAST_WRAP",
+      "events": [
+        {
+          "at_ms": 103,
+          "event": "tick"
+        },
+        {
+          "at_ms": 104,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 103,
+          "state": "ARMED"
+        },
+        {
+          "at_ms": 104,
+          "state": "FAILSAFE",
+          "run_allowed": false,
+          "esc": "CALIBRATED_NEUTRAL",
+          "steering": "BOUNDED_CENTER",
+          "fault_contains": [
+            "COMMAND_TIMEOUT"
+          ]
+        }
+      ],
+      "notes": "Last accepted command at 0xfffffff0; elapsed 119 and 120 ms."
+    },
+    {
+      "id": "C01",
+      "component": "cyd",
+      "initial": "DISPLAY_SNAPSHOT_LAST_0",
+      "events": [
+        {
+          "at_ms": 499,
+          "event": "diag_valid"
+        },
+        {
+          "at_ms": 500,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 499,
+          "display_available": true
+        },
+        {
+          "at_ms": 500,
+          "display_available": false,
+          "car_state": "UNKNOWN",
+          "new_epoch": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "C02",
+      "component": "cyd",
+      "initial": "DISPLAY_SNAPSHOT_LAST_0",
+      "events": [
+        {
+          "at_ms": 500,
+          "event": "snapshot_valid"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 500,
+          "display_available": false,
+          "car_state": "UNKNOWN",
+          "new_epoch": true
+        }
+      ],
+      "notes": "Old epoch frame loses to deadline."
+    },
+    {
+      "id": "I01",
+      "component": "system",
+      "initial": "BOTH_ARMED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "station_reset"
+        },
+        {
+          "at_ms": 0,
+          "event": "no_valid_commands"
+        },
+        {
+          "at_ms": 120,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "station_state": "BOOT",
+          "station_run_allowed": false,
+          "ffb_command_permille": 0
+        },
+        {
+          "at_ms": 120,
+          "car_state": "FAILSAFE",
+          "car_run_allowed": false,
+          "car_session_valid": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "I02",
+      "component": "system",
+      "initial": "BOTH_ARMED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "car_reset"
+        },
+        {
+          "at_ms": 0,
+          "event": "replay_old_run"
+        },
+        {
+          "at_ms": 150,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "car_state": "BOOT",
+          "car_run_allowed": false
+        },
+        {
+          "at_ms": 150,
+          "station_state": "FAILSAFE",
+          "station_run_allowed": false,
+          "ffb_command_permille": 0
+        }
+      ],
+      "notes": "No valid telemetry/ACK after reboot."
+    },
+    {
+      "id": "I03",
+      "component": "system",
+      "initial": "BOTH_ARMED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "station_gt_press"
+        },
+        {
+          "at_ms": 0,
+          "event": "drop_stop_packet"
+        },
+        {
+          "at_ms": 120,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "station_state": "FAILSAFE",
+          "station_run_allowed": false,
+          "ffb_command_permille": 0,
+          "display_car_state": "UNKNOWN"
+        },
+        {
+          "at_ms": 120,
+          "car_state": "FAILSAFE",
+          "car_run_allowed": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "I04",
+      "component": "system",
+      "initial": "BOTH_ARMED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "station_select_press"
+        },
+        {
+          "at_ms": 0,
+          "event": "deliver_disarm"
+        },
+        {
+          "at_ms": 100,
+          "event": "new_session"
+        },
+        {
+          "at_ms": 600,
+          "event": "tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "station_state": "DISARMED",
+          "car_state": "DISARMED",
+          "station_run_allowed": false,
+          "car_run_allowed": false
+        },
+        {
+          "at_ms": 600,
+          "station_state": "DISARMED",
+          "car_state": "DISARMED",
+          "station_run_allowed": false,
+          "car_run_allowed": false,
+          "arm_request": false
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "I05",
+      "component": "system",
+      "initial": "BOTH_ARMED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "car_logic_power_loss"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "car_pwm_known": false,
+          "physical_traction_stop_confirmed": false
+        }
+      ],
+      "notes": "HIL-only electrical consequence; simulation must not report physical stop."
+    },
+    {
+      "id": "I06",
+      "component": "system",
+      "initial": "BOTH_ARMED",
+      "events": [
+        {
+          "at_ms": 0,
+          "event": "car_nc_open"
+        },
+        {
+          "at_ms": 0,
+          "event": "deliver_fault_or_timeout"
+        },
+        {
+          "at_ms": 100,
+          "event": "car_nc_close"
+        },
+        {
+          "at_ms": 200,
+          "event": "new_session"
+        },
+        {
+          "at_ms": 700,
+          "event": "neutral_stream_500ms"
+        },
+        {
+          "at_ms": 701,
+          "event": "station_recovery_tick"
+        }
+      ],
+      "expected": [
+        {
+          "at_ms": 0,
+          "car_run_allowed": false
+        },
+        {
+          "at_ms": 700,
+          "car_state": "DISARMED",
+          "car_run_allowed": false
+        },
+        {
+          "at_ms": 701,
+          "station_state": "DISARMED",
+          "station_run_allowed": false,
+          "arm_request": false
+        }
+      ],
+      "notes": "Fresh diagnostics allowed during FAILSAFE; station must not keep STOPping on latched remote fault; START released, local causes clear."
+    }
+  ]
+}
