@@ -20,6 +20,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Domaine | Référence |
 |---|---|
 | Ordonnancement, IDs et critères d'acceptation | [docs/ROADMAP.md](docs/ROADMAP.md), [docs/dev-tasks.json](docs/dev-tasks.json) |
+| Décisions et ambiguïtés ouvertes | [docs/decisions.md](docs/decisions.md) |
 | Orchestration | [docs/HERMES.md](docs/HERMES.md) |
 | Architecture | [docs/architecture.md](docs/architecture.md) |
 | Cibles, GPIO et alimentation | [hardware/BOARD_PROFILE.md](hardware/BOARD_PROFILE.md), [docs/wiring.md](docs/wiring.md), [hardware/BOM.csv](hardware/BOM.csv) |
