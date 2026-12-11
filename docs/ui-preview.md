@@ -82,6 +82,10 @@ START : détection front puis maintien continu ~1 s (cible à tester), condition
 
 DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche/droite, détection appui/relâchement et combinaisons (deadman + START + STOP), absence de collision HID, accessibilité STOP et maintien confortable de la palette sur le débattement autorisé, même avec boîtier V0.7. Si GT non lisible ou palette inadaptée, bloquer la validation de conduite et soumettre un remappage explicite au propriétaire ; aucun fallback implicite. Arrêt physique accessible obligatoire. Pas de répétition pour ARM/STOP/SELECT/Carré/Enter/Rond/Triangle ; répétition bornée uniquement pour navigation si nécessaire. Au changement de page, attendre relâchement des boutons non critiques ; STOP/deadman restent traités à chaque cycle. Les commandes réservées sont sans effet. Ne pas supposer codes HID ni masques G923.
 
+## Calibration guidée
+
+Voir [calibration.md](calibration.md) : deux parcours de cinq étapes (volant, pédales), capture stable sur Enter frais, Rond/Triangle annulent, GT/SELECT prioritaires, START interdit. Service passif isolé possible lors d'un premier démarrage CONFIG_INVALID sans masquer FAILSAFE ni permettre ARM. Véhicule/IMU : état et instructions de banc uniquement. Le CYD rend step/total et reason confirmés ; aucune valeur normalisée fictive. Aucune activation FFB ni PWM implicite. Timeout et sauvegarde définis dans calibration.md.
+
 ## Modification, validation et profils
 
 1. Sélection : contour cyan et valeur actuelle confirmée. Enter ouvre une édition sur la ligne, pied « ENTER : VALIDER / ○ : ANNULER ».
