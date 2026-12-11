@@ -27,12 +27,13 @@ flowchart LR
 
 | Fichier | Objet |
 |---|---|
+| [Registre des décisions et audit](docs/decisions.md) | Choix acquis, écarts corrigés, arbitrages et mesures restantes |
 | [Instructions des agents](AGENTS.md) | Règles communes obligatoires, architecture, Git, tests et sécurité |
 | [Feuille de route software](docs/ROADMAP.md) | 24 tickets, dépendances, difficulté, livrables, critères d'acceptation |
 | [Manifeste tâches](docs/dev-tasks.json) | JSON pour orchestrateur Hermes |
 | [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
 | [Architecture et choix techniques](docs/architecture.md) | Comparatif, dépendances, trajectoire de développement |
-| [Profil matériel v0.5](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
+| [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
 | [Protocole et firmware](docs/protocol.md) | Contrats de messages, états, fréquence, sécurité |
@@ -78,6 +79,6 @@ Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dash
 
 Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
 
-Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avant validation mécanique et électrique ; essais thermiques, vibratoires et RF encore à réaliser.
+Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avec boîtier monté avant contrôles préalables de retenue, dégagement et sécurité électrique ; essais thermiques, vibratoires et RF encore à réaliser.
 
 [Ouvrir le dossier CAO](hardware/enclosure/v0.7/) · [Roadmap mécanique](hardware/enclosure/ROADMAP.md).
