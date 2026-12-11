@@ -13,7 +13,32 @@
 | [validation.json](validation.json) | Rapport original de contrôle numérique |
 | [ROADMAP.md](ROADMAP.md) | Historique V0.7 |
 
-Les six STEP ci-dessus sont identiques octet pour octet aux fichiers V0.7 remis au propriétaire (SHA Git comparés). La notice ci-dessous décrit aussi le pack original complet de 14 STEP : ses autres exports et sources ne sont pas tous inclus dans ce premier commit. Le rapport porte sur le pack original, non sur un nouvel essai.
+Les 14 STEP du pack V0.7 et les deux scripts sources sont présents dans Git et identiques octet pour octet aux fichiers remis au propriétaire (SHA Git comparés). Le rapport porte sur les contrôles du pack original, non sur un nouvel essai.
+
+| Autres fichiers | Usage |
+|---|---|
+| [00_station_complete.step](00_station_complete.step) | Station assemblée sans Logitech |
+| [05_patin_TPU_G.step](05_patin_TPU_G.step) et [05_patin_TPU_D.step](05_patin_TPU_D.step) | Deux pièces TPU imprimables |
+| [06_REF_DFGT_approximation.step](06_REF_DFGT_approximation.step) | Référence non cotée, nécessaire au générateur |
+| [08_boitier_ouvert.step](08_boitier_ouvert.step) | Implantation CYD et S3 |
+| [09_implantation_S3.step](09_implantation_S3.step) | Implantation S3 et antenne |
+| [10_coupon_SMA.step](10_coupon_SMA.step) | Coupon de perçage à tester avant impression |
+| [11_detail_coque_arriere.step](11_detail_coque_arriere.step) | Vue du dos de coque |
+| [generate.py](generate.py) | Source paramétrique originale |
+| [render.py](render.py) | Script de rendu original |
+
+## Régénération locale
+
+Depuis un environnement Python compatible avec CadQuery 2.8 :
+
+```bash
+cd hardware/enclosure/v0.7
+python -m pip install cadquery==2.8.0 numpy pillow numba
+python generate.py
+python render.py
+```
+
+La référence 06 doit rester dans ce dossier. Le générateur réécrit les STEP et le rapport ; travailler sur une copie si les exports originaux doivent être préservés (les horodatages STEP peuvent changer). Le script de rendu recrée les PNG depuis les assemblages STEP. Les PNG du pack initial et l'archive ZIP ne sont pas stockés dans Git. Aucun nouveau calcul ni tranchage n'est revendiqué lors de la publication.
 
 # DFGT V0.7 — support fixe ultra-bas
 
@@ -35,4 +60,4 @@ Prototype numérique dérivé de la V0.6. La coque et la façade sont géométri
 Cinq pièces principales monobloc valides après réimportation, plus coupon SMA. 14 STEP réimportés, tous les solides valides. Aucune intersection volumique parmi les paires coque/électronique, support/antenne, pièces de montage et DFGT testées (voir validation.json). Passages des deux vis M4 vérifiés géométriquement. Distance minimale de la façade à l'enveloppe tournante simplifiée 54,582 mm ; ceci n'inclut pas les mains ni toutes les pièces mobiles réelles. Visibilité : 9/9 points de la zone écran pour les yeux à Y=-500 mm et Z=300,350,400,450 mm, volant de référence immobile ; la rotation des branches et les changements de posture peuvent masquer l'écran. Les rendus montrent également une occultation oblique possible. Il n'existe aucune mesure physique, ni preuve de résistance, de tenue FFB ou de compatibilité exacte du capot. Deux points d'appui réduisent la dépendance au profil, sans la supprimer totalement.
 
 ## Fichiers
-01/02 coque/façade, 03 support fixe, 05 G/D patins, 10 coupon SMA : pièces imprimables. 00 assemblages, 06 référence DFGT approximative, 07 implantation, 08/09 boîtier ouvert, 11 détail arrière, 12 support avec patins : assemblages/références, ne pas imprimer en bloc. `generate.py` (CadQuery 2.8) régénère les STEP à partir des paramètres et de la référence 06 incluse. `render.py` produit les vues depuis les STEP. Le dépôt contient les six STEP principaux listés ci-dessus ; les autres exports sont dans le pack original.
+01/02 coque/façade, 03 support fixe, 05 G/D patins, 10 coupon SMA : pièces imprimables. 00 assemblages, 06 référence DFGT approximative, 07 implantation, 08/09 boîtier ouvert, 11 détail arrière, 12 support avec patins : assemblages/références, ne pas imprimer en bloc. `generate.py` (CadQuery 2.8) régénère les STEP à partir des paramètres et de la référence 06 incluse. `render.py` produit les vues depuis les STEP. Les 14 STEP et les sources sont présents dans le dépôt ; les rendus sont reproductibles via render.py.
