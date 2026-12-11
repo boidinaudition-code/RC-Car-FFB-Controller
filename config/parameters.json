@@ -87,7 +87,7 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 50,
+      "default": 25,
       "scope": "profile",
       "access": "disarmed_edit",
       "persistence": "profile_nvs",
@@ -105,7 +105,7 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 30,
+      "default": 20,
       "scope": "profile",
       "access": "disarmed_edit",
       "persistence": "profile_nvs",
@@ -123,7 +123,7 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 40,
+      "default": 15,
       "scope": "profile",
       "access": "disarmed_edit",
       "persistence": "profile_nvs",
@@ -141,7 +141,7 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 30,
+      "default": 10,
       "scope": "profile",
       "access": "disarmed_edit",
       "persistence": "profile_nvs",
@@ -159,7 +159,7 @@
       "min": 0,
       "max": 100,
       "step": 5,
-      "default": 20,
+      "default": 30,
       "scope": "profile",
       "access": "disarmed_edit",
       "persistence": "profile_nvs",
@@ -234,38 +234,38 @@
     }
   ],
   "profiles": {
-    "status": "provisional_seeds_refine_point_7",
+    "status": "v1_synthetic_tuned_requires_hardware_validation",
     "default_id": 0,
     "entries": [
       {
         "id": 0,
         "key": "SOFT",
         "gain_pct": 30,
-        "center_pct": 50,
-        "damping_pct": 30,
-        "lateral_pct": 40,
-        "yaw_pct": 30,
-        "road_pct": 20
+        "center_pct": 25,
+        "damping_pct": 20,
+        "lateral_pct": 15,
+        "yaw_pct": 10,
+        "road_pct": 30
       },
       {
         "id": 1,
         "key": "ROUTE",
         "gain_pct": 50,
-        "center_pct": 50,
-        "damping_pct": 30,
-        "lateral_pct": 40,
-        "yaw_pct": 30,
-        "road_pct": 20
+        "center_pct": 40,
+        "damping_pct": 35,
+        "lateral_pct": 30,
+        "yaw_pct": 15,
+        "road_pct": 15
       },
       {
         "id": 2,
         "key": "TERRE",
         "gain_pct": 40,
-        "center_pct": 50,
+        "center_pct": 25,
         "damping_pct": 30,
-        "lateral_pct": 40,
-        "yaw_pct": 30,
-        "road_pct": 20
+        "lateral_pct": 20,
+        "yaw_pct": 20,
+        "road_pct": 70
       }
     ]
   },
@@ -508,5 +508,38 @@
       "quantization": "truncate_toward_zero_then_integer_clamp",
       "slew_policy": "magnitude_increase_only; immediate_decrease; sign_change_from_zero"
     }
+  },
+  "driving_curves": {
+    "version": 1,
+    "status": "linear_mvp_no_user_curve_parameter",
+    "steering": {
+      "input": "normalized_calibrated_axis_after_deadzone_permille",
+      "output": "servo_command_permille",
+      "mapping": "identity",
+      "range": [
+        -1000,
+        1000
+      ]
+    },
+    "accelerator": {
+      "input": "normalized_calibrated_pedal_after_deadzone_permille",
+      "mapping": "floor(pedal_permille*accel_limit_pct/100)",
+      "vehicle_mapping": "min(station_permille,local_accel_cap_pct*10)",
+      "range": [
+        0,
+        200
+      ]
+    },
+    "brake": {
+      "mapping": "priority_if_nonzero_after_deadzone",
+      "default_mode": "NEUTRAL_ONLY"
+    },
+    "experimental_offline_only": {
+      "steering_expo_pct": 35,
+      "steering_formula": "sign(x)*((1-e)*abs(x)+e*abs(x)^3)",
+      "accelerator_quadratic_blend_pct": 50,
+      "accelerator_formula": "(1-b)*p+b*p^2"
+    },
+    "notes": "No new wire IDs, UI menu, profile-specific vehicle mapping or calibration. FFB uses calibrated wheel position before any future steering curve. Experimental curves excluded from firmware MVP."
   }
 }
