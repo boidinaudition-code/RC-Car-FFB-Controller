@@ -1,7 +1,9 @@
 name: QCM review preflight
 on:
   push:
-    branches: ['review/qcm-final', 'main']
+    branches: ['review/**', 'main']
+  pull_request:
+    branches: ['main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,3 +31,6 @@ jobs:
         run: node tools/reference/v4_policy_reference.mjs
       - name: Verify v4 codec reference
         run: node tools/reference/wire_v4_reference.mjs
+
+      - name: Verify repository consistency and coverage inventory
+        run: node tools/reference/audit_consistency.mjs
