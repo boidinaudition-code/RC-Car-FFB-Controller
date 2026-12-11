@@ -34,3 +34,6 @@ jobs:
 
       - name: Verify repository consistency and coverage inventory
         run: node tools/reference/audit_consistency.mjs
+
+      - name: Verify abstract integrated v4 sessions and safety
+        run: node tools/reference/system_v4_reference.mjs

@@ -1243,13 +1243,18 @@
           "type": "commit_ok",
           "verified": true,
           "t": 10
+        },
+        {
+          "type": "commit_ok",
+          "verified": true,
+          "t": 20
         }
       ],
       "expected": {
         "locked": false,
         "marker": false,
         "ffb_authorized": false,
-        "writes": 1
+        "writes": 2
       }
     },
     {
@@ -2246,6 +2251,265 @@
         "busy": false,
         "dirty": false,
         "stored_preference": false
+      }
+    },
+    {
+      "id": "V4-72",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false,
+        "ps_down": true
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE"
+      }
+    },
+    {
+      "id": "V4-73",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false,
+        "ps_down": true
+      },
+      "events": [
+        {
+          "type": "ps_release",
+          "t": 0
+        },
+        {
+          "type": "ps_press",
+          "t": 10
+        },
+        {
+          "type": "ps_release",
+          "t": 2010
+        }
+      ],
+      "expected": {
+        "mode": "DEGRADED_CYD",
+        "state": "DISARMED"
+      }
+    },
+    {
+      "id": "V4-74",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true,
+        "locked": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "acknowledge",
+          "t": 0
+        },
+        {
+          "type": "commit_ok",
+          "t": 10,
+          "verified": true
+        },
+        {
+          "type": "boot",
+          "t": 20
+        }
+      ],
+      "expected": {
+        "locked": true,
+        "marker": true,
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-75",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true,
+        "locked": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "acknowledge",
+          "t": 0
+        },
+        {
+          "type": "commit_ok",
+          "t": 10,
+          "verified": true
+        },
+        {
+          "type": "commit_failed",
+          "t": 20
+        }
+      ],
+      "expected": {
+        "locked": true,
+        "marker": true,
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-76",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "select",
+          "t": 0
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 10
+        },
+        {
+          "type": "commit_ok",
+          "t": 20,
+          "verified": true
+        },
+        {
+          "type": "commit_ok",
+          "t": 30,
+          "verified": true
+        }
+      ],
+      "expected": {
+        "marker": false,
+        "busy": false,
+        "stored_preference": true,
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-77",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "square",
+          "t": 0
+        },
+        {
+          "type": "select",
+          "t": 10
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 20
+        },
+        {
+          "type": "edit_commit",
+          "t": 30
+        },
+        {
+          "type": "commit_ok",
+          "t": 40,
+          "verified": true
+        },
+        {
+          "type": "boot",
+          "t": 50
+        }
+      ],
+      "expected": {
+        "locked": true,
+        "marker": true,
+        "ffb_preference": false,
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-78",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true
+      },
+      "events": [
+        {
+          "type": "marker_prepare",
+          "t": 0
+        },
+        {
+          "type": "boot",
+          "t": 5
+        },
+        {
+          "type": "boot",
+          "t": 10
+        }
+      ],
+      "expected": {
+        "locked": true,
+        "ffb_authorized": false
       }
     }
   ],
