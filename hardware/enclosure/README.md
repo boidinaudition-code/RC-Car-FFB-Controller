@@ -12,7 +12,7 @@ Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm 
 
 ## Validation restante
 
-Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avant validation mécanique et électrique ; essais thermiques, vibratoires et RF encore à réaliser.
+Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avec boîtier monté avant contrôles préalables hors tension de fixation positive, dégagement et sécurité électrique (M8). Ensuite essais FFB sur banc, thermiques, vibratoires et RF dans M9 ; G1 peut être réalisé sans boîtier monté.
 
 L'utilisateur n'a pas à fournir de relevé dimensionnel pour la conception numérique ; l'ajustement et la sécurité doivent néanmoins être contrôlés sur le prototype réel. L'ancienne proposition de support réglable ou de pied de bureau n'est plus la conception retenue.
 
