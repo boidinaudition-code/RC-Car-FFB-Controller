@@ -1,0 +1,2210 @@
+{
+  "schema": 1,
+  "status": "reference_executed_not_firmware",
+  "description": "Pure line parser, abstract authorization and lease transition reference, not streaming parser or safety module. Tokens synthetic fixtures only. Does not verify physical isolation, concurrency, actual driver or release detection. Behavioral oracles remain unexecuted.",
+  "parser": [
+    {
+      "line": "1 help\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 1,
+        "cmd": "help",
+        "args": []
+      }
+    },
+    {
+      "line": "4294967295 status\r\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 4294967295,
+        "cmd": "status",
+        "args": []
+      }
+    },
+    {
+      "line": "STOP\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "cmd": "STOP",
+        "id": null,
+        "args": []
+      }
+    },
+    {
+      "line": "STOP\r\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "cmd": "STOP",
+        "id": null,
+        "args": []
+      }
+    },
+    {
+      "line": "2 capture imu 10\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 2,
+        "cmd": "capture",
+        "args": [
+          "imu",
+          "10"
+        ]
+      }
+    },
+    {
+      "line": "3 ui pattern grid\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 3,
+        "cmd": "ui pattern",
+        "args": [
+          "grid"
+        ]
+      }
+    },
+    {
+      "line": "4 bench prepare esc forward_signal\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 4,
+        "cmd": "bench prepare",
+        "args": [
+          "esc",
+          "forward_signal"
+        ]
+      }
+    },
+    {
+      "line": "5 bench confirm 1234567890abcdef1234567890abcdef\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 5,
+        "cmd": "bench confirm",
+        "args": [
+          "1234567890abcdef1234567890abcdef"
+        ]
+      }
+    },
+    {
+      "line": "6 bench hold 1234567890abcdef1234567890abcdef 1\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 6,
+        "cmd": "bench hold",
+        "args": [
+          "1234567890abcdef1234567890abcdef",
+          "1"
+        ]
+      }
+    },
+    {
+      "line": "1 bench cancel\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 1,
+        "cmd": "bench cancel",
+        "args": []
+      }
+    },
+    {
+      "line": "1 service enter isolated\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 1,
+        "cmd": "service enter isolated",
+        "args": []
+      }
+    },
+    {
+      "line": "1 config check\n",
+      "expected_ok": true,
+      "actual": {
+        "ok": true,
+        "id": 1,
+        "cmd": "config check",
+        "args": []
+      }
+    },
+    {
+      "line": "0 status\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "01 status\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "4294967296 status\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1  status\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_SYNTAX"
+      }
+    },
+    {
+      "line": "1 status \n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_SYNTAX"
+      }
+    },
+    {
+      "line": "1\tstatus\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_SYNTAX"
+      }
+    },
+    {
+      "line": "1 status",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_SYNTAX"
+      }
+    },
+    {
+      "line": "1 status\r\r\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_SYNTAX"
+      }
+    },
+    {
+      "line": "STOP extra\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "stop\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 set_pwm 1500\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "UNKNOWN_CMD"
+      }
+    },
+    {
+      "line": "1 arm\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "UNKNOWN_CMD"
+      }
+    },
+    {
+      "line": "1 capture imu 11\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 capture imu 0\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 capture raw 1\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 ui pattern off\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 bench prepare servo 1500\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 bench hold 1234567890abcdef1234567890abcdef 0\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 bench confirm 00000000000000000000000000000000\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 bench hold 1234567890ABCDEF1234567890ABCDEF 1\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_ARG"
+      }
+    },
+    {
+      "line": "1 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_LENGTH"
+      }
+    },
+    {
+      "line": "1 status; arm\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "UNKNOWN_CMD"
+      }
+    },
+    {
+      "line": "1 dump keys\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "UNKNOWN_CMD"
+      }
+    },
+    {
+      "line": "1 status\u0000\n",
+      "expected_ok": false,
+      "actual": {
+        "ok": false,
+        "code": "BAD_SYNTAX"
+      }
+    }
+  ],
+  "gates": [
+    {
+      "line": "1 status\n",
+      "node": "station",
+      "mode": "ARMED",
+      "healthy": true,
+      "isolated": false,
+      "qualified": false,
+      "expected": "OK",
+      "actual": "OK"
+    },
+    {
+      "line": "1 capture usb 1\n",
+      "node": "station",
+      "mode": "ARMED",
+      "healthy": true,
+      "isolated": true,
+      "qualified": true,
+      "expected": "WRONG_STATE",
+      "actual": "WRONG_STATE"
+    },
+    {
+      "line": "1 bench prepare ffb positive\n",
+      "node": "station",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": false,
+      "expected": "NOT_QUALIFIED",
+      "actual": "NOT_QUALIFIED"
+    },
+    {
+      "line": "1 bench prepare servo left\n",
+      "node": "station",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": true,
+      "expected": "WRONG_NODE",
+      "actual": "WRONG_NODE"
+    },
+    {
+      "line": "1 bench prepare ffb positive\n",
+      "node": "station",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": true,
+      "expected": "OK",
+      "actual": "OK"
+    },
+    {
+      "line": "1 bench prepare esc forward_signal\n",
+      "node": "car",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": false,
+      "qualified": true,
+      "expected": "NOT_ISOLATED",
+      "actual": "NOT_ISOLATED"
+    },
+    {
+      "line": "1 service enter isolated\n",
+      "node": "car",
+      "mode": "SAFE",
+      "healthy": true,
+      "isolated": false,
+      "qualified": true,
+      "expected": "NOT_ISOLATED",
+      "actual": "NOT_ISOLATED"
+    },
+    {
+      "line": "1 service enter isolated\n",
+      "node": "car",
+      "mode": "SAFE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": true,
+      "expected": "OK",
+      "actual": "OK"
+    },
+    {
+      "line": "1 service enter isolated\n",
+      "node": "car",
+      "mode": "ARM_PENDING",
+      "healthy": true,
+      "isolated": true,
+      "qualified": true,
+      "expected": "WRONG_STATE",
+      "actual": "WRONG_STATE"
+    },
+    {
+      "line": "1 ui pattern red\n",
+      "node": "cyd",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": false,
+      "expected": "OK",
+      "actual": "OK"
+    },
+    {
+      "line": "1 ui pattern red\n",
+      "node": "station",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": false,
+      "expected": "WRONG_NODE",
+      "actual": "WRONG_NODE"
+    },
+    {
+      "line": "1 usb describe\n",
+      "node": "car",
+      "mode": "SERVICE",
+      "healthy": true,
+      "isolated": true,
+      "qualified": true,
+      "expected": "WRONG_NODE",
+      "actual": "WRONG_NODE"
+    },
+    {
+      "line": "1 config check\n",
+      "node": "station",
+      "mode": "SERVICE",
+      "healthy": false,
+      "isolated": true,
+      "qualified": true,
+      "expected": "NOT_HEALTHY",
+      "actual": "NOT_HEALTHY"
+    },
+    {
+      "line": "STOP\n",
+      "node": "car",
+      "mode": "ARMED",
+      "healthy": false,
+      "isolated": false,
+      "qualified": false,
+      "expected": "OK",
+      "actual": "OK"
+    },
+    {
+      "line": "1 bench cancel\n",
+      "node": "car",
+      "mode": "ARMED",
+      "healthy": false,
+      "isolated": false,
+      "qualified": false,
+      "expected": "OK",
+      "actual": "OK"
+    }
+  ],
+  "leases": [
+    {
+      "name": "prepare_no_output",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        }
+      ],
+      "expected_output_allowed": [
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "confirm_no_output",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "first_hold",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "first_hold_deadline",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 260,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 260,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "EXPIRED"
+        }
+      ]
+    },
+    {
+      "name": "renew_deadline",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 270,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 2,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 270,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "EXPIRED"
+        }
+      ]
+    },
+    {
+      "name": "renew_before_deadline",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 269,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 2,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 269,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "duplicate_seq",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 100,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 100,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "BAD_SEQ"
+        }
+      ]
+    },
+    {
+      "name": "skipped_seq",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 100,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 3,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 100,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "BAD_SEQ"
+        }
+      ]
+    },
+    {
+      "name": "wrong_token",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 100,
+          "kind": "hold",
+          "token": "abcdef1234567890abcdef1234567890",
+          "seq": 2,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 100,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "BAD_TOKEN"
+        }
+      ]
+    },
+    {
+      "name": "stop",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 30,
+          "kind": "stop"
+        },
+        {
+          "t": 40,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 2,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 30,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 40,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "BAD_TOKEN"
+        }
+      ]
+    },
+    {
+      "name": "release",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 30,
+          "kind": "release"
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 30,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "fault",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 30,
+          "kind": "fault"
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 30,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "reset",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 30,
+          "kind": "reset"
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 30,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "OK"
+        }
+      ]
+    },
+    {
+      "name": "prepare_expired",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10000,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10000,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "EXPIRED"
+        }
+      ]
+    },
+    {
+      "name": "total_expired",
+      "events": [
+        {
+          "t": 0,
+          "kind": "prepare",
+          "token": "1234567890abcdef1234567890abcdef",
+          "qualified": true,
+          "isolated": true
+        },
+        {
+          "t": 10,
+          "kind": "confirm",
+          "token": "1234567890abcdef1234567890abcdef"
+        },
+        {
+          "t": 20,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 1,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 120,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 2,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 220,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 3,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 320,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 4,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 420,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 5,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 520,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 6,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 620,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 7,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 720,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 8,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 820,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 9,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 920,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 10,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1020,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 11,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1120,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 12,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1220,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 13,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1320,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 14,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1420,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 15,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1520,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 16,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1620,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 17,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1720,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 18,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1820,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 19,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 1920,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 20,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2020,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 21,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2120,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 22,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2220,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 23,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2320,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 24,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2420,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 25,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2520,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 26,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2620,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 27,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2720,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 28,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2820,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 29,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 2920,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 30,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3020,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 31,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3120,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 32,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3220,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 33,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3320,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 34,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3420,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 35,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3520,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 36,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3620,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 37,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3720,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 38,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3820,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 39,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 3920,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 40,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4020,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 41,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4120,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 42,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4220,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 43,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4320,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 44,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4420,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 45,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4520,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 46,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4620,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 47,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4720,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 48,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4820,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 49,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 4920,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 50,
+          "held": true,
+          "healthy": true
+        },
+        {
+          "t": 5020,
+          "kind": "hold",
+          "token": "1234567890abcdef1234567890abcdef",
+          "seq": 51,
+          "held": true,
+          "healthy": true
+        }
+      ],
+      "expected_output_allowed": [
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "actual": [
+        {
+          "t": 0,
+          "phase": "PREPARED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 10,
+          "phase": "CONFIRMED",
+          "output_allowed": false,
+          "code": "OK"
+        },
+        {
+          "t": 20,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 120,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 220,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 320,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 420,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 520,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 620,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 720,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 820,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 920,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1020,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1120,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1220,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1320,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1420,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1520,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1620,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1720,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1820,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 1920,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2020,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2120,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2220,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2320,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2420,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2520,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2620,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2720,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2820,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 2920,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3020,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3120,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3220,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3320,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3420,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3520,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3620,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3720,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3820,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 3920,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4020,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4120,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4220,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4320,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4420,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4520,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4620,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4720,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4820,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 4920,
+          "phase": "ACTIVE",
+          "output_allowed": true,
+          "code": "OK"
+        },
+        {
+          "t": 5020,
+          "phase": "IDLE",
+          "output_allowed": false,
+          "code": "EXPIRED"
+        }
+      ]
+    }
+  ],
+  "behavioral": [
+    {
+      "id": "D1",
+      "description": "fragmented CRLF",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D2",
+      "description": "overflow then discard to LF, next STOP accepted",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D3",
+      "description": "partial line timeout inclusive",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D4",
+      "description": "STOP with normal queue full",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D5",
+      "description": "no raw input echoed on error",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D6",
+      "description": "logs saturated, safety unchanged",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D7",
+      "description": "serial unplug with no detectable event, lease expiry",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D8",
+      "description": "physical isolation lost, cancel immediately",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D9",
+      "description": "FFB paddle release, cancel",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D10",
+      "description": "NC opens at same tick as hold, stop wins",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D11",
+      "description": "reboot never restores lease",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D12",
+      "description": "no bench access by radio/UART inter-cartes",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D13",
+      "description": "CYD pattern invalidates rendered status",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D14",
+      "description": "capture ends at duration and on STOP",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D15",
+      "description": "no capture while armed",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D16",
+      "description": "no secrets in logs",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D17",
+      "description": "unknown telemetry exported null",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "D18",
+      "description": "no physical stop confirmation from PWM or response",
+      "status": "specified_not_executed"
+    }
+  ],
+  "logs": [
+    {
+      "schema": 1,
+      "kind": "log",
+      "node": "station",
+      "boot_id": "0000000000000001",
+      "local_ms": 100,
+      "seq": 1,
+      "provenance": "synthetic",
+      "event": "state",
+      "data": {
+        "local_state": 1,
+        "remote_state": null,
+        "fault_mask": 0,
+        "reason": 0,
+        "mode": "EXPLOITATION",
+        "run_allowed": false,
+        "ffb_allowed": false
+      }
+    },
+    {
+      "schema": 1,
+      "kind": "log",
+      "node": "car",
+      "boot_id": "0000000000000001",
+      "local_ms": 100,
+      "seq": 2,
+      "provenance": "synthetic",
+      "event": "pwm",
+      "data": {
+        "run_allowed": false,
+        "steering_pwm_us": null,
+        "esc_pwm_us": null,
+        "nc_clear": true,
+        "local_cap_pct": null,
+        "source": "inhibited"
+      }
+    },
+    {
+      "schema": 1,
+      "kind": "response",
+      "node": "station",
+      "boot_id": "0000000000000001",
+      "local_ms": 100,
+      "seq": 3,
+      "provenance": "synthetic",
+      "event": "response",
+      "req_id": 1,
+      "status": "OK",
+      "code": "OK",
+      "data": {
+        "run_allowed": false
+      }
+    }
+  ]
+}
