@@ -17,7 +17,7 @@ function simulate(model,reg,spec){
   queue.push({at:now+delay,p});
  }
  function resetS(state,reason){
-  s.state=state;s.run=false;s.ffb=0;ff.reset();s.fault=reason;s.remote="UNKNOWN";s.nonce=++nonce;s.epoch=0;s.phase="HELLO";s.seq=1;s.lastRx=null;s.lastAck=null;s.ack=0;s.tx.clear();s.armAt=null;s.armSeq=0;s.startAt=null;s.consumed=controls.start;s.neutralSince=now;lastHello=now-100;helloAt=now;log("S",state,{reason});
+  s.state=state;s.run=false;s.ffb=0;ff.reset();s.fault=reason;s.remote="UNKNOWN";s.nonce=++nonce;s.epoch=0;s.phase="HELLO";s.seq=1;s.lastRx=null;s.lastAck=null;s.prevAck=0;s.imuSample=null;s.ack=0;s.tx.clear();s.armAt=null;s.armSeq=0;s.startAt=null;s.consumed=controls.start;s.neutralSince=now;lastHello=now-100;helloAt=now;log("S",state,{reason});
  }
  function stopS(reason,disarm=false){
   if(s.epoch){send({type:"COMMAND",nonce:s.nonce,epoch:s.epoch,seq:++s.seq,ack:s.ack,stop:!disarm,disarm,deadman:controls.deadman,x:0,accel:0,brake:0},controls.delayCommand)}
@@ -29,7 +29,7 @@ function simulate(model,reg,spec){
  }
  function tel(){
   let ack=v.ack;if(controls.freezeAck){if(ackFreeze===null)ackFreeze=ack;ack=ackFreeze}else ackFreeze=null;
-  let p={type:"TELEMETRY",nonce:v.nonce,epoch:v.epoch,seq:++v.seq,ack,state:v.state,imu:controls.imu};v.tx.set(p.seq,now);send(p,controls.delayTelemetry);
+  let p={type:"TELEMETRY",nonce:v.nonce,epoch:v.epoch,seq:++v.seq,ack,state:v.state,imu:controls.imu, sample:{ax:v.accel?1:0,ay:v.run&&controls.x?2*Math.sign(controls.x):0,az:0,r:v.run&&controls.x?.8*Math.sign(controls.x):0}};v.tx.set(p.seq,now);send(p,controls.delayTelemetry);
  }
  function cmd(arm=false){
   let p={type:"COMMAND",nonce:s.nonce,epoch:s.epoch,seq:++s.seq,ack:s.ack,arm,run:s.state==="ARMED",deadman:controls.deadman,x:controls.x,accel:Math.floor(controls.accel*20/100),brake:controls.brake};s.tx.set(p.seq,now);if(arm){s.armSeq=p.seq;arms++;log("S","ARM_TX",{seq:p.seq})}if(p.run)oldRun={...p};send(p,controls.delayCommand);
@@ -62,9 +62,10 @@ function simulate(model,reg,spec){
    }else if(p.run){stopV("UNAUTHORIZED_RUN",v.state==="DISARMED")}
   }else if(p.type==="TELEMETRY"&&controls.sPower){
    if(!s.epoch||p.nonce!==s.nonce||p.epoch!==s.epoch||p.seq<=s.ack||!s.tx.has(p.ack)||now-s.tx.get(p.ack)>=150){rejected++;return}
+   if(p.ack<(s.prevAck??0)){rejected++;return}
    if(s.phase==="CONFIRM"&&p.seq!==1){rejected++;return}
    if(s.lastAck===null||p.ack>(s.prevAck??0)){s.lastAck=now;s.prevAck=p.ack}
-   s.ack=p.seq;s.lastRx=now;s.remote=p.state;accepted++;
+   s.ack=p.seq;s.lastRx=now;s.remote=p.state;s.imuSample=p.sample;accepted++;
    if(s.phase==="CONFIRM"){s.phase="ACTIVE";log("S","SESSION",{epoch:s.epoch})}
    if((s.state==="ARMED"||s.state==="ARM_PENDING")&&(!p.imu||p.state==="FAILSAFE"||(s.state==="ARMED"&&p.state!=="ARMED"))){stopS("REMOTE_FAULT");return}
    if(s.state==="ARM_PENDING"&&p.state==="ARMED"&&p.ack>=s.armSeq){s.state="ARMED";log("S","ARM_CONFIRMED")}
@@ -115,7 +116,8 @@ function simulate(model,reg,spec){
   if(now%50===0&&controls.sPower&&!controls.dropSnapshot)send({type:"SNAPSHOT",seq:now/50+1},2);
   if(now%200===0&&c.available&&controls.render)send({type:"STATUS",render:c.render,seq:lastSnapshot},2);
   s.run=s.state==="ARMED"&&controls.sPower;
-  if(now%10===0){let o=ff.step({t:now,x:controls.x/1000,ax:controls.accel?1:0,ay:controls.x?2:0,az:0,r:controls.x?.8:0,age:s.lastRx===null?150:now-s.lastRx,imu_age:4,gain:controls.gain,cap:controls.cap,allowed:s.run&&controls.ffb,input_valid:controls.usb,imu_valid:controls.imu});s.ffb=o.command}
+  if(s.run&&!events.some(e=>e.node==="S"&&e.event==="ARM_CONFIRMED"))violations.push([now,"run_without_confirmation"]);
+  if(now%10===0){let o=ff.step({t:now,x:controls.x/1000,ax:s.imuSample?.ax??0,ay:s.imuSample?.ay??0,az:s.imuSample?.az??0,r:s.imuSample?.r??0,age:s.lastRx===null?150:now-s.lastRx,imu_age:4,gain:controls.gain,cap:controls.cap,allowed:s.run&&controls.ffb,input_valid:controls.usb,imu_valid:!!s.imuSample&&controls.imu});s.ffb=o.command}
   if(!s.run||!controls.ffb)s.ffb=0;
   if(v.run){runTicks++;if(firstRun===null)firstRun=now;lastRun=now}
   peak=Math.max(peak,Math.abs(s.ffb));
@@ -161,6 +163,9 @@ function buildInternal(model,reg){
  const get=id=>results.find(r=>r.id===id);
  function check(id,ok){if(!ok)throw Error(id+" "+JSON.stringify(get(id)?.events?.slice(-10)));checks.push(id)}
  for(let r of results)check(r.id+"_invariants",r.violations.length===0);
+ check("nominal_order",get("nominal").events.find(e=>e.event==="ARM_TX").t < get("nominal").events.find(e=>e.event==="ARM_ACCEPT").t && get("nominal").events.find(e=>e.event==="ARM_ACCEPT").t < get("nominal").events.find(e=>e.event==="ARM_CONFIRMED").t && get("nominal").events.find(e=>e.event==="ARM_CONFIRMED").t < get("nominal").firstRun);
+ check("stale_replay_rejected",get("car_reset_replay").rejected>0);
+ check("jitter_loss_exercised",get("jitter_loss").dropped>0&&get("jitter_loss").firstRun!==null);
  for(let id of ["nominal","command_loss","telemetry_loss","stop_lost","ack_frozen","usb_detach","deadman_loss","nc_open","imu_invalid","cyd_stalled","station_reset","car_reset_replay","cyd_reset","crc_bad","car_power_loss","config_fault","reconnect_no_rearm"]){let r=get(id);check(id,r.firstRun!==null&&r.lastRun<r.trace.at(-1).t&&r.arms===1)}
  for(let id of ["arm_lost","arm_confirmation_lost","start_held_at_reset"])check(id,get(id).firstRun===null&&get(id).arms<2);
  check("brake_priority",get("brake_priority").trace.find(r=>r.t===2300).accel===0);
@@ -168,6 +173,6 @@ function buildInternal(model,reg){
  check("gain_down",Math.abs(get("gain_down").trace.find(r=>r.t===2500).ffb)<=2);
  check("explicit_rearm",get("explicit_rearm").arms===2&&get("explicit_rearm").lastRun>4600);
  for(let id of ["command_loss","stop_lost","crc_bad","station_reset"]){let r=get(id);check(id+"_deadline",r.stopTimes.some(s=>s.reason==="COMMAND_TIMEOUT"&&s.t-s.last_valid_command===120))}
- return {schema:1,status:"abstract_reference_executed_not_native_or_hardware",description:"Simplified object transport, synthetic deterministic nonces, no binary codecs, no wrap/clock drift, no NVS or real rendering, no physical dynamics; safety states reduced, not authoritative implementation. FFB mathematical reference reused. Timestamps simulated. Specs and results are independent of hardware.",specs,results,checks};
+ return {schema:1,status:"abstract_reference_executed_not_native_or_hardware",description:"Simplified object transport, synthetic deterministic nonces, no binary codecs, no wrap/clock drift, no NVS or real rendering, no physical dynamics; synthetic IMU values are sampled at telemetry emission (not raw 208 Hz acquisition); no UI byte protocol, no independent node clocks, no full fault masks or recovery coverage; safety states reduced, not authoritative implementation. FFB mathematical reference reused. Timestamps simulated. Specs and results are independent of hardware.",specs,results,checks};
 }
 export const buildSystem = reg => buildInternal(model,reg);
