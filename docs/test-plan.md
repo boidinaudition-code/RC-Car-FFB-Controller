@@ -4,11 +4,11 @@ Aucun test matériel exécuté. Cocher uniquement après preuve et consigner ver
 
 ## M0 — inventaire
 - [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
-- [ ] Vérifier volant/pédales avec alimentation d'origine et Pi/PC. Identifier les axes, boutons et capacité FF_CONSTANT. Établir plage souhaitée.
+- [ ] Vérifier volant/pédales avec alimentation d'origine et S3. Identifier les axes, boutons et capacité FF_CONSTANT. Établir plage souhaitée.
 - [ ] Relever courant ESP32/IMU, marge buck et protection accu ; vérifier possibilité de déconnecter traction facilement.
 
 ## M1 — volant seul
-- [ ] lsusb, evtest, fftest : mode natif, axes séparés, neutral, direction positive gauche, bouton deadman et stop. Calibration persistée.
+- [ ] Diagnostic USB S3 : mode natif, axes séparés, neutral, direction positive gauche, bouton deadman et stop. Calibration persistée.
 - [ ] Couper autocenter, couple +/-5 % puis retour zéro. Vérifier sens. Test de retour à zéro sur fin d'effet, kill processus, unplug USB ; noter si bloc 24 V doit être coupé.
 - [ ] Injecter données synthétiques, vérifier limites FFB, filtre, signes, pas d'oscillation et zéro immédiat sur erreur.
 
@@ -31,12 +31,12 @@ Aucun test matériel exécuté. Cocher uniquement après preuve et consigner ver
 ## M5 — station autonome
 - [ ] ESP32-S3 USB Host : VBUS, énumération, mode natif, axes, compatibilité réelle bibliothèque.
 - [ ] Capture usbmon sous Linux, reproduire force constante et stop à faible niveau. Test blocage firmware / watchdog, expiration réelle d'effet, reprise USB désarmée.
-- [ ] Remplacer Pi + passerelle sans changer protocole voiture. Refaire M1–M4 avant d'augmenter plage ou vitesse.
+- [ ] Valider le S3 seul, puis refaire les tests intégrés avant toute augmentation du couple.
 
 ## M6 — options
 Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant direction, retour radio classique, boîtier résistant aux projections, profils asphalte/terre. Ces améliorations ne sont pas des prérequis V1.
 
-## M7 — tableau de bord (peut commencer avant M5 avec Pi)
+## M7 — tableau de bord (peut commencer avec snapshots synthétiques)
 - [ ] Identifier révision CYD, driver et rotation ; tester affichage 320x240, couleurs, lisibilité, mémoire, 10–20 Hz sans saccade, luminosité.
 - [ ] Vérifier UART/pins ou USB série, alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
 - [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, deadman et STOP). Contrôler que STOP/deadman restent prioritaires sur toutes les pages.
@@ -46,4 +46,7 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 ## M0bis — preuve USB autonome prioritaire (en parallèle de M1)
 - [ ] DFGT seul sur S3, sans liaison véhicule : relever PID, descripteurs et captures de chaque axe/bouton, y compris crans de molette. Identifier le format natif et vérifier le décodeur spécifique sur captures. Ne pas supposer la compatibilité générique LogiWheelHost.
 - [ ] Comparer les vecteurs de rapports FFB avec DFGT Control et capture Linux ; tests unitaires sans matériel, puis banc à 5 % maximum. Vérifier arrêt de tous les effets et zéro, signe, retour après déconnexion, transfert bloqué et watchdog. Pas de roulage tant que M1–M4 non validés.
-- [ ] Diagnostic CYD : axes, boutons, état USB, saturation, profils verrouillés. Tester rejouage de traces hors ligne et journaux horodatés. Si le S3 échoue, continuer avec le Pi. Voir prior-art.md.
+- [ ] Diagnostic CYD : axes, boutons, état USB, saturation, profils verrouillés. Tester rejouage de traces hors ligne et journaux horodatés. Si le S3 échoue, bloquer l'intégration et corriger le backend USB. Aucun repli Pi. Voir prior-art.md.
+
+## Ordre normatif v0.4
+Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnecté), G3 (audit), G4 (roulage propriétaire). La numérotation M historique est une checklist technique, pas un ordre de dispatch.

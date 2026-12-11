@@ -2,21 +2,8 @@
 
 Schémas de principe et liste de connexions, pas PCB validé. Toutes les tensions sont à mesurer avant connexion. Débrancher l'accu et retirer le pignon moteur ou déconnecter le moteur durant le montage. Ne pas ouvrir les blocs secteur.
 
-## Poste A (Linux)
-
-```mermaid
-flowchart LR
-  AC[Bloc Logitech 24 V 0,75 A] --> W[Driving Force GT]
-  PED[Pédalier d origine] -->|Connecteur origine| W
-  PSU[Bloc Pi 5 V 2,5 A] --> PI[Raspberry Pi 3]
-  W <-->|USB A données et VBUS 5 V| PI
-  PI <-->|USB UART données et alimentation| TX[ESP32 DevKitC V4]
-  TX <-->|Radio ESP-NOW| RX[ESP32 Rustler]
-```
-
-Pas de GPIO du Pi nécessaire. Les deux pédales se branchent au volant, pas à l'ESP32. Le volant utilise son alimentation moteur propre. Fixer le volant sur support stable, conserver le bloc 24 V accessible pour couper le couple. Pour arrêt pilote, affecter un bouton maintenu (deadman) et un bouton stop distinct ; ajouter bouton physique à l'entrée de la passerelle si souhaité, mais il dépend encore de la radio.
-
-## Poste B (USB natif)
+## Poste autonome (USB natif)
+Les pédales restent raccordées au DFGT, bloc secteur d'origine accessible.
 
 ```mermaid
 flowchart LR
@@ -76,4 +63,4 @@ Sur Adafruit #4438 adresse 0x6A par défaut ; tester WHO_AM_I et données, évit
 Boîtier imprimé PETG avec passage de fils, entretoises, vis M2/M3, retenue de câble. IMU fixée rigidement sur support plan près du centre du châssis, mousse mince seulement si nécessaire pour vibration, repérer X avant, Y gauche, Z haut (repère droit). Pas près du moteur ou sur carrosserie souple. Antenne ESP32 dégagée, éloignée ESC, moteur, câbles puissance, batterie et VTX. Ne pas enfermer antenne sous métal. Vérifier température et humidité ; prototype non étanche. Ne jamais bloquer la ventilation ESC.
 
 ## Extension tableau de bord v0.2
-Voir [dashboard.md](dashboard.md) pour le raccordement CYD. En particulier, S3-USB-OTG : alimentation USB_DEV pour alimenter VBUS host, USB_SEL=1, DEV_VBUS_EN=1, BOOST_EN=0, LIMIT_EN=1, batterie OFF ; le micro-USB de debug seul ne fournit pas VBUS host. Vérifier révision et tension avant branchement. GPIO26 et GPIO47 sont les broches étendues proposées, pas GPIO17/18 réservées au contrôle USB. Le CYD est alimenté en 5 V séparément et relié par UART 3,3 V croisé avec masse commune ; aucun 5 V sur GPIO. Voir schéma complet et variante Linux dans dashboard.md.
+Voir [dashboard.md](dashboard.md) pour le raccordement CYD. En particulier, S3-USB-OTG : alimentation USB_DEV pour alimenter VBUS host, USB_SEL=1, DEV_VBUS_EN=1, BOOST_EN=0, LIMIT_EN=1, batterie OFF ; le micro-USB de debug seul ne fournit pas VBUS host. Vérifier révision et tension avant branchement. GPIO26 et GPIO47 sont les broches étendues proposées, pas GPIO17/18 réservées au contrôle USB. Le CYD est alimenté en 5 V séparément et relié par UART 3,3 V croisé avec masse commune ; aucun 5 V sur GPIO. Voir schéma complet dans dashboard.md.

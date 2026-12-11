@@ -1,6 +1,6 @@
 # Contrat radio et logiciel v1
 
-Spécification de conception, pas d'implémentation livrée. C++ encode/décode explicite little endian, pas de cast de struct. USB série A : 115200 bauds 8N1, trames COBS terminées par 0x00, même contenu radio, CRC16-CCITT-FALSE (poly 0x1021 init 0xffff, test "123456789" -> 0x29b1). La radio utilise également le CRC applicatif pour validation de format, pas pour authentification. ESP-NOW chiffré avec PMK/LMK uniques, pas de secrets commités.
+Spécification de conception, pas d'implémentation livrée. C++ encode/décode explicite little endian, pas de cast de struct. UART CYD : voir dashboard.md pour l'enveloppe locale distincte. La radio utilise également le CRC applicatif pour validation de format, pas pour authentification. ESP-NOW chiffré avec PMK/LMK uniques, pas de secrets commités.
 
 ## Enveloppe commune (24 octets avec CRC)
 | Octets | Champ |
@@ -21,7 +21,7 @@ Télémétrie payload 24 octets (48 total) : ax, ay, az int16 en centi-m/s² apr
 
 ## Contrôle
 Commandes 50 Hz, télémétrie 50 Hz, timer monotone local. Vérifier version, longueur exacte, CRC, MAC, session, plages, séquence strictement nouvelle modulo uint32 ; rejeter doublon/retard. Nouveau session => DISARMED et demande de réarmement ; verrouiller session pendant ARMED, accepter changement seulement avec stop ou après timeout. Éviter rejouer un ancien ARM ; une session est négociée à l'arrêt, clés radio réelles. Appairage physique au banc. Callback radio copie la dernière trame dans une file, pas de PWM ou I2C bloquant dans callback.
-Passerelle série : trame hôte non rafraîchie >100 ms => ne jamais renvoyer une ancienne commande active, émission STOP puis arrêt/neutral. Le poste arrête si ACK n'avance plus 150 ms ou si USB détaché/entrée invalide. Vérifier cadence réelle des rapports HID DFGT : si périphérique n'émet que sur changement, ne pas confondre immobilité et perte USB ; surveiller l'état de la liaison et tester le débranchement. Heartbeat hôte toutes les 20 ms indépendamment des mouvements, seulement si backend déclaré sain. Si la fraîcheur des données d'entrée ne peut pas être démontrée, pas d'armement.
+Le poste arrête si ACK n'avance plus 150 ms ou si USB détaché/entrée invalide. Vérifier cadence réelle des rapports HID DFGT : si périphérique n'émet que sur changement, ne pas confondre immobilité et perte USB ; surveiller l'état de la liaison et tester le débranchement. Heartbeat hôte toutes les 20 ms indépendamment des mouvements, seulement si backend déclaré sain. Si la fraîcheur des données d'entrée ne peut pas être démontrée, pas d'armement.
 Télémétrie absente ou IMU en faute : station coupe FFB et demande STOP en V1 ; véhicule localement désarme si défaut bloquant. Watchdogs tâches et brownout actifs ; au reset aucun réarmement automatique.
 
 ## Machine d'états

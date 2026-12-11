@@ -1,0 +1,326 @@
+# Roadmap software — architecture ESP32 autonome v0.4
+
+Décision utilisateur du 11/12/2026 : aucun Raspberry Pi, aucune passerelle Linux en exploitation ni firmware de repli Pi. PC de développement autorisé pour compilation, flash, tests natifs et captures USB facultatives. Caddx indépendant. Cette feuille de route définit du travail à faire, aucun firmware compilé ni testé ici.
+
+**Objectif MVP :** station ESP32-S3 USB-OTG, récepteur ESP32 WROOM-32E et CYD 320x240 ; volant et pédales DFGT, FFB synthétique IMU, interface depuis les boutons, arrêt sûr sur défaut. Pas d'autonomie véhicule, marche arrière, vitesse estimée, OTA ou extension de portée. Les spécifications de sécurité et plafonds existants restent applicables.
+
+## Stack proposée (décision à confirmer par DEV-01)
+ESP-IDF stable compatible avec les trois cibles, C++17, FreeRTOS, CMake ; composant USB HID host Espressif sur S3, esp_lcd/TFT et éventuellement LVGL selon RAM et révision CYD, I2C LSM6DSOX, NVS, tests natifs CMake/CTest et CI GitHub. Épingler les versions exactes après preuve de compilation. Préférer composants natifs à trois frameworks divergents. [USB Host Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/usb_host.html) ; [exemple HID](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/hid). Références DFGT dans prior-art.md. Aucun code tiers importé sans vérifier droits et conserver notices ; choix de licence du dépôt laissé au propriétaire.
+
+```text
+firmware/
+  station-s3/       # ESP32-S3 USB, FFB, radio, menus, config
+  car/              # ESP32 IMU, sorties, radio, sécurité
+  dashboard-cyd/    # ESP32 écran, UART, états
+components/         # contracts, wire, safety, ffb_model, radio
+tests/
+  native/           # tests sans matériel
+  fixtures/         # vecteurs, captures, traces
+  integration/
+  system/
+  hil/              # protocoles banc, pas d'action automatique
+tools/replay/
+docs/evidence/      # résultats physiques apportés par propriétaire
+```
+
+## Instructions à l'orchestrateur
+Le fichier [dev-tasks.json](dev-tasks.json) est le manifeste canonique des 24 cartes. JSON générique, pas un format d'import natif garanti Hermes. Créer une carte par ID, découvrir les profils réellement disponibles, choisir selon role et difficulty ; créer les parents avant enfants, conserver la table ID local -> ID Hermes et créer uniquement les dépendances de depends_on. Utiliser les outils Kanban de la version installée, pas de nom d'agent inventé. Voir [documentation Hermes](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/kanban.md). Pas de création de cartes doublons à la relance. DEV-02 fige les interfaces : ne pas les modifier indépendamment en parallèle. Dépendances d'implémentation et preuves matérielles sont distinctes ; human_gate bloque la suite jusqu'à preuve du propriétaire. Ne pas assigner ces portes à un agent comme s'il pouvait manipuler le matériel.
+
+Difficulté 1–2 : routine/documentation ; 3 : développeur confirmé ; 4 : spécialiste (C++ embarqué, radio, contrôle, test) ; 5 : expert du domaine + revue indépendante. Ce sont des niveaux, pas des durées. Priorité MVP ; toute évolution hors périmètre attend une décision utilisateur.
+
+Une branche par tâche, par exemple dev/DEV-06-dfgt-input. Respecter les périmètres fichiers ; seul orchestrateur/intégrateur coordonne changements communs. PR = ID, objectif, diff, tests réellement exécutés et résultats, limites et liens vers preuves. CI verte n'est pas preuve matérielle. Jamais de merge automatique d'un changement critique ; ne pas inventer un résultat. Le propriétaire est seul responsable des manipulations physiques, de l'autorisation de roulage et de publication release. Si défaut critique, ouvrir correctif et bloquer le ticket aval ; ne pas contourner le DAG.
+
+## Phases et portes
+- S0 : fondations + contrats.
+- S1 : composants isolés en parallèle (USB, IMU, FFB math, UI, sécurité, config).
+- S2 : transports et modules spécialisés ; G1 preuve du volant réel.
+- S3 : assemblage firmwares.
+- S4 : système virtuel ; G2 banc réel moteur déconnecté.
+- G3 audit indépendant ; G4 essais roulants très lents avec propriétaire.
+- S5 release seulement après validation G4. Les portes G1/G2/G4 ne sont pas automatisables.
+
+```mermaid
+flowchart TD
+  A[DEV-01 Fondations] --> B[DEV-02 Contrats]
+  B --> C[USB DFGT + FFB]
+  B --> D[IMU + sécurité + radio]
+  B --> E[CYD + profils]
+  B --> F[Modèle FFB + replay]
+  C --> G[G1 banc volant]
+  C --> H[Station S3]
+  D --> I[Firmware voiture]
+  E --> H
+  F --> H
+  H --> J[Tests système virtuels]
+  I --> J
+  G --> K[G2 banc intégré]
+  J --> K
+  K --> L[G3 revue]
+  L --> M[G4 essais propriétaire]
+  M --> N[Release]
+```
+
+## Cartes de développement
+
+### DEV-01 — Fondations et versions
+**Difficulté : 3/5** · Profil : build · Phase : S0 · Dépendances : aucune
+
+**But et travail :** Rendre les trois cibles reproductibles avec ESP-IDF, C++17 et tests natifs CMake/CTest. Vérifier support USB host HID S3, esp_lcd/driver CYD et LSM6DSOX, puis épingler versions et dépendances. Aucun code GPL importé ; conserver notices MIT si réutilisation autorisée.
+
+**Livrables :** firmware/*/CMakeLists.txt, sdkconfig.defaults, components/, tests/native/, .github/workflows/ci.yml, docs/toolchain.md.
+
+**Acceptation :** Trois builds minimaux réussis en CI ; test natif exécuté ; versions verrouillées ; aucune sortie motrice dans les builds initiaux.
+
+### DEV-02 — Contrats communs et arbitrages
+**Difficulté : 4/5** · Profil : architect · Phase : S0 · Dépendances : DEV-01
+
+**But et travail :** Figer schémas radio/UI, unités, états, erreurs, délais, événements et interfaces ; lever ambiguïtés session/ACK, wrap, validité USB et tailles. Publier vecteurs de référence et ownership avant parallélisation.
+
+**Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/.
+
+**Acceptation :** Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites.
+
+### DEV-03 — Codec radio et UART
+**Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Implémenter sérialisation explicite, CRC16, COBS UART, validation stricte et tests adverses. Ne jamais transmettre une struct mémoire brute.
+
+**Livrables :** components/wire/, tests/native/wire/.
+
+**Acceptation :** Vecteurs exacts, CRC 123456789=0x29b1 ; longueurs, flags réservés, corruption, troncature, wrap, entrées aléatoires testés.
+
+### DEV-04 — Machine d'états et sécurité pure
+**Difficulté : 5/5** · Profil : safety · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Implémenter logique déterministe BOOT/DISARMED/ARMED/FAILSAFE, autorisation volontaire, priorité STOP, perte USB/radio/UI/IMU et neutralisation. Aucun accès GPIO dans le module.
+
+**Livrables :** components/safety/, tests/native/safety/.
+
+**Acceptation :** Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise.
+
+### DEV-05 — USB Host S3 et diagnostic
+**Difficulté : 5/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Adapter l'exemple Espressif HID au S3-USB-OTG ; transport asynchrone, identification stricte VID/PID/interface, logs des descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif.
+
+**Livrables :** firmware/station-s3/components/usb_transport/, docs/usb-capture.md.
+
+**Acceptation :** Build S3 ; mock d'attachement/retrait et erreurs ; file bornée ; commandes de force interdites par défaut ; procédure de capture reproductible.
+
+### DEV-06 — Parseur natif DFGT et boutons
+**Difficulté : 4/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Écrire décodeur propre au modèle, fixtures de référence DFGT Control avec provenance, axes calibrés, D-pad, molette, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.
+
+**Livrables :** firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/.
+
+**Acceptation :** Rapports incomplets/inconnus invalidés ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle.
+
+### DEV-07 — Backend FFB Logitech
+**Difficulté : 5/5** · Profil : usb-ffb · Phase : S2 · Dépendances : DEV-05, DEV-06
+
+**But et travail :** Adapter le transport de sortie HID et les références MIT DFGT Control. Encoder arrêt, zéro, force constante, plage et autocenter ; writer unique, priorité absolue à l'arrêt, erreurs explicites. Pas d'activation automatique au branchement.
+
+**Livrables :** firmware/station-s3/components/dfgt_ffb/, tests/native/dfgt_ffb/.
+
+**Acceptation :** Vecteurs de référence comparés ; limites et signe testés ; arrêt prioritaire même si file pleine ; reconnexion désarmée ; aucun couple activé dans build de diagnostic.
+
+### DEV-08 — Validation physique USB/FFB
+**Difficulté : 5/5** · Profil : human-hil · Phase : G1 · Dépendances : DEV-05, DEV-06, DEV-07 · **Porte humaine bloquante**
+
+**But et travail :** Banc volant seul sans véhicule, inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.
+
+**Livrables :** tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées.
+
+**Acceptation :** Preuves physiques consignées, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi.
+
+### DEV-09 — Modèle mathématique FFB
+**Difficulté : 4/5** · Profil : control · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Implémenter modèle pur de centrage, amortissement, latéral, lacet et texture, unités et filtres selon force-feedback.md. Saturation, dt réel et données non finies ; pas de correction active du servo.
+
+**Livrables :** components/ffb_model/, tests/native/ffb_model/.
+
+**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport.
+
+### DEV-10 — Acquisition IMU et calibration
+**Difficulté : 4/5** · Profil : embedded-sensors · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Driver LSM6DSOX I2C, identité, unités, repère configurable, biais immobile, filtre gravité et indicateur de validité. Logs de diagnostic sans traction.
+
+**Livrables :** firmware/car/components/imu/, tests/native/imu/.
+
+**Acceptation :** Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide.
+
+### DEV-11 — Sorties véhicule et abstraction ESC
+**Difficulté : 4/5** · Profil : embedded · Phase : S2 · Dépendances : DEV-02, DEV-04
+
+**But et travail :** Interface de sortie testable avec backend factice par défaut ; backend PWM matériel et profil ESC/servo conditionnés à calibration réelle. Frein prioritaire ; pas de marche arrière MVP ; aucun armement en configuration usine.
+
+**Livrables :** firmware/car/components/actuators/, tests/native/actuators/.
+
+**Acceptation :** Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté.
+
+### DEV-12 — Transport ESP-NOW commun
+**Difficulté : 4/5** · Profil : embedded-network · Phase : S2 · Dépendances : DEV-02, DEV-03
+
+**But et travail :** Créer abstraction radio et callbacks non bloquants, appairage local, clés hors dépôt, état de santé et dernière donnée ; traiter erreurs et pertes sans accumuler de commandes.
+
+**Livrables :** components/radio/, tests/native/radio/.
+
+**Acceptation :** Mocks rejet pair inconnu, doublons, réordonnancement, perte et reset ; pas de secret dans Git ; cadence nominale documentée sans promesse de portée.
+
+### DEV-13 — Firmware voiture intégré
+**Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-10, DEV-11, DEV-12
+
+**But et travail :** Assembler IMU, radio, état de sécurité et sorties ; tâches FreeRTOS et watchdog ; config initiale diagnostic sans moteur. Le FFB ne commande jamais la direction.
+
+**Livrables :** firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/.
+
+**Acceptation :** Build ESP32 ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire.
+
+### DEV-14 — Configuration et profils NVS
+**Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Calibration axes, profils bornés, version/CRC, défauts prudents, sauvegarde transactionnelle et écriture limitée. Pas de persistance d'armement.
+
+**Livrables :** firmware/station-s3/components/settings/, tests/native/settings/.
+
+**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot.
+
+### DEV-15 — Navigation depuis le volant
+**Difficulté : 3/5** · Profil : ui-logic · Phase : S2 · Dépendances : DEV-06, DEV-14
+
+**But et travail :** Machine d'états menus, molette, Enter, D-pad, choix profil et calibration à l'arrêt ; priorité STOP/deadman en toutes pages. Pas de pilotage via tactile.
+
+**Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
+
+**Acceptation :** Séquences d'événements simulées, répétition, appui simultané, verrouillage des hausses armé, aucun conflit STOP/deadman.
+
+### DEV-16 — Interface graphique CYD
+**Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
+
+**But et travail :** Écran paysage 320×240, page conduite, réglages, diagnostic/calibration, télémétrie ; rendu sur snapshots synthétiques. Driver TFT exact à confirmer selon révision ; mémoire bornée.
+
+**Livrables :** firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md.
+
+**Acceptation :** Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée.
+
+### DEV-17 — UART et firmware CYD
+**Difficulté : 3/5** · Profil : embedded-ui · Phase : S2 · Dépendances : DEV-03, DEV-16
+
+**But et travail :** Assembler UART, parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.
+
+**Livrables :** firmware/dashboard-cyd/main/, tests/integration/dashboard/.
+
+**Acceptation :** Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu.
+
+### DEV-18 — Intégration station S3
+**Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-07, DEV-09, DEV-12, DEV-14, DEV-15, DEV-17
+
+**But et travail :** Assembler USB, FFB, radio, UI et sécurité avec tâches non bloquantes, writer unique et traces. États diagnostic et exploitation séparés ; défaut USB/UI/radio neutralise.
+
+**Livrables :** firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/.
+
+**Acceptation :** Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés.
+
+### DEV-19 — Rejeu et journaux
+**Difficulté : 3/5** · Profil : test-tools · Phase : S2 · Dépendances : DEV-02, DEV-09
+
+**But et travail :** Outil hors ligne Python ou C++ de lecture traces CSV/JSONL, relecture du même modèle FFB via exécutable natif, rapports et provenance ; PC de développement seulement.
+
+**Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md.
+
+**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire.
+
+### DEV-20 — Tests système virtuels
+**Difficulté : 4/5** · Profil : qa · Phase : S4 · Dépendances : DEV-13, DEV-18, DEV-19
+
+**But et travail :** Harnais simulant station, radio, voiture et CYD sans actionneur ; injection pertes, crash, reconnect, horloge, entrées invalides ; CI reproductible.
+
+**Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01).
+
+**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés.
+
+### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
+**Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
+
+**But et travail :** Propriétaire réalise essais sur banc, moteur déconnecté : identification ESC/batterie, mesure alimentation, calibration IMU, UART, radio, niveaux et neutralisation ; agent fournit fiche et analyse logs.
+
+**Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
+
+**Acceptation :** Mesures scope/chronos, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.
+
+### DEV-22 — Audit indépendant de sécurité et intégration
+**Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21
+
+**But et travail :** Revue des PR, code et preuves, vérification interfaces et chemins de défaillance ; interdire la fusion release si anomalie critique ou preuve manquante. Auteur des modules critiques distinct du reviewer.
+
+**Livrables :** docs/reviews/DEV-22.md.
+
+**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation.
+
+### DEV-23 — Essai final à faible vitesse
+**Difficulté : 5/5** · Profil : human-hil · Phase : G4 · Dépendances : DEV-22 · **Porte humaine bloquante**
+
+**But et travail :** Propriétaire seul autorise essai roues levées puis espace privé dégagé à vue, faible vitesse, avec arrêt physique accessible. Vérifier ressenti, défauts, températures, arrêt, télémétrie ; pas d'optimisation vitesse/portée.
+
+**Livrables :** tests/hil/rolling/, docs/evidence/DEV-23.md.
+
+**Acceptation :** Checklist test-plan complète, logs et décision propriétaire ; échec => retour diagnostic, correctifs et nouvel audit ; aucune validation à distance inventée.
+
+### DEV-24 — Livraison firmware v0.1
+**Difficulté : 3/5** · Profil : release · Phase : S5 · Dépendances : DEV-23
+
+**But et travail :** Produire artefacts des trois builds validés, checksums, versions, notes de release, guide flash/câblage/calibration et procédure de retour arrière. Aucun OTA dans MVP.
+
+**Livrables :** docs/user-guide.md, docs/release-checklist.md, workflow release.
+
+**Acceptation :** Builds propres reproductibles, SHA et configs identifiés, état usine désarmé, prérequis matériels explicites ; publication seulement après accord humain.
+
+
+## Snippets d'interface (illustratifs, non compilés)
+Les signatures exactes sont à figer par DEV-02, pas à recopier indépendamment. Aucun snippet n'est un firmware prêt à flasher.
+
+```cpp
+// Données pures, pas d'accès matériel.
+struct WheelSnapshot {
+    bool valid = false;
+    float steering = 0.0f; // normalisé, signe documenté
+    float accelerator = 0.0f;
+    float brake = 0.0f;
+    uint32_t buttons = 0;
+    uint32_t received_ms = 0;
+};
+struct WheelBackend {
+    virtual ~WheelBackend() = default;
+    virtual WheelSnapshot latest() const = 0;
+    virtual bool connected() const = 0;
+    virtual void requestStop() = 0; // priorité, non bloquant
+};
+```
+
+```cpp
+// Exemple de politique pure testable : l'arrêt ne dépend pas du rendu.
+enum class Mode { Boot, Disarmed, Armed, Failsafe };
+struct Health {
+    bool usb_ok, radio_ok, imu_ok, ui_ok, local_stop_clear;
+};
+constexpr bool healthy(const Health& h) {
+    return h.usb_ok && h.radio_ok && h.imu_ok &&
+           h.ui_ok && h.local_stop_clear;
+}
+```
+
+```cpp
+// Exemple de test natif : vérifier la validation CRC, pas le véhicule.
+CHECK(crc16_ccitt_false("123456789") == 0x29b1);
+CHECK(!decodeRadio(truncated_frame).valid);
+CHECK(!decodeRadio(corrupted_frame).valid);
+```
+
+## Définition de terminé
+Tests unitaires et intégration associés ; aucune valeur non mesurée présentée comme réelle ; formats/units/version documentés ; logs sans secrets ; preuve des défauts et des limites ; CI verte ; revue distincte pour code critique. Pour les cartes HIL, joindre mesures, matériel et révision, firmware SHA, méthode et résultat, avec validation propriétaire. Une carte peut être bloquée sans être abandonnée. Ne jamais marquer la release prête si une porte physique reste non validée.
+
+## Hors MVP
+Capteur Hall vitesse, effort de direction réel, nouveaux profils avancés, OTA, tactile actif, modifications radio ou vidéo. Aucun ticket d'optimisation de vitesse/portée prévu. Pas de dépendance Raspberry Pi.

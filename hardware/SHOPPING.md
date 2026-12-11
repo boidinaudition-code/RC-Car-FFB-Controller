@@ -4,14 +4,14 @@ Recherche du 11 décembre 2026. Liens vers des distributeurs français ou propos
 
 ## 1. Composants principaux
 
-| ID | Qté A / B | Désignation | Achat principal | Alternative |
+| ID | Qté MVP | Désignation | Achat principal | Alternative |
 |---|---:|---|---|---|
-| 04–05 | 2 / 1 | ESP32-DEVKITC-32E (WROOM-32E) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-DEVKITC-32E/12091810) | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-DevKitC-32E?qs=GedFDFLaBXFpgD0kAZWDrQ%3D%3D) |
-| 06 | 1 / 1 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm) | [DigiKey](https://www.digikey.fr/fr/products/detail/adafruit-industries-llc/4438/11497501) |
-| 07 | 1 / 1 | Pololu D24V10F5 #2831 | [TME](https://www.tme.eu/fr/details/pololu-2831/onduleurs/pololu/5v-1a-step-down-d24v10f5/) | [Opencircuit](https://opencircuit.fr/produit/pololu-5v-1a-step-down-voltage-regulator) |
-| 14 | 0 / 1 | ESP32-S3-USB-OTG Espressif | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-S3-USB-OTG?qs=TCDPyi3sCW2REilQUpYpuw%3D%3D) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-S3-USB-OTG/15822449) |
+| 05 | 1 | ESP32-DEVKITC-32E (WROOM-32E) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-DEVKITC-32E/12091810) | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-DevKitC-32E?qs=GedFDFLaBXFpgD0kAZWDrQ%3D%3D) |
+| 06 | 1 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm) | [DigiKey](https://www.digikey.fr/fr/products/detail/adafruit-industries-llc/4438/11497501) |
+| 07 | 1 | Pololu D24V10F5 #2831 | [TME](https://www.tme.eu/fr/details/pololu-2831/onduleurs/pololu/5v-1a-step-down-d24v10f5/) | [Opencircuit](https://opencircuit.fr/produit/pololu-5v-1a-step-down-voltage-regulator) |
+| 14 | 1 | ESP32-S3-USB-OTG Espressif | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-S3-USB-OTG?qs=TCDPyi3sCW2REilQUpYpuw%3D%3D) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-S3-USB-OTG/15822449) |
 
-A = prototype Linux ; B = version autonome. Pour passer de A à B, conserver le récepteur, l'IMU et le buck, remplacer seulement le Pi et la passerelle. Ne pas acheter deux récepteurs inutilement. Les listings DigiKey consultés signalaient une disponibilité incertaine/rupture pour les cartes Espressif : contrôler le stock sur les deux distributeurs avant commande. Ne pas substituer une carte S3 standard sans adapter le circuit USB Host.
+Architecture autonome uniquement : un ESP32 classique embarqué, un ESP32-S3 USB-OTG, CYD possédé. Vérifier stock et ne pas substituer une carte S3 sans circuit USB Host approprié.
 
 ## 2. Petits composants et câbles
 
@@ -38,10 +38,9 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 
 | ID | Article | Achat |
 |---|---|---|
-| 16 | Alimentation Pi 3 si absente | [Domadoo](https://www.domadoo.fr/fr/produits-de-domotique/9551-alimentation-officielle-raspberry-pi-5v-25a-raspberry-pi-3-noire-0640522711000.html) |
 | 19 | Alimentation station 5 V 3 A total, USB-A + USB-C | [SECOMP](https://www.secomp.fr/fr/item/roline-chargeur-usb-avec-prise-euro-2-ports-type-a-qc30-a-type-c-pd-225w/19111063) ; vérifier 5 V sous charge simultanée, câble/extension USB conformes à chaque carte, aucune négociation de tension supérieure |
 | 20 | CYD ESP32-2432S028 | Déjà possédé |
-| 21 | PicoBlade 4 voies 1,25 mm 150 mm | [DigiKey](https://www.digikey.fr/en/products/detail/molex/0151340402/6198148) ; câble femelle-femelle à adapter côté S3, vérifier connecteurs CN1/P3 réels ; en A, câble USB data adapté au CYD |
+| 21 | PicoBlade 4 voies 1,25 mm 150 mm | [DigiKey](https://www.digikey.fr/en/products/detail/molex/0151340402/6198148) ; câble femelle-femelle à adapter côté S3, vérifier connecteurs CN1/P3 réels |
 | 12/22 | PETG noir non chargé | [Arianeplast](https://www.arianeplast.com/fr/3d-filament-petg/423-petg-noir-3d-filament-arianeplast-fabrique-en-france.html) ; [Bambu PETG Matte](https://www.atome3d.com/collections/filaments/products/bambu-lab-petg-matte-noir-black-1-75-mm-1-kg) ; utiliser stock existant |
 | 12/22 | Entretoises M3 | [GoTronic – catégorie](https://www.gotronic.fr/cat-entretoises-hexagonales-m-f-735.htm) |
 | 22 | Inserts M3 | [Ruthex RX-M3x5.7](https://www.ruthex.de/fr/products/ruthex-gewindeeinsatz-m3-100-stuck-rx-m3x5-7-messing-gewindebuchsen) ; longueur à confirmer selon bossages CAO |
@@ -49,21 +48,20 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 
 ## 4. Ordre de commande
 
-1. Vérifier matériel possédé : DFGT et bloc d'origine, Rustler, CYD, Pi 3 et bloc Pi, filament, câbles et passifs.
-2. Pour A, deux ESP32 classiques au total et l'IMU ; commencer par le banc volant + radio + capteur.
+1. Vérifier matériel possédé : DFGT et bloc d'origine, Rustler, CYD, filament, câbles et passifs.
+2. Commander un ESP32-S3 USB-OTG, un ESP32 classique et l'IMU ; commencer par le banc volant seul.
 3. Acheter le buck et le faisceau véhicule après identification batterie/ESC et vérification de la marge d'entrée 5 V. Le buck abaisseur ne peut pas maintenir 5 V si la tension d'entrée devient trop faible.
-4. Commander le S3 USB-OTG pour B, l'alimentation station si nécessaire et le faisceau CYD après vérification de sa révision.
+4. Commander l'alimentation station si nécessaire et le faisceau CYD après vérification de sa révision.
 5. Reporter Hall, buffer et arrêt traction indépendant à la validation de leurs caractéristiques. L'arrêt indépendant ID 18 n'est pas dimensionné : pas de lien d'achat générique ni d'interrupteur logique en substitution. Aucun ajout de prix fictif.
 
-## 5. Budget indicatif (inchangé)
+## 5. Budget indicatif
 
 | Configuration | Fourchette |
 |---|---:|
-| A avec Pi et alimentation déjà disponibles, hors tableau de bord | 58–99 € |
-| B hors alimentation station et tableau de bord | 70–124 € |
+| ESP32 autonome hors alimentation station et tableau de bord | 70–124 € |
 | CYD déjà possédé : faisceau et matière/visserie | +5–13 € |
-| A avec tableau de bord | 63–112 € |
-| B avec tableau de bord | 75–137 € |
+| Autonome avec tableau de bord | 75–137 € |
+| Avec alimentation station si nécessaire | 80–149 € |
 
 Hors options, port, TVA éventuelle non incluse par le vendeur et achat de lots complets. Les prix sont des estimations historiques de conception, non des offres vérifiées. Les URL commerciales sont séparées des liens techniques dans le CSV ; les articles possédés ou non dimensionnés n'ont volontairement pas de lien d'achat obligatoire.
 

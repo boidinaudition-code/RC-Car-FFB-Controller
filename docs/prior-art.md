@@ -48,7 +48,7 @@ Les indications de fonctionnalités de ce tableau proviennent des README/pages p
 
 ## 4. Améliorations retenues et ordre des essais
 
-**P0 — preuve USB autonome, avant tout roulage.** Réunir le DFGT et la carte S3 sur banc, sans voiture. Capturer des rapports bruts au repos et pour chaque commande, comparer au DFGT Control. Tester identification native, report length, déconnexion/reconnexion. Valider le parseur sur captures fixes. Comparer transport de sortie avec le Linux de référence. Désactiver autocenter et valider à faible couple force constante et arrêt de tous les effets. Mesurer les temps de retour au zéro, y compris blocage/hôte tué ; aucun essai automatique de couple. Si échec, conserver le Pi pour le prototype fonctionnel.
+**P0 — preuve USB autonome, avant tout roulage.** Réunir le DFGT et la carte S3 sur banc, sans voiture. Capturer des rapports bruts au repos et pour chaque commande, comparer au DFGT Control. Tester identification native, report length, déconnexion/reconnexion. Valider le parseur sur captures fixes. Comparer transport de sortie avec le Linux de référence. Désactiver autocenter et valider à faible couple force constante et arrêt de tous les effets. Mesurer les temps de retour au zéro, y compris blocage/hôte tué ; aucun essai automatique de couple. Si échec, bloquer et corriger le backend S3 ; aucun repli Raspberry Pi.
 
 **P1 — modèle de FFB découplé et reproductible.** Injecter des séries d'IMU fictives (immobile, virage gauche/droite, bosse, donnée périmée), puis enregistrer des séquences réelles à faible vitesse. Prévoir un outil hors ligne rejouant les données avec coefficients différents ; comparer la sortie bornée, les changements de signe et les saturations. Pas de hausse du plafond couple. Profil terrain et effet dynamique calibrés séparément.
 
@@ -62,3 +62,5 @@ Aucun nouvel achat imposé par cette veille. Les références d'achat existantes
 
 ## 5. Règles de réutilisation
 Pour chaque dépendance, consigner version/commit, licence, modifications et tests. MIT : conserver la notice et le texte de licence en cas de copie. GPL : ne pas importer de code sans décision explicite de licence et respect des obligations de redistribution. Projet sans licence claire : inspiration et observations uniquement. Les liens ne constituent pas une validation. Notre dépôt ne prétend pas disposer d'un firmware fonctionnel à ce stade.
+
+Décision v0.4 : les références Linux restent documentaires, aucun Raspberry Pi dans le MVP. Voir ROADMAP.md.
