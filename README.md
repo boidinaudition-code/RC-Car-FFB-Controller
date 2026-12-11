@@ -36,9 +36,23 @@ flowchart LR
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Cahier des charges et mesures nécessaires |
 | [Photos de référence Logitech DFGT](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
-| [BOM](hardware/BOM.csv) | Nomenclature et budget indicatif en euros |
+| [BOM CSV](hardware/BOM.csv) | Nomenclature, références, vendeurs et liens d'achat |
+| [Guide d'achat](hardware/SHOPPING.md) | Liens directs, alternatives, petits composants et ordre de commande |
 | [Plan de validation](docs/test-plan.md) | Essais progressifs et critères d'acceptation |
 | [Sources](docs/references.md) | Références techniques et points non confirmés |
+
+## Approvisionnement
+
+**[Liste d'achat détaillée avec liens cliquables](hardware/SHOPPING.md)** — mise à jour le 11 décembre 2026.
+
+| Composant | Achat |
+|---|---|
+| ESP32-DEVKITC-32E (2 pour A, 1 pour B) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-DEVKITC-32E/12091810) |
+| Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm) |
+| Pololu D24V10F5 #2831 | [TME](https://www.tme.eu/fr/details/pololu-2831/onduleurs/pololu/5v-1a-step-down-d24v10f5/) |
+| ESP32-S3-USB-OTG (version B) | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-S3-USB-OTG?qs=TCDPyi3sCW2REilQUpYpuw%3D%3D) |
+
+Le guide regroupe également les alternatives, passifs, câbles et fournitures 3D. Ne pas racheter le CYD ni le volant. Disponibilité des cartes à contrôler ; le budget reste indicatif. Faisceau batterie et arrêt traction à définir avant commande.
 
 ## Avant d'acheter
 
