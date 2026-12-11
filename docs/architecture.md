@@ -35,5 +35,5 @@ Séparer transport USB, parseur DFGT validé sur captures, calcul FFB et backend
 
 Voir [roadmap](ROADMAP.md) pour le découpage du développement.
 
-## Alimentation v0.5
+## Alimentation v0.6
 MP1584EN LYMISPIYA ajusté à 5,00 V, fusible logique 1 A DC initial, NiMH 6 cellules. Module buck : vérifier marge de régulation à basse tension, ondulation, température et courant d'appel avant validation. Bloc 24 V Logitech indépendant et alimentation station 5 V. Voir wiring.md et BOARD_PROFILE.md.
