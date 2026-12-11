@@ -1,6 +1,6 @@
-# Ergonomie CYD — spécification UX v0.1 (11/12/2026)
+# Ergonomie CYD — spécification UX v0.2 (11/12/2026)
 
-**Statut : conception documentaire retenue pour préparer DEV-02/14/15/16/17 ; aucun firmware, rendu matériel ni mappage HID validé.** Complément à [dashboard.md](dashboard.md), qui conserve l'architecture et le contrat UART de référence ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
+**Statut : ergonomie et affectations de principe approuvées par le propriétaire le 11/12/2026 ; aucun firmware, rendu matériel ni mappage HID validé.** Cette v0.2 remplace la navigation v0.1 avec menu principal et Select retour. Complément à [dashboard.md](dashboard.md), qui conserve l'architecture et le contrat UART de référence ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
 
 ![Maquettes statiques 320 × 240](ui/cyd-wireframes.svg)
 
@@ -10,27 +10,26 @@ Les données des maquettes sont synthétiques. Les écrans représentent le cont
 
 - Combiné automobile minimaliste, 320 × 240 paysage, 2,8 pouces, lisible d'un coup d'œil ; écran fixé près du socle du DFGT (CAO V0.7).
 - Français, termes courts ; fond #101216, panneaux #1C2026, blanc #F3F5F7, secondaire #A0A9B5, cyan #50D4ED pour sélection/édition ; vert #52D391 pour OK, ambre pour avertissement, rouge #FF686E pour STOP/défaut. Toujours doubler les couleurs d'un libellé.
-- Bandeau d'état permanent ~29 px : état confirmé par maître, radio, FFB. Pied ~24 px : actions physiques disponibles. Corps ~187 px ; marges 8–12 px, 4–5 lignes au maximum, texte courant 12–16 px cible, valeur principale 48–64 px. Les légendes compactes des maquettes sont indicatives ; vérifier lisibilité à distance réelle.
+- Bandeau d'état permanent ~29 px : état confirmé par maître, radio, FFB. Pied ~24 px : actions physiques disponibles ; cinq points de pagination, page active cyan (hors défaut/édition si nécessaire). Corps ~187 px ; marges 8–12 px, 4–5 lignes au maximum, texte courant 12–16 px cible, valeur principale 48–64 px. Les légendes compactes des maquettes sont indicatives ; vérifier lisibilité à distance réelle.
 - Pas de décor, animations bloquantes ni tactile actif (même à l'arrêt dans le MVP). Aucun compteur de vitesse sans mesure. Pas de « batterie % » extrapolé, d'adhérence déduite du gyro ni de couple en N·m.
 - Navigation intégralement DFGT → S3 maître → snapshots UART → CYD ; CYD affiche, ne décide ni de la sécurité ni des consignes. Wi-Fi/BLE du CYD désactivés.
 
-## Arborescence
+## Navigation horizontale (choix v0.2)
 
 ```mermaid
-flowchart TD
-  H[Conduite - accueil] --> M[Menu principal]
-  M --> Q[Réglages rapides]
-  M --> F[Retour de force avancé]
-  M --> T[Télémétrie]
-  M --> S[Système et diagnostic]
-  Q --> P[Choix profil]
+flowchart LR
+  H[01 Conduite] <--> Q[02 Réglages rapides]
+  Q <--> F[03 FFB avancé]
+  F <--> T[04 Télémétrie]
+  T <--> S[05 Système]
+  S <--> H
   S --> C[Calibration guidée]
   S --> R[Appairage et versions]
   T --> X[Statistiques session - option]
   A[Défaut critique] --> Z[Écran STOP prioritaire]
 ```
 
-Deux niveaux maximum jusqu'à un paramètre courant (menu puis page ; édition sur place, pas de troisième écran). Retour long vers accueil, sauf défaut bloquant. À l'état ARMED, accès lecture seule à la télémétrie si la logique de sécurité le permet, pas de menus profonds. Le raccourci de baisse FFB fonctionne sans ouvrir le menu.
+D-pad gauche/droite : cycle des cinq pages dans cet ordre, avec rebouclage. Armé : uniquement Conduite ↔ Télémétrie en lecture seule. Pas de menu principal obligatoire. Enter depuis Conduite désarmée ouvre directement Réglages rapides. D-pad haut/bas sélectionne les lignes sans rebouclage ; la sélection revient à la première ligne à chaque changement de page. La molette ne sélectionne jamais une ligne. Sur Conduite uniquement, molette = gain direct ; ailleurs elle modifie la valeur en mode édition. En édition, D-pad bloqué (pas de changement de ligne/page). Dans un sous-écran, navigation horizontale de premier niveau suspendue ; Rond remonte d'un niveau, Triangle annule le brouillon et retourne à Conduite. Sur une page de premier niveau autre que Conduite, Rond retourne à Conduite ; sur Conduite, pas d'effet. Aucun appui long requis pour revenir à l'accueil. Les commandes de sécurité restent indépendantes de la navigation.
 
 ## Pages et contenu
 
@@ -55,25 +54,38 @@ Deux niveaux maximum jusqu'à un paramètre courant (menu puis page ; édition s
 
 0–100 % = fraction de la plage de coefficient validée ; gain global 0–100 % = fraction du plafond calibré, jamais pleine puissance moteur. Plafond Umax initial 0,05 au banc, maximum 0,15 après validation selon force-feedback.md. Gain initial 30 %. Accélération initiale plafonnée à 20 % de course calibrée ; aucun contrôle UI ne relève le plafond autorisé. Plage volant 360° proposée, 180–900° seulement si driver et essais le permettent. Pas de marche arrière MVP.
 
-## Commandes physiques (affectations proposées, capture HID DEV-06/08 requise)
+## Affectations physiques DFGT — décision utilisateur v0.2
 
-| Commande | Accueil | Menu | Édition |
-|---|---|---|---|
-| Molette rouge | Gain global ±5 points (hausse interdite armé) | Sélection précédente/suivante | Valeur ± un pas |
-| Enter (centre molette) | Ouvre menu si désarmé | Ouvre page ou édition | Valide |
-| D-pad haut/bas | Pas d'action critique | Sélection | Pas de changement de ligne |
-| D-pad gauche/droite | Option lecture télémétrie/retour | Alternative navigation si utile | Alternative −/+ |
-| Select | Retour si autre page | Retour | Annule modification |
-| Select long (~800 ms, à tester) | Accueil | Accueil | Annule puis accueil |
+Fonctions logiques retenues ; codes HID et faisabilité physique à confirmer lors de DEV-06/08, pas de masques inventés.
 
-STOP, deadman et ARM volontaire utilisent des commandes physiques distinctes, réservées avant affectation définitive ; STOP prioritaire, deadman relâché déclenche sécurité indépendamment du menu. ARM n'est jamais un effet d'Enter ou du retour accueil. Ne pas réutiliser de masque G923 : consulter mappage HID du dashboard et capturer les rapports réels. Pas de répétition automatique pour ARM/STOP/Enter ; anti-rebond logiciel et répétition bornée uniquement pour navigation si nécessaire. Au changement de page, attendre relâchement des boutons non critiques ; STOP/deadman restent traités à chaque cycle. Les valeurs 800 ms et 5 points sont des cibles UX à tester.
+| Commande physique | Fonction unique / contexte |
+|---|---|
+| D-pad gauche/droite | Page précédente/suivante (cycle), seulement hors édition et hors sous-écran |
+| D-pad haut/bas | Ligne précédente/suivante, hors édition |
+| Molette rouge | Gain global ±5 points sur Conduite ; valeur ± un pas en édition ; sinon aucune action |
+| Enter (centre molette) | Réglages rapides depuis Conduite désarmée ; ouvrir la ligne/sous-écran ; valider édition |
+| Rond ○ | Retour / annulation sans sauvegarde |
+| Triangle △ | Accueil immédiat ; annuler édition ou sous-écran sans sauvegarde |
+| Carré □ | FFB OFF, action unidirectionnelle et immédiate (pas de toggle) |
+| START | Demande ARM volontaire après maintien continu ~1 s et interverrouillages |
+| SELECT | Désarmement immédiat, hors logique UI |
+| Klaxon central GT | STOP logiciel prioritaire, sous réserve de capture HID et accessibilité |
+| Palette arrière gauche | Deadman maintenu ; relâchement = arrêt de sécurité |
+| Palette arrière droite | Réservée, inactive |
+| Croix ×, +/− argentés, levier, PS | Non affectés, aucune action dans le MVP |
+
+Sécurité : STOP, désarmement, deadman et FFB OFF sont traités avant la navigation et dans toutes les pages. STOP et perte du deadman dominent une demande ARM simultanée. SELECT annule l'édition et désarme ; DEV-02 doit figer sa traduction dans le contrat existant (ne pas inventer de bit radio ; si nécessaire STOP existant et retour désarmé selon machine d'états). Carré coupe le FFB et verrouille sa réactivation ; réactivation explicite uniquement désarmé, via réglage FFB dédié à figer par DEV-02/15, jamais par un nouvel appui sur Carré ni simple rotation de molette. Une coupure FFB n'arme pas et ne réarme pas le véhicule.
+
+START : détection front puis maintien continu ~1 s (cible à tester), conditions existantes dont neutre 500 ms et deadman, état sain, configuration validée, page Conduite et aucune édition ; sinon refus, pas de demande différée. Émettre au plus une demande par maintien, exiger relâchement et nouvel appui après refus, reboot, perte USB, défaut ou changement d'état ; ne pas armer depuis un bouton déjà pressé à la connexion. Un ARM accepté revient à Conduite ; toute transition de sécurité annule l'édition sans restauration dangereuse. Aucun réarmement automatique.
+
+DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche/droite, détection appui/relâchement et combinaisons (deadman + START + STOP), absence de collision HID, accessibilité STOP et maintien confortable de la palette sur le débattement autorisé, même avec boîtier V0.7. Si GT non lisible ou palette inadaptée, bloquer la validation de conduite et soumettre un remappage explicite au propriétaire ; aucun fallback implicite. Arrêt physique accessible obligatoire. Pas de répétition pour ARM/STOP/SELECT/Carré/Enter/Rond/Triangle ; répétition bornée uniquement pour navigation si nécessaire. Au changement de page, attendre relâchement des boutons non critiques ; STOP/deadman restent traités à chaque cycle. Les commandes réservées sont sans effet. Ne pas supposer codes HID ni masques G923.
 
 ## Modification, validation et profils
 
-1. Sélection : contour cyan et valeur actuelle confirmée. Enter ouvre une édition sur la ligne, pied « ENTER : VALIDER / SELECT : ANNULER ».
+1. Sélection : contour cyan et valeur actuelle confirmée. Enter ouvre une édition sur la ligne, pied « ENTER : VALIDER / ○ : ANNULER ».
 2. Molette : maître calcule le candidat, contrôle état et bornes ; le CYD affiche uniquement le snapshot confirmé. Si refus, garder ancienne valeur et expliquer (ex. « Désarmer pour augmenter »).
 3. Pour les paramètres non critiques, prévisualisation réversible dans la configuration de travail désarmée. Aucun couple ni traction en DISARMED ; ressentir un effet impose un mode de test banc explicitement autorisé et borné par la sécurité existante, ou un nouvel armement volontaire après validation. Aucun test actif implicite par édition.
-4. Enter valide et enregistre transactionnellement à l'arrêt. Select annule et restaure le dernier réglage validé ; si défaut, annuler l'édition sans restauration pouvant augmenter un gain en état dangereux. Pas d'écriture NVS à chaque cran ; le raccourci de baisse armé agit immédiatement en RAM, persistance seulement désarmé.
+4. Enter valide et enregistre transactionnellement à l'arrêt. Rond annule et restaure le dernier réglage validé ; si défaut, annuler l'édition sans restauration pouvant augmenter un gain en état dangereux. Pas d'écriture NVS à chaque cran ; le raccourci de baisse armé agit immédiatement en RAM, persistance seulement désarmé.
 5. Les paramètres sensibles (calibration, limites servo/ESC, plafond de couple, accélération, plage volant) sont verrouillés armé et font l'objet d'une validation explicite, jamais d'un test automatique. Calibration des sorties moteur déconnecté, avec procédure de banc.
 
 | Profil | Gain de départ illustratif | Intention |
@@ -83,7 +95,7 @@ STOP, deadman et ARM volontaire utilisent des commandes physiques distinctes, r�
 | TERRE | 40 % | Texture du terrain |
 | CUSTOM | Dernier réglage validé | Personnalisation (proposition) |
 
-Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; valeurs d'effets à définir et valider sur banc, pas de préréglages prétendument testés. CUSTOM, sauvegarde de sensibilité, zone morte et limite accélération par profil sont des propositions d'évolution ; préserver les plafonds globaux et calibration hors profil. Changement de profil exclusivement désarmé ; jamais de hausse indirecte du gain armé. FFB OFF toujours autorisé (raccourci à affecter après capture HID).
+Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; valeurs d'effets à définir et valider sur banc, pas de préréglages prétendument testés. CUSTOM, sauvegarde de sensibilité, zone morte et limite accélération par profil sont des propositions d'évolution ; préserver les plafonds globaux et calibration hors profil. Changement de profil exclusivement désarmé ; jamais de hausse indirecte du gain armé. FFB OFF toujours autorisé via Carré ; réactivation explicite désarmée seulement.
 
 ## États et alertes
 
@@ -108,13 +120,14 @@ DEV-02 doit figer page/selection/mode édition, motif de verrouillage/refus, val
 | Ticket | Vérifications UX supplémentaires |
 |---|---|
 | DEV-02 | Contrat d'affichage, champs et validité, mode édition et refus, aucun armement via UI |
+| DEV-06/08 | Captures de tous boutons, simultanéité deadman/START/STOP, identification GT et palette gauche, accessibilité réelle ; remappage bloquant si échec |
 | DEV-14 | Sauvegarde/annulation, coupure pendant édition, pas d'écriture par cran, bornes communes |
-| DEV-15 | Parcours molette/Enter/Select/D-pad, retour long, limites armé, STOP/deadman sur toutes les pages et pendant édition, appuis simultanés |
-| DEV-16 | 5 pages + menu + défaut, fixtures valeurs absentes/extrêmes, texte français sans débordement à 320×240, screenshots identifiés |
+| DEV-15 | Cycle D-pad, sélection verticale, molette/Enter, Rond annule, Triangle accueil, verrouillage édition, deux pages armé, priorité GT/SELECT/deadman/Carré, START maintenu et appuis simultanés |
+| DEV-16 | 5 pages + pagination + édition + défaut, fixtures valeurs absentes/extrêmes, texte français sans débordement à 320×240, screenshots identifiés |
 | DEV-17 | Reboot/panne UART, snapshots périmés, pas de fausse confirmation, heartbeat lié au rendu |
 | DEV-21 | Lisibilité à distance de conduite avec boîtier V0.7, ergonomie boutons, lumière, latence mesurée, tests sans moteur connecté |
 
-Objectif pratique : réduction FFB en un geste, accès réglages courants en deux niveaux ; zéro activation accidentelle par navigation, aucun réarmement automatique. Maquettes statiques à réviser après test réel.
+Objectif pratique : réduction FFB en un geste, accès direct aux pages sans menu intermédiaire ; zéro activation accidentelle par navigation, aucun réarmement automatique. Maquettes statiques à réviser après test réel.
 
 ## Hors MVP / à arbitrer
 
