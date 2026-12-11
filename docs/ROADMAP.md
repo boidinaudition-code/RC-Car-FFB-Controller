@@ -94,7 +94,7 @@ flowchart TD
 
 **Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/.
 
-**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1.
+**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes.
 
 ### DEV-03 — Codec radio et UART
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
@@ -171,7 +171,7 @@ flowchart TD
 
 **Livrables :** components/ffb_model/, tests/native/ffb_model/.
 
-**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport.
+**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification.
 
 ### DEV-10 — Acquisition IMU et calibration
 **Difficulté : 4/5** · Profil : embedded-sensors · Phase : S1 · Dépendances : DEV-02
@@ -193,7 +193,7 @@ flowchart TD
 
 **Livrables :** firmware/car/components/actuators/, tests/native/actuators/.
 
-**Acceptation :** Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté.
+**Acceptation :** Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté. Appliquer indépendamment le cap local et refuser calibration absente selon config/parameters.json ; frein NEUTRAL_ONLY tant que mode actif sans reverse non qualifié.
 
 ### DEV-12 — Transport ESP-NOW commun
 **Difficulté : 4/5** · Profil : embedded-network · Phase : S2 · Dépendances : DEV-02, DEV-03
@@ -226,7 +226,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/settings/, tests/native/settings/.
 
-**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md).
+**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md). Centraliser registre config/parameters.json et règles docs/parameters.md ; exécuter oracles de tests/fixtures/parameters/scenarios-v1.json, persistance par propriétaire et profil, DIRTY, commit asynchrone, restauration et OFF au boot/FAILSAFE.
 
 ### DEV-15 — Navigation depuis le volant
 **Difficulté : 3/5** · Profil : ui-logic · Phase : S2 · Dépendances : DEV-06, DEV-14
@@ -237,7 +237,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
 
-**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md.
+**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran.
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
@@ -248,7 +248,7 @@ flowchart TD
 
 **Livrables :** firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md.
 
-**Acceptation :** Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240.
+**Acceptation :** Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240. Afficher les réglages et valeurs confirmées conformément à docs/parameters.md ; luminosité minimale qualifiée sans extinction, aucun calcul de sécurité sur CYD.
 
 ### DEV-17 — UART et firmware CYD
 **Difficulté : 3/5** · Profil : embedded-ui · Phase : S2 · Dépendances : DEV-03, DEV-16
