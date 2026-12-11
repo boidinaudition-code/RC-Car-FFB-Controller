@@ -1,0 +1,331 @@
+{
+  "status": "draft_owner_review_not_runtime_config",
+  "base_contract": 3,
+  "proposed_contract": 4,
+  "answers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "parameter_changes": {
+    "1": {
+      "armed_increase": "qualified_only",
+      "armed_increase_min_interval_ms": 250
+    },
+    "2": {
+      "armed": "qualified_only",
+      "coefficient_blend_ms": 500,
+      "transition_rise_norm_per_s": 0.05
+    },
+    "4": {
+      "armed": "qualified_only"
+    },
+    "10": {
+      "default": 270
+    },
+    "11": {
+      "key": "ffb_preference",
+      "default": 0,
+      "persistent": true,
+      "volatile_authorization_separate": true
+    }
+  },
+  "new_parameters": [
+    {
+      "id": 13,
+      "key": "steering_expo_pct",
+      "min": 0,
+      "max": 70,
+      "step": 5,
+      "default": 35,
+      "scope": "global",
+      "access": "disarmed_edit"
+    },
+    {
+      "id": 14,
+      "key": "accel_progress_pct",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 50,
+      "scope": "global",
+      "access": "disarmed_edit"
+    }
+  ],
+  "snapshot_append": [
+    "steering_expo_pct:u8",
+    "accel_progress_pct:u8",
+    "ffb_preference:u8",
+    "operating_mode:u8",
+    "live_adjustment_flags:u8"
+  ],
+  "snapshot_payload_bytes": 81,
+  "snapshot_frame_bytes": 109,
+  "degraded": {
+    "request_button": "PS",
+    "hold_ms": 2000,
+    "requires_fresh_arm": true,
+    "ffb_allowed": false,
+    "indicator": "independent_station_indicator_to_qualify",
+    "auto_resume": false
+  },
+  "persistence": {
+    "disarmed_direct_gain_idle_ms": 750,
+    "armed_changes": "ram_only_confirm_after_safe_select"
+  },
+  "dependency_additions": [
+    [
+      "DEV-04",
+      "DEV-08"
+    ],
+    [
+      "DEV-14",
+      "DEV-13"
+    ],
+    [
+      "DEV-04",
+      "DEV-17"
+    ]
+  ],
+  "license": "MIT",
+  "preflight": "real_node_required_before_dispatch",
+  "qualification_required": true,
+  "graph_preview": {
+    "tickets": 24,
+    "edges": 49,
+    "waves": [
+      [
+        "DEV-01"
+      ],
+      [
+        "DEV-02"
+      ],
+      [
+        "DEV-03",
+        "DEV-04",
+        "DEV-05",
+        "DEV-06",
+        "DEV-09",
+        "DEV-10",
+        "DEV-14",
+        "DEV-16"
+      ],
+      [
+        "DEV-07",
+        "DEV-11",
+        "DEV-12",
+        "DEV-15",
+        "DEV-17",
+        "DEV-19"
+      ],
+      [
+        "DEV-08",
+        "DEV-13",
+        "DEV-18"
+      ],
+      [
+        "DEV-20"
+      ],
+      [
+        "DEV-21"
+      ],
+      [
+        "DEV-22"
+      ],
+      [
+        "DEV-23"
+      ],
+      [
+        "DEV-24"
+      ]
+    ],
+    "peak_wave": 8,
+    "human_gates": [
+      "DEV-08",
+      "DEV-21",
+      "DEV-23"
+    ],
+    "tasks": [
+      {
+        "id": "DEV-01",
+        "depends_on": []
+      },
+      {
+        "id": "DEV-02",
+        "depends_on": [
+          "DEV-01"
+        ]
+      },
+      {
+        "id": "DEV-03",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-04",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-05",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-06",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-07",
+        "depends_on": [
+          "DEV-05",
+          "DEV-06"
+        ]
+      },
+      {
+        "id": "DEV-08",
+        "depends_on": [
+          "DEV-05",
+          "DEV-06",
+          "DEV-07",
+          "DEV-04"
+        ]
+      },
+      {
+        "id": "DEV-09",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-10",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-11",
+        "depends_on": [
+          "DEV-02",
+          "DEV-04"
+        ]
+      },
+      {
+        "id": "DEV-12",
+        "depends_on": [
+          "DEV-02",
+          "DEV-03"
+        ]
+      },
+      {
+        "id": "DEV-13",
+        "depends_on": [
+          "DEV-04",
+          "DEV-10",
+          "DEV-11",
+          "DEV-12",
+          "DEV-14"
+        ]
+      },
+      {
+        "id": "DEV-14",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-15",
+        "depends_on": [
+          "DEV-06",
+          "DEV-14"
+        ]
+      },
+      {
+        "id": "DEV-16",
+        "depends_on": [
+          "DEV-02"
+        ]
+      },
+      {
+        "id": "DEV-17",
+        "depends_on": [
+          "DEV-03",
+          "DEV-16",
+          "DEV-04"
+        ]
+      },
+      {
+        "id": "DEV-18",
+        "depends_on": [
+          "DEV-04",
+          "DEV-07",
+          "DEV-09",
+          "DEV-12",
+          "DEV-14",
+          "DEV-15",
+          "DEV-17"
+        ]
+      },
+      {
+        "id": "DEV-19",
+        "depends_on": [
+          "DEV-02",
+          "DEV-09"
+        ]
+      },
+      {
+        "id": "DEV-20",
+        "depends_on": [
+          "DEV-13",
+          "DEV-18",
+          "DEV-19"
+        ]
+      },
+      {
+        "id": "DEV-21",
+        "depends_on": [
+          "DEV-08",
+          "DEV-13",
+          "DEV-18",
+          "DEV-20"
+        ]
+      },
+      {
+        "id": "DEV-22",
+        "depends_on": [
+          "DEV-20",
+          "DEV-21"
+        ]
+      },
+      {
+        "id": "DEV-23",
+        "depends_on": [
+          "DEV-22"
+        ]
+      },
+      {
+        "id": "DEV-24",
+        "depends_on": [
+          "DEV-23"
+        ]
+      }
+    ]
+  }
+}

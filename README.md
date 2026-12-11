@@ -1,3 +1,5 @@
+> **Branche de revue QCM :** proposition non normative, ne pas lancer Hermes ni fusionner avant arbitrage et propagation complète. Voir [révision finale](docs/reviews/qcm-final-v4.md).
+
 # RC-Car-FFB-Controller
 
 Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
