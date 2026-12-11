@@ -215,7 +215,7 @@ flowchart TD
 
 **Livrables :** firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/.
 
-**Acceptation :** Build ESP32-S3 N16R8 (esp32s3) ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire.
+**Acceptation :** Build ESP32-S3 N16R8 (esp32s3) ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire. Exposer des adaptateurs clock/radio/IMU/PWM/NC injectables pour le harnais natif selon docs/simulation.md ; aucune duplication de sécurité entre production et tests.
 
 ### DEV-14 — Configuration et profils NVS
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
@@ -270,7 +270,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/.
 
-**Acceptation :** Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés.
+**Acceptation :** Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés. Exposer clock/HID/FFB/radio/UART/NVS injectables, même logique de production dans le harnais natif ; vérifier priorité arrêt sur rendu/log.
 
 ### DEV-19 — Rejeu et journaux
 **Difficulté : 3/5** · Profil : test-tools · Phase : S2 · Dépendances : DEV-02, DEV-09
@@ -281,7 +281,7 @@ flowchart TD
 
 **Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md.
 
-**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif. Reproduire comparaisons profils et stress déterministe 9000 ticks avec référence figée tests/fixtures/profiles/reference-config-v1.json ; rapporter taux de saturation et pics.
+**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif. Reproduire comparaisons profils et stress déterministe 9000 ticks avec référence figée tests/fixtures/profiles/reference-config-v1.json ; rapporter taux de saturation et pics. Définir format JSONL/CSV et provenance, quantiles et timestamps selon docs/simulation.md ; conserver trace, seed, SHA et statut ; reproduire référence préparatoire séparément du replay natif.
 
 ### DEV-20 — Tests système virtuels
 **Difficulté : 4/5** · Profil : qa · Phase : S4 · Dépendances : DEV-13, DEV-18, DEV-19
@@ -292,7 +292,7 @@ flowchart TD
 
 **Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01).
 
-**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline. Exécuter les 38 oracles comportementaux de calibration/v1.json, y compris première mise en service, invalidation durable, corruption et interverrouillage service/ARM ; tester sans sortie réelle.
+**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline. Exécuter les 38 oracles comportementaux de calibration/v1.json, y compris première mise en service, invalidation durable, corruption et interverrouillage service/ARM ; tester sans sortie réelle. Construire harnais déterministe C++ avec composants de production et adaptateurs factices selon docs/simulation.md ; reproduire 25 scénarios/56 assertions de tests/fixtures/system/v1.json puis couvrir oracles complets, codecs, horloges indépendantes/wrap, NVS, files, UART et défauts combinés. Rapports PASS/FAIL/SKIP et traces en CI ; référence JS non normative, pas de preuve HIL.
 
 ### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
 **Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
@@ -314,7 +314,7 @@ flowchart TD
 
 **Livrables :** docs/reviews/DEV-22.md.
 
-**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4.
+**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4. Auditer la séparation modèle abstrait, tests natifs et HIL selon docs/simulation.md ; vérifier la couverture des oracles critiques et preuves CI réelles.
 
 ### DEV-23 — Essai final à faible vitesse
 **Difficulté : 5/5** · Profil : human-hil · Phase : G4 · Dépendances : DEV-22 · **Porte humaine bloquante**
