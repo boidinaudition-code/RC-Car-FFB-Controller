@@ -38,10 +38,10 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 
 ## M7 — tableau de bord (peut commencer avec snapshots synthétiques)
 - [ ] Identifier révision CYD, driver et rotation ; tester affichage 320x240, couleurs, lisibilité, mémoire, 10–20 Hz sans saccade, luminosité.
-- [ ] Vérifier UART/pins ou USB série, alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
+- [ ] Vérifier UART remappé et broches (USB-UART réservé flash/diagnostic), alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
 - [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, deadman et STOP). Contrôler que STOP/deadman restent prioritaires sur toutes les pages.
 - [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse interdite armé, baisse immédiate, profil persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
-- [ ] Boîtier : gabarit puis coupon puis intégration, jeu couronne/mains/palettes, fixation, chauffe, accès câbles, radio. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
+- [ ] Boîtier : gabarit puis coupon puis intégration ; avant tout FFB avec boîtier monté, valider fixation positive, jeu couronne/mains/palettes hors tension, accès câbles et coupure électrique. Puis chauffe, radio et FFB sur banc selon M9. G1 peut être réalisé sans boîtier monté. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
 
 ## M0bis — preuve USB autonome prioritaire (en parallèle de M1)
 - [ ] DFGT seul sur S3, sans liaison véhicule : relever PID, descripteurs et captures de chaque axe/bouton, y compris crans de molette. Identifier le format natif et vérifier le décodeur spécifique sur captures. Ne pas supposer la compatibilité générique LogiWheelHost.
