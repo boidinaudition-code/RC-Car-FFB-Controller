@@ -45,7 +45,7 @@
       "phase": "S0",
       "goal": "Figer schémas radio/UI, unités, états, erreurs, délais, événements et interfaces ; lever ambiguïtés session/ACK, wrap, validité USB et tailles. Publier vecteurs de référence et ownership avant parallélisation.",
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
-      "acceptance": "Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites.",
+      "acceptance": "Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites. Figer aussi le contrat d'affichage, les champs/validités, édition et motifs de refus (docs/ui-preview.md).",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
@@ -245,7 +245,7 @@
       "phase": "S1",
       "goal": "Calibration axes, profils bornés, version/CRC, défauts prudents, sauvegarde transactionnelle et écriture limitée. Pas de persistance d'armement.",
       "deliverables": "firmware/station-s3/components/settings/, tests/native/settings/",
-      "acceptance": "Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot.",
+      "acceptance": "Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md).",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Persistance transactionnelle et bornes."
@@ -262,7 +262,7 @@
       "phase": "S2",
       "goal": "Machine d'états menus, molette, Enter, D-pad, choix profil et calibration à l'arrêt ; priorité STOP/deadman en toutes pages. Pas de pilotage via tactile.",
       "deliverables": "firmware/station-s3/components/menu/, tests/native/menu/",
-      "acceptance": "Séquences d'événements simulées, répétition, appui simultané, verrouillage des hausses armé, aucun conflit STOP/deadman.",
+      "acceptance": "Séquences d'événements simulées, répétition, appui simultané, verrouillage des hausses armé, aucun conflit STOP/deadman. Tester molette/Enter/Select/D-pad, retour long, verrouillages armé, STOP/deadman sur toutes les pages et pendant édition (docs/ui-preview.md).",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Événements HID et priorité des commandes de sécurité."
@@ -278,7 +278,7 @@
       "phase": "S1",
       "goal": "Écran paysage 320×240, page conduite, réglages, diagnostic/calibration, télémétrie ; rendu sur snapshots synthétiques. Driver TFT exact à confirmer selon révision ; mémoire bornée.",
       "deliverables": "firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md",
-      "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée.",
+      "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, menu, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Mémoire limitée, pilote écran et lisibilité."
@@ -295,7 +295,7 @@
       "phase": "S2",
       "goal": "Assembler UART CYD (GPIO27 TX, GPIO22 RX, à confirmer sur révision) vers station S3 (GPIO17 TX, GPIO18 RX), parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.",
       "deliverables": "firmware/dashboard-cyd/main/, tests/integration/dashboard/",
-      "acceptance": "Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu.",
+      "acceptance": "Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu. Tester absence de fausse confirmation, fraîcheur et heartbeat lié au rendu selon docs/ui-preview.md.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "UART asynchrone, rendu et santé de l'interface."
@@ -371,7 +371,7 @@
       "phase": "G2",
       "goal": "Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, MP1584EN réglé 5,00 V avant connexion, test sous charge factice puis réelle et marge de régulation NiMH, ondulation et température, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.",
       "deliverables": "tests/hil/bench/, docs/evidence/DEV-21.md",
-      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.",
+      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md).",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Mesures physiques et calibration réelle."
