@@ -1,0 +1,44 @@
+{
+  "status": "candidate_curves_math_only",
+  "node": "v22.16.0",
+  "steeringPoints": 30015,
+  "acceleratorPoints": 105105,
+  "doubleCapPoints": 2207205,
+  "samples": [
+    {
+      "input_permille": 0,
+      "steering_linear": 0,
+      "steering_expo35": 0,
+      "accel_linear_cap20": 0,
+      "accel_progress50_cap20": 0
+    },
+    {
+      "input_permille": 250,
+      "steering_linear": 250,
+      "steering_expo35": 167,
+      "accel_linear_cap20": 50,
+      "accel_progress50_cap20": 31
+    },
+    {
+      "input_permille": 500,
+      "steering_linear": 500,
+      "steering_expo35": 368,
+      "accel_linear_cap20": 100,
+      "accel_progress50_cap20": 75
+    },
+    {
+      "input_permille": 750,
+      "steering_linear": 750,
+      "steering_expo35": 635,
+      "accel_linear_cap20": 150,
+      "accel_progress50_cap20": 131
+    },
+    {
+      "input_permille": 1000,
+      "steering_linear": 1000,
+      "steering_expo35": 1000,
+      "accel_linear_cap20": 200,
+      "accel_progress50_cap20": 200
+    }
+  ]
+}

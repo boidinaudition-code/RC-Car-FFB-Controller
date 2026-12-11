@@ -1,0 +1,26 @@
+name: QCM review preflight
+on:
+  push:
+    branches: ['review/qcm-final']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout reviewed commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Setup Node 22.16.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify unchanged v3 preparation
+        run: |
+          node --version
+          node tools/reference/verify_preparation.mjs
+      - name: Verify candidate v4 curves
+        run: node tools/reference/qcm_curves_reference.mjs

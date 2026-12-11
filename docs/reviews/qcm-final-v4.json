@@ -79,11 +79,13 @@
     "requires_fresh_arm": true,
     "ffb_allowed": false,
     "indicator": "independent_station_indicator_to_qualify",
-    "auto_resume": false
+    "auto_resume": false,
+    "entry_state": "recovery_FAILSAFE_only_CYD_active_vehicle_disarmed_confirmed"
   },
   "persistence": {
     "disarmed_direct_gain_idle_ms": 750,
-    "armed_changes": "ram_only_confirm_after_safe_select"
+    "armed_changes": "ram_only_confirm_after_safe_select",
+    "ffb_unclean_session_marker": "write_and_verify_before_arm_with_preference_on; clear_after_normal_select_confirmed_and_preference_commit; boot_present_or_ambiguous_blocks_ffb_until_explicit_ack"
   },
   "dependency_additions": [
     [
