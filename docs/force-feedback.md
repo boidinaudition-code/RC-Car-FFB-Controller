@@ -81,7 +81,7 @@ Activité m=hypot(ax_f,ay_f), |r_f|. Si age_proxy<=40 : activer après >=60 ms c
 
 ### Cinq contributions et protections
 
-Coefficients appliqués = anciennes pleines échelles × réglage effet /100 ; référence SOFT Kc=0,040, Kd=0,012, Ka=0,024, Kr=0,009, Kb=0,003, selon parameters.json. L_i=floor(cap_permille*gain_pct/100), L=L_i/1000. Gain agit sur le plafond, pas directement sur les coefficients.
+Coefficients appliqués = anciennes pleines échelles × réglage effet /100 ; SOFT v1 ajusté au point 7 : Kc=0,020, Kd=0,008, Ka=0,009, Kr=0,003, Kb=0,0045, selon parameters.json et [driving-profiles.md](driving-profiles.md). Les traces historiques du point 6 utilisent les coefficients SOFT antérieurs 0,040/0,012/0,024/0,009/0,003. L_i=floor(cap_permille*gain_pct/100), L=L_i/1000. Gain agit sur le plafond, pas directement sur les coefficients.
 
 ```text
 center = -Kc*x*(0.6+0.4*abs(x))*(0.65+0.35*g_motion*freshness)
@@ -120,7 +120,7 @@ Amortissement local, garde d'assistance, bande passante bornée, limite dynamiqu
 | STOP, IMU invalide, dt anormal | zéro immédiat logique |
 | Wrap horloge, NaN, dt=0, age IMU=30 | wrap accepté ; autres invalides |
 
-Limite importante : la simulation indique une saturation fréquente en virage et en rotation rapide avec le plafond SOFT initial très bas. Elle a aussi montré l'effet route proche de la résolution de 1 millième. Ne pas augmenter le cap pour corriger ; affiner les coefficients/profils au point 7, envisager une compression douce sous plafond après validation comparative et revue. La quantification HID réelle reste DEV-07/08. Les résultats ne prouvent pas que le ressenti sera satisfaisant.
+Limite importante de la référence historique du point 6 : la simulation indique une saturation fréquente en virage et en rotation rapide avec le plafond SOFT initial très bas. Elle a aussi montré l'effet route proche de la résolution de 1 millième. Ne pas augmenter le cap pour corriger ; les profils v1 ajustés au point 7 éliminent la saturation de somme dans le virage synthétique modéré, mais pas dans la rotation rapide. Compression douce non retenue, modèle inchangé. Voir driving-profiles.md pour les comparaisons et les limites. La quantification HID réelle reste DEV-07/08. Les résultats ne prouvent pas que le ressenti sera satisfaisant.
 
 Reproduire hors ligne à la racine du dépôt (Node.js optionnel, pas requis pour compilation/firmware, aucun réseau) :
 ```sh
