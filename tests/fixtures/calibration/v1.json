@@ -1,0 +1,776 @@
+{
+  "schema_version": 1,
+  "status": "numeric_reference_executed_behavior_oracles_not_executed",
+  "description": "All raw ranges, pulse widths, fingerprints and measurements are synthetic test values, never hardware defaults or instructions. CRC vectors structural only; fingerprint/evidence must match actual approved hardware. Behavioral scenarios require native/integration and physical tests.",
+  "numeric": [
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 0,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": -1000
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 490,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 500,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 510,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 750,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 489
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 1000,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 1000
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 0,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 1,
+        "deadzone_pct": 2
+      },
+      "expected": 1000
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 490,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 1,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 500,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 1,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 510,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 1,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 750,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 1,
+        "deadzone_pct": 2
+      },
+      "expected": -489
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 1000,
+        "min": 0,
+        "center": 500,
+        "max": 1000,
+        "invert": 1,
+        "deadzone_pct": 2
+      },
+      "expected": -1000
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 0,
+        "min": 0,
+        "center": 400,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": -1000
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 200,
+        "min": 0,
+        "center": 400,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": -489
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 400,
+        "min": 0,
+        "center": 400,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 0
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 700,
+        "min": 0,
+        "center": 400,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 489
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 1000,
+        "min": 0,
+        "center": 400,
+        "max": 1000,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 1000
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 0,
+        "released": 0,
+        "pressed": 1000,
+        "deadzone_pct": 3
+      },
+      "expected": 0
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 1000,
+        "released": 1000,
+        "pressed": 0,
+        "deadzone_pct": 3
+      },
+      "expected": 0
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 30,
+        "released": 0,
+        "pressed": 1000,
+        "deadzone_pct": 3
+      },
+      "expected": 0
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 970,
+        "released": 1000,
+        "pressed": 0,
+        "deadzone_pct": 3
+      },
+      "expected": 0
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 31,
+        "released": 0,
+        "pressed": 1000,
+        "deadzone_pct": 3
+      },
+      "expected": 1
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 969,
+        "released": 1000,
+        "pressed": 0,
+        "deadzone_pct": 3
+      },
+      "expected": 1
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 500,
+        "released": 0,
+        "pressed": 1000,
+        "deadzone_pct": 3
+      },
+      "expected": 484
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 500,
+        "released": 1000,
+        "pressed": 0,
+        "deadzone_pct": 3
+      },
+      "expected": 484
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 1000,
+        "released": 0,
+        "pressed": 1000,
+        "deadzone_pct": 3
+      },
+      "expected": 1000
+    },
+    {
+      "kind": "pedal",
+      "input": {
+        "raw": 0,
+        "released": 1000,
+        "pressed": 0,
+        "deadzone_pct": 3
+      },
+      "expected": 1000
+    },
+    {
+      "kind": "wheel",
+      "input": {
+        "raw": 2147483647,
+        "min": -2147483648,
+        "center": 0,
+        "max": 2147483647,
+        "invert": 0,
+        "deadzone_pct": 2
+      },
+      "expected": 1000
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": -1000,
+        "left": 1800,
+        "center": 1500,
+        "right": 1300
+      },
+      "expected": 1300
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": -1000,
+        "left": 1200,
+        "center": 1500,
+        "right": 1700
+      },
+      "expected": 1700
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": -500,
+        "left": 1800,
+        "center": 1500,
+        "right": 1300
+      },
+      "expected": 1400
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": -500,
+        "left": 1200,
+        "center": 1500,
+        "right": 1700
+      },
+      "expected": 1600
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": 0,
+        "left": 1800,
+        "center": 1500,
+        "right": 1300
+      },
+      "expected": 1500
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": 0,
+        "left": 1200,
+        "center": 1500,
+        "right": 1700
+      },
+      "expected": 1500
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": 500,
+        "left": 1800,
+        "center": 1500,
+        "right": 1300
+      },
+      "expected": 1650
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": 500,
+        "left": 1200,
+        "center": 1500,
+        "right": 1700
+      },
+      "expected": 1350
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": 1000,
+        "left": 1800,
+        "center": 1500,
+        "right": 1300
+      },
+      "expected": 1800
+    },
+    {
+      "kind": "servo",
+      "input": {
+        "x": 1000,
+        "left": 1200,
+        "center": 1500,
+        "right": 1700
+      },
+      "expected": 1200
+    },
+    {
+      "kind": "esc",
+      "input": {
+        "a": 200,
+        "neutral": 1500,
+        "forward": 2000,
+        "cap": 20,
+        "brake": 0
+      },
+      "expected": 1600
+    },
+    {
+      "kind": "esc",
+      "input": {
+        "a": 200,
+        "neutral": 1500,
+        "forward": 2000,
+        "cap": 10,
+        "brake": 0
+      },
+      "expected": 1550
+    },
+    {
+      "kind": "esc",
+      "input": {
+        "a": 200,
+        "neutral": 1500,
+        "forward": 2000,
+        "cap": 0,
+        "brake": 0
+      },
+      "expected": 1500
+    },
+    {
+      "kind": "esc",
+      "input": {
+        "a": 100,
+        "neutral": 1500,
+        "forward": 2000,
+        "cap": 20,
+        "brake": 1
+      },
+      "expected": 1500
+    },
+    {
+      "kind": "esc",
+      "input": {
+        "a": 0,
+        "neutral": 1500,
+        "forward": 2000,
+        "cap": 20,
+        "brake": 0
+      },
+      "expected": 1500
+    }
+  ],
+  "records": [
+    {
+      "kind": 1,
+      "length": 62,
+      "hex": "414301010100000030000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f680100000000f4010000e803000000027355",
+      "expected_structural_accept": true
+    },
+    {
+      "kind": 1,
+      "length": 62,
+      "hex": "414301010100000030000000000102020405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f680100000000f4010000e803000000027355",
+      "expected_structural_accept": false,
+      "reason": "CRC"
+    },
+    {
+      "kind": 2,
+      "length": 64,
+      "hex": "414301020100000032000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fe80300000000000000000000e803000003003fb0",
+      "expected_structural_accept": true
+    },
+    {
+      "kind": 2,
+      "length": 64,
+      "hex": "414301020100000032000000000102020405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fe80300000000000000000000e803000003003fb0",
+      "expected_structural_accept": false,
+      "reason": "CRC"
+    },
+    {
+      "kind": 3,
+      "length": 62,
+      "hex": "414301030100000030000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0807dc051405dc05d007ffff00143200d543",
+      "expected_structural_accept": true
+    },
+    {
+      "kind": 3,
+      "length": 62,
+      "hex": "414301030100000030000000000102020405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0807dc051405dc05d007ffff00143200d543",
+      "expected_structural_accept": false,
+      "reason": "CRC"
+    },
+    {
+      "kind": 4,
+      "length": 80,
+      "hex": "414301040100000042000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0100000001000000017b00000038feffff000000000a000000ecffffff1e00000000ec9d",
+      "expected_structural_accept": true
+    },
+    {
+      "kind": 4,
+      "length": 80,
+      "hex": "414301040100000042000000000102020405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0100000001000000017b00000038feffff000000000a000000ecffffff1e00000000ec9d",
+      "expected_structural_accept": false,
+      "reason": "CRC"
+    },
+    {
+      "kind": 5,
+      "length": 80,
+      "hex": "414301050100000042000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f320000000000000000000000000000000000000000000000000000000000000000007242",
+      "expected_structural_accept": true
+    },
+    {
+      "kind": 5,
+      "length": 80,
+      "hex": "414301050100000042000000000102020405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f320000000000000000000000000000000000000000000000000000000000000000007242",
+      "expected_structural_accept": false,
+      "reason": "CRC"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "C01",
+      "initial": "first boot CONFIG_INVALID only, isolated, USB/CYD healthy",
+      "event": "enter passive wheel assistant",
+      "expected": "FAILSAFE retained, RUN false, FFB zero, capture available"
+    },
+    {
+      "id": "C02",
+      "initial": "ARMED",
+      "event": "enter calibration",
+      "expected": "refuse, no state change"
+    },
+    {
+      "id": "C03",
+      "initial": "passive capture",
+      "event": "START held",
+      "expected": "no ARM, release required"
+    },
+    {
+      "id": "C04",
+      "initial": "wheel step 1",
+      "event": "stable window 500 ms with 10 distinct observations",
+      "expected": "advance only on fresh Enter"
+    },
+    {
+      "id": "C05",
+      "initial": "wheel step 1",
+      "event": "500 ms but 9 observations",
+      "expected": "refuse, stay step"
+    },
+    {
+      "id": "C06",
+      "initial": "wheel step 1",
+      "event": "span=1000, noise range=6",
+      "expected": "refuse; maximum 5"
+    },
+    {
+      "id": "C07",
+      "initial": "wheel step 1",
+      "event": "span=1000, noise range=5",
+      "expected": "accept at fresh Enter"
+    },
+    {
+      "id": "C08",
+      "initial": "wheel extremes",
+      "event": "center outside endpoints",
+      "expected": "reject record"
+    },
+    {
+      "id": "C09",
+      "initial": "wheel extremes",
+      "event": "span=1000, half course=199",
+      "expected": "reject record"
+    },
+    {
+      "id": "C10",
+      "initial": "wheel extremes",
+      "event": "halves=300 and 451",
+      "expected": "reject ratio >1.5"
+    },
+    {
+      "id": "C11",
+      "initial": "wheel return",
+      "event": "half min=500, return error=11",
+      "expected": "refuse, tolerance 10"
+    },
+    {
+      "id": "C12",
+      "initial": "pedal full travel",
+      "event": "span=1000, measured travel=599",
+      "expected": "reject"
+    },
+    {
+      "id": "C13",
+      "initial": "pedal capture accelerator",
+      "event": "brake differs from released by 31, span=1000",
+      "expected": "refuse, tolerance 30"
+    },
+    {
+      "id": "C14",
+      "initial": "passive capture",
+      "event": "USB detach or epoch change",
+      "expected": "abort and discard draft; no ARM"
+    },
+    {
+      "id": "C15",
+      "initial": "passive capture",
+      "event": "CYD epoch change",
+      "expected": "abort draft"
+    },
+    {
+      "id": "C16",
+      "initial": "passive capture",
+      "event": "GT or SELECT",
+      "expected": "abort and stop/disarm priority"
+    },
+    {
+      "id": "C17",
+      "initial": "passive capture",
+      "event": "Rond or Triangle",
+      "expected": "discard draft; preserve compatible previous record"
+    },
+    {
+      "id": "C18",
+      "initial": "passive capture",
+      "event": "inactivity exactly 60000 ms",
+      "expected": "abort, no save"
+    },
+    {
+      "id": "C19",
+      "initial": "passive capture",
+      "event": "total exactly 300000 ms",
+      "expected": "abort, no save"
+    },
+    {
+      "id": "C20",
+      "initial": "confirmation",
+      "event": "Enter then NVS failure",
+      "expected": "no success display, CONFIG_INVALID on critical failure"
+    },
+    {
+      "id": "C21",
+      "initial": "range edit",
+      "event": "power loss after durable invalidation marker before HID command",
+      "expected": "boot blocks ARM"
+    },
+    {
+      "id": "C22",
+      "initial": "range edit",
+      "event": "power loss after HID command before new calibration commit",
+      "expected": "boot blocks ARM"
+    },
+    {
+      "id": "C23",
+      "initial": "range edit",
+      "event": "new valid record committed but marker uncleared",
+      "expected": "boot blocks ARM"
+    },
+    {
+      "id": "C24",
+      "initial": "range edit",
+      "event": "record and marker clear verified",
+      "expected": "calibration valid if identity/range confirmed; no auto ARM"
+    },
+    {
+      "id": "C25",
+      "initial": "record A valid",
+      "event": "B CRC invalid",
+      "expected": "restore A if no marker and identity matches"
+    },
+    {
+      "id": "C26",
+      "initial": "records both valid",
+      "event": "same revision different payload",
+      "expected": "reject ambiguity"
+    },
+    {
+      "id": "C27",
+      "initial": "record valid",
+      "event": "hardware fingerprint mismatch",
+      "expected": "invalidate; no ARM"
+    },
+    {
+      "id": "C28",
+      "initial": "vehicle service passive",
+      "event": "remote raw PWM command",
+      "expected": "reject; no output"
+    },
+    {
+      "id": "C29",
+      "initial": "bench active",
+      "event": "lease expires at 250 ms",
+      "expected": "cancel, neutral/inhibit, no auto restart"
+    },
+    {
+      "id": "C30",
+      "initial": "bench active",
+      "event": "cumulative duration exactly 5000 ms",
+      "expected": "cancel, fresh local confirmation"
+    },
+    {
+      "id": "C31",
+      "initial": "bench active",
+      "event": "NC opened",
+      "expected": "stop priority, cancel lease"
+    },
+    {
+      "id": "C32",
+      "initial": "bench request",
+      "event": "motor not physically isolated/confirmation absent",
+      "expected": "deny"
+    },
+    {
+      "id": "C33",
+      "initial": "IMU calibration",
+      "event": "one orientation missing or motion",
+      "expected": "reject calibration"
+    },
+    {
+      "id": "C34",
+      "initial": "FFB cap record",
+      "event": "cap 55 and no approved evidence",
+      "expected": "reject"
+    },
+    {
+      "id": "C35",
+      "initial": "station passive",
+      "event": "Enter held across steps",
+      "expected": "only first fresh edge accepted"
+    },
+    {
+      "id": "C36",
+      "initial": "passive calibration",
+      "event": "new nonrepairable fault",
+      "expected": "abort and overlay fault"
+    },
+    {
+      "id": "C37",
+      "initial": "vehicle service",
+      "event": "ESC active brake without no-reverse qualification",
+      "expected": "reject, NEUTRAL_ONLY"
+    },
+    {
+      "id": "C38",
+      "initial": "first boot",
+      "event": "calibration saved but other safety conditions missing",
+      "expected": "remain not armable, FFB OFF"
+    }
+  ],
+  "checks": 53
+}
