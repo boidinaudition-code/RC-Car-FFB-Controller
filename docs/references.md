@@ -17,3 +17,10 @@
 | [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) | Ports USB et alimentation Pi 3. |
 
 Les fiches techniques ne valident pas une intégration complète. Le Rustler existe en plusieurs versions, la vidéo Instagram exacte n'a pas été vérifiée, le protocole FFB natif S3 reste à implémenter. Les gains, fréquences et latences sont des objectifs initiaux, pas des résultats mesurés. Prix BOM = enveloppes indicatives non devis, hors livraison. Total A avec réemploi Pi et son alim, hors options : 58–99 EUR (les lignes 04 à 13). B remplace passerelle et câble par carte host : 70–124 EUR, hors alimentation S3 et options. Aucun achat.
+
+## Extension CYD v0.2
+- [Brochage CYD communautaire](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/PINS.md), GPIO22/27 et variantes.
+- [Guide CYD](https://randomnerdtutorials.com/esp32-cheap-yellow-display-cyd-pinout-esp32-2432s028r/).
+- [Dimensions CYD](https://www.tinytronics.nl/en/development-boards/microcontroller-boards/with-wi-fi/jingcai-esp32-2432s028r-2.8-inch-tft-lcd-display-320-240-pixels-with-resistive-touchscreen-esp32), 86x50 mm nominal.
+- [Guide S3 USB OTG](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-usb-otg/user_guide.html), VBUS et extended pins.
+- [DFGT mapping indicatif](https://docs.librecorsa.org/porting/wheel-hardware/), relever les événements réels.

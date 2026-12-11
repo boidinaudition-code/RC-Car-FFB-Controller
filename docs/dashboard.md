@@ -1,0 +1,68 @@
+# Tableau de bord CYD — conception v0.2
+
+## Objectif
+Combiné d'instrumentation 2,8 pouces fixé à la base immobile du Driving Force GT. ESP32-2432S028 déjà possédé. Le poste final reste autonome : volant, pédales, alimentation d'origine, boîtier CYD + ESP32-S3, alimentation 5 V indépendante. La vidéo Caddx est hors périmètre.
+
+## Répartition
+Le CYD (ESP32 classique + TFT 320x240) n'a pas d'USB host natif. Il ne pilote ni la voiture ni le moteur du volant. Le S3 gère le DFGT, FFB, radio, états de sécurité et paramètres persistants. Le CYD est une IHM déportée câblée. Pas de deuxième radio Wi-Fi : désactiver Wi-Fi/BLE du CYD. Le Pi Linux reste le banc de référence et peut piloter le CYD via son port USB-série (câble data, identifier /dev/serial/by-id si disponible, sinon chemin USB stable). Ne pas relier en même temps UART0 USB et un autre hôte. Sur Pi, vérifier budget courant USB et alimentation ; hub alimenté si nécessaire.
+
+```mermaid
+flowchart LR
+  P[Pédales] --> W[DFGT]
+  W <-->|USB axes boutons et FFB| S[S3 maître]
+  S <-->|UART 3,3 V| D[CYD écran]
+  S <-->|ESP-NOW chiffré| C[ESP32 Rustler]
+  C --> I[Servo ESC]
+  G[IMU] --> C
+  A[Bloc Logitech 24 V] --> W
+  B[Alimentation 5 V] --> S
+  B --> D
+```
+
+## Liaison locale S3 - CYD
+UART 115200 8N1, fils courts (<30 cm cible), TX/RX croisés et masse. Sur S3-USB-OTG, GPIO26 (FREE_4) TX et GPIO47 (FREE_5) RX, à confirmer physiquement sur la révision. Sur CYD, CN1 GPIO22 RX et GPIO27 TX (si GPIO22 non routé sur CN1, utiliser P3 GPIO22 après mesure de continuité). Vérifier que les deux broches sont libres sur la variante. Ne pas utiliser GPIO21 rétroéclairage ni GPIO35 en sortie. Résistances série 220–330 ohms facultatives, aucune tension 5 V sur GPIO. Ne pas connecter le 3V3 entre cartes. UART1 ou UART2 remappé, pas UART0 de debug/flash. Si Pi, utiliser le bridge USB-série du CYD au lieu de ce câblage, pas les deux en même temps.
+Alimentation : source 5 V régulée 2–3 A partagée via distribution USB protégée, chaque branche dédiée. S3-USB-OTG : alimentation via USB_DEV (Type-A mâle, adaptateur/rallonge conforme), DEV_VBUS_EN=1, BOOST_EN=0, LIMIT_EN=1, USB_SEL=1 (host), batterie OFF, vérifier 5 V et limite 500 mA au port HOST, et courant réel DFGT. Le micro-USB debug seul n'alimente pas VBUS host. Respecter guide de la révision, pas de double alimentation. CYD 5 V via son connecteur USB ou VIN 5 V confirmé, jamais via CN1 3V3. Pas de 24 V dans le boîtier, alimentation originale intacte. Tester brownouts avec volant actif et écran à pleine luminosité. Sur le banc, programmer avec source unique.
+
+## UX 320x240 paysage
+Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquement état prêt/actif, rouge défaut/stop, ambre avertissement. Pas d'animation bloquante ni de texte minuscule. Écran non tactile en conduite ; tactile optionnel uniquement désarmé. Afficher des valeurs réellement mesurées, pas de fausse vitesse.
+
+### Page conduite (écran par défaut)
+- Bandeau 24 px : état véhicule DISARMED/ARMED/FAILSAFE, liaison, FFB actif/off.
+- Zone centrale : gain FFB utilisateur 0–100 % (fraction du plafond de couple calibré, pas du moteur), profil actif, barre de force signée instantanée séparée.
+- Bas : barres accélérateur et frein, direction signée, qualité radio (RSSI/âge télémétrie). Batterie affichée en V uniquement si mesurée ; sinon « -- V ». Pas de compteur km/h tant que vitesse non mesurée.
+- Défaut : bandeau persistant STOP/LIAISON PERDUE, données périmées grisées, couple 0 demandé par maître. Démarrage CYD sans maître : « STATION INDISPONIBLE », aucun faux ARMED.
+- Option page télémétrie : ay en m/s², lacet deg/s, pertes, RTT estimé à partir d'écho, tension, état IMU et PWM. Unités lisibles.
+
+### Menu réglages
+Gain global, recentrage, amortissement, effort latéral, lacet, bosses, profil, luminosité. Paramètres sensibles (plage volant, limites servo, calibration pédales, plafond couple, limite accélération) accessibles uniquement désarmé, moteur déconnecté pour calibration des sorties. Les valeurs 0–100 % règlent chaque coefficient dans une plage validée, jamais au-delà des plafonds du maître. Pas de réglage qui puisse supprimer le deadman ni le failsafe.
+Profils initiaux : SOFT 30 %, ROUTE 50 %, TERRE 40 % (exemples relatifs, pas essais). Modifier un profil uniquement à l'arrêt désarmé ; réduction rapide du gain et FFB OFF toujours autorisées, augmentation/édition détaillée seulement désarmé dans les premières versions.
+Plafond initial Umax=0.05 sur banc, ensuite au maximum 0.15 après validation (cf. force-feedback.md). u_out borné par Umax * gain/100, avec arrêt immédiat prioritaire ; 100 % signifie plafond validé et non moteur pleine puissance. Gain initial 30 %. Réduction immédiate si la nouvelle limite est plus basse, montée lissée.
+
+## Commandes DFGT (affectations proposées)
+- Molette rouge : +/- gain de 5 points sur page conduite ; dans menu : sélectionner valeur, selon mode.
+- Bouton au centre de la molette (Enter) : ouvrir menu / valider.
+- Croix directionnelle : haut/bas sélection, gauche/droite modification, gauche ou bouton retour dédié pour quitter selon page.
+- Bouton dédié STOP (à choisir après evtest), toujours prioritaire. Un bouton distinct maintenu = deadman. ARM volontaire distinct, avec neutre et conditions du protocole existant.
+- Le maître interprète les rapports HID, pas le CYD. Ne pas supposer codes ou sens des boutons ; capturer appui/relâchement, événements molette (impulsions), D-pad hat/ABS ou boutons, mode natif. Limiter répétitions, ne pas avaler STOP/deadman dans un menu. En conduite active, empêcher toute hausse du gain et ne pas ouvrir de menu profond. Pas de changement de mode marche arrière depuis écran.
+- Réglage en cours affiché seulement après confirmation du maître, pas de valeurs fantômes.
+
+## Contrat local (distinct du protocole ESP-NOW)
+COBS + CRC16-CCITT-FALSE (même variante que protocol.md), little endian. Trame décodée <=128 octets, en-tête : magic 0x4442 (u16), version 1 (u8), type (u8), sequence (u32), len (u16), payload, CRC (u16). Chaque sens séquence indépendante, compteur wrap, session d'interface renouvelée sur HELLO. Rejeter longueur, CRC, version et champs invalides. Files depth=1 pour snapshots ; file bornée pour événements. Jamais de blocage boucle commande/FFB sur l'écran.
+- 0x01 HELLO CYD->maître : boot_id u32 ; maître réinitialise état UI.
+- 0x02 SNAPSHOT maître->CYD 10–20 Hz : boot_id maître u32, state u8, fault u8, page u8, selection u8, gain_pct u8, profile_id u8, ffb_permille i16, steering i16, accel u16, brake u16, battery_mv u16 (0xffff absent), ay_cms2 i16, yaw_ddeg_s i16, rssi i8 (-128 absent), flags u8 (bit0 USB OK, bit1 radio OK, bit2 IMU OK, bit3 FFB actif), telemetry_age_ms u16, rtt_ms u16 (0xffff inconnu), param_revision u32. Snapshot complet, pas delta ; valeurs absentes signalées par flags.
+- 0x03 UI_CONFIG maître->CYD : param_revision u32, recentrage/amortissement/latéral/lacet/bosses u8 chacun (0–100 relatif), luminosité u8, mode écran u8 ; émis à HELLO et sur modification.
+- 0x04 UI_STATUS CYD->maître : boot_id u32, dernière séquence snapshot u32, fault u8 ; heartbeat 5 Hz. V1 pas de commandes venant du tactile, uniquement navigation depuis volant ; une future requête tactile devra être validée par maître désarmé.
+- Si snapshot absent >500 ms : afficher écran indisponible. Si heartbeat absent >1 s : maître coupe FFB, désarme et demande STOP pour la version intégrée ; pas de réarmement au retour. En version banc sans CYD, mode explicite bench sans IHM, uniquement désarmé au changement. Un CYD qui continue à envoyer heartbeat mais dont écran est bloqué n'est pas forcément détectable : watchdog de rendu, arrêt physique accessible.
+
+## Persistance
+NVS maître, profils versionnés et bornés, défauts prudents si CRC/version invalides. Enregistrer seulement validation explicite à l'arrêt ou temporisation de 2 s après réglage désarmé, pas à chaque cran. CYD garde seulement réglages locaux d'affichage éventuels ; pas d'ancienne configuration de couple faisant foi. Au boot, toujours DISARMED, couple 0, ne jamais reprendre automatiquement le roulage.
+
+## Implémentation future
+firmware/dashboard-cyd (PlatformIO Arduino, TFT_eSPI et rendu sprites partiels ou LVGL 9 avec buffers par lignes, choix après test mémoire ; pas de double framebuffer plein écran si RAM insuffisante). Driver ILI9341 ou ST7789 selon carte, rotation et couleurs vérifiées, code non bloquant. Rafraîchir chiffres et barres modifiés seulement. Priorité commandes/FFB/radio sur maître, IHM 10–20 Hz indépendante. Un prototype écran synthétique peut être développé avant validation USB FFB.
+
+## Sources
+- https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/PINS.md (broches et variantes)
+- https://randomnerdtutorials.com/esp32-cheap-yellow-display-cyd-pinout-esp32-2432s028r/
+- https://www.tinytronics.nl/en/development-boards/microcontroller-boards/with-wi-fi/jingcai-esp32-2432s028r-2.8-inch-tft-lcd-display-320-240-pixels-with-resistive-touchscreen-esp32 (dimensions nominales)
+- https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-usb-otg/user_guide.html (extended pins, VBUS)
+- https://docs.librecorsa.org/porting/wheel-hardware/ (indices de mappage DFGT, à confirmer localement)

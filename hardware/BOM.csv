@@ -18,3 +18,6 @@ id;phase;designation;reference;quantite;prix_min_unitaire_eur;prix_max_unitaire_
 17;Option;Capteur roue;Hall + aimant + support;1;4;10;V3;Mesure vitesse à calibrer;
 18;Option;Arrêt traction indépendant;Dispositif dimensionné courant ESC;1;;;À dimensionner;Aucune référence avant identification ESC et accu;
 19;Option;Alimentation station S3;USB 5 V stable et câble;1;5;12;Si absente;Vérifier puissance VBUS;
+20;A+B dashboard;Écran CYD;ESP32-2432S028;1;0;0;Possédé;Vérifier révision et pilote TFT;https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display
+21;A+B dashboard;Faisceau écran;PicoBlade 1.25 mm CN1/P3 + câble data selon phase;1;2;5;Acheter si absent;UART 3.3 V en B et USB série en A;
+22;A+B dashboard;Boîtier et support volant;PETG noir + inserts M3 + vis + patins TPU;1;3;8;Fabriquer;Cotes définitives après mesures;

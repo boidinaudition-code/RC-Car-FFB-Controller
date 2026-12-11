@@ -1,4 +1,4 @@
-# Architecture et décisions — v0.1
+# Architecture et décisions — v0.2
 
 ## Périmètre
 Entrées : direction, accélérateur, frein, boutons du Logitech DFGT ; télémétrie : accélérations et vitesse angulaire du Rustler ; sorties : servo, ESC, couple volant. Pas de modification mécanique du volant, pas de contrôle du VTX, pas de pilotage autonome.
@@ -30,5 +30,9 @@ IMU 208 Hz ; fusion/filtrage 100–200 Hz ; radio commandes 50 Hz et télémétr
 - firmware/gateway : USB série encadré et radio.
 - host/linux : calibration, contrôle, FFB, logs.
 - firmware/station-s3 : backend USB natif, modèle FFB partagé.
+- firmware/dashboard-cyd : interface graphique et lien UART (voir dashboard.md).
 - tests : simulateur de télémétrie et tests sans matériel.
 Aucun firmware livré ni test exécuté à cette étape.
+
+## Tableau de bord intégré
+Le CYD possédé est une IHM câblée indépendante (USB-série Linux, UART remappé en autonome). Les événements des boutons Logitech sont interprétés par le maître ; le CYD affiche les états confirmés. Le maître conserve les plafonds de couple, la sécurité, les profils et les boucles critiques. Voir [dashboard.md](dashboard.md) et [boîtier](../hardware/enclosure/README.md).

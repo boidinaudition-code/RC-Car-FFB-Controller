@@ -35,3 +35,10 @@ Aucun test matériel exécuté. Cocher uniquement après preuve et consigner ver
 
 ## M6 — options
 Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant direction, retour radio classique, boîtier résistant aux projections, profils asphalte/terre. Ces améliorations ne sont pas des prérequis V1.
+
+## M7 — tableau de bord (peut commencer avant M5 avec Pi)
+- [ ] Identifier révision CYD, driver et rotation ; tester affichage 320x240, couleurs, lisibilité, mémoire, 10–20 Hz sans saccade, luminosité.
+- [ ] Vérifier UART/pins ou USB série, alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
+- [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, deadman et STOP). Contrôler que STOP/deadman restent prioritaires sur toutes les pages.
+- [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse interdite armé, baisse immédiate, profil persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
+- [ ] Boîtier : gabarit puis coupon puis intégration, jeu couronne/mains/palettes, fixation, chauffe, accès câbles, radio. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
