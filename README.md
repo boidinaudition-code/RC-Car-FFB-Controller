@@ -35,6 +35,7 @@ flowchart LR
 | [Protocole et firmware](docs/protocol.md) | Contrats de messages, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Cahier des charges et mesures nécessaires |
+| [Photos de référence Logitech DFGT](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
 | [BOM](hardware/BOM.csv) | Nomenclature et budget indicatif en euros |
 | [Plan de validation](docs/test-plan.md) | Essais progressifs et critères d'acceptation |
 | [Sources](docs/references.md) | Références techniques et points non confirmés |

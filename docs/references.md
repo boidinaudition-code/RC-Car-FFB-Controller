@@ -24,3 +24,6 @@ Les fiches techniques ne valident pas une intégration complète. Le Rustler exi
 - [Dimensions CYD](https://www.tinytronics.nl/en/development-boards/microcontroller-boards/with-wi-fi/jingcai-esp32-2432s028r-2.8-inch-tft-lcd-display-320-240-pixels-with-resistive-touchscreen-esp32), 86x50 mm nominal.
 - [Guide S3 USB OTG](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-usb-otg/user_guide.html), VBUS et extended pins.
 - [DFGT mapping indicatif](https://docs.librecorsa.org/porting/wheel-hardware/), relever les événements réels.
+
+## Références mécaniques DFGT
+Voir [dossier photographique](../hardware/enclosure/references/README.md), incluant photos Wikimedia Commons avec licences et crédits, vues complémentaires externes, fiche Logitech et références CAO non validées.

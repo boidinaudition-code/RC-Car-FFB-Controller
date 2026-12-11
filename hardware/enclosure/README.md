@@ -21,3 +21,6 @@ Photo de face (volant droit, à hauteur des yeux), profil gauche/droit, dessus b
 4. Impression boîtier complet, vérifier montage PCB, accès USB/stop, fils retenus et ventilation.
 5. Contrôler température et stabilité après 30 min sur banc, vibrations et réception radio ; vérifier absence d'interférence.
 6. Seulement après validation produire STEP/STL final et BOM visserie exacte. Aucun fichier CAO ajusté au DFGT réel n'est prétendu disponible à cette étape.
+
+## Documentation visuelle et adaptation DFGT
+Consulter le [dossier photographique du Logitech Driving Force GT E-X5C19](references/README.md) : photos de face, arrière et dessus, fiche technique, crédits, sources de CAO potentielles. La couronne nominale de 11 pouces sert seulement de repère visuel. Le capot est asymétrique et possède des aérations multiples ; privilégier un support en pont, centré sur l'axe du volant, avec pieds réglables et retenue démontable ou un ancrage indépendant au bureau. Ne pas prendre appui sur les molettes de serrage ni masquer les fentes. Les photos remplacent la collecte initiale de vues par l'utilisateur, pas la validation des jeux et dimensions par gabarit. Voir les contraintes du dossier photographique.
