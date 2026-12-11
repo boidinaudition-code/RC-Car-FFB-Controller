@@ -44,12 +44,19 @@
     }
   },
   "audit_corrections": {
-    "status": "correction_branch_preflight_pending",
+    "status": "correction_reference_checks_pass_previous_head_final_head_pending",
     "base_commit": "d93afd2bcc261a04557711b2eb96b88333a1aba5",
     "base_main_run": "https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/runs/48878327387",
-    "policy_cases": 71,
+    "policy_cases": 78,
     "semantic_negative_mutations": 16,
     "parameter_behavioral_cases": 27,
-    "limitations": "Prior results are historical; new CI result must be verified by SHA. 69 native safety and 24 native/HIL oracles not executed on production."
+    "limitations": "Prior results are historical; new CI result must be verified by SHA. 69 native safety and 24 native/HIL oracles not executed on production.",
+    "reference_preflight": {
+      "commit": "7d658dedd9aef6eac1329e51a6e3ccfe93b9e04d",
+      "run_id": 48882233524,
+      "url": "https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/runs/48882233524",
+      "status": "all substantive test steps observed successful; final job completion to verify"
+    },
+    "limits": "No firmware or HIL. 69 base safety and 24 native/HIL oracles are inventoried, not executed on production. Verify final PR head in Actions; independent review required."
   }
 }

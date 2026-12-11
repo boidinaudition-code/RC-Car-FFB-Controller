@@ -28,3 +28,7 @@ Candidat à étudier, pas une commande d'achat : indicateur visible du poste, in
 Préflight sur PR et main ; résultat lié au SHA dans GitHub Actions. Les 41 vecteurs de base restent inchangés, tests négatifs supplémentaires dérivés avec CRC/COBS valides. Les oracles de paramètres sont séparés en 89 numériques et 27 comportementaux abstraits. Les 69 oracles de sécurité de base et 24 oracles natifs/HIL v4 restent à exécuter contre composants de production (DEV-04/20/21). La référence système historique v3 n'est pas une simulation intégrée v4. Ne pas déclarer ces essais PASS sur la seule base de l'inventaire. Les anciens fixtures et maquettes sont conservés à leur chemin pour reproductibilité ; les distinguer explicitement des contrats actifs.
 
 La CI doit être verte au SHA retenu, et la revue indépendante DEV-02 doit être achevée avant S1. Aucun résultat matériel revendiqué.
+
+## Références supplémentaires
+
+`tools/reference/system_v4_reference.mjs` éprouve conjointement la politique v4 et un modèle abstrait de séquence/ACK/échéance radio, y compris priorité de l'expiration, tuple ancien, ACK répété, STOP sans ACK et retour CYD. Il ne couvre pas le transport complet, l'entropie, les callbacks ou le handshake réel. Le scénario de clôture du marqueur sépare commit de préférence et effacement relu ; une coupure intermédiaire laisse le verrou.

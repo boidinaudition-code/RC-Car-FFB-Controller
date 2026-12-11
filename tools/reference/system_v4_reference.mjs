@@ -4,14 +4,16 @@ import {evaluate} from './v4_policy_reference.mjs';
 const elapsed=(now,then)=>(now-then)>>>0;
 const newer=(a,b)=>{let d=elapsed(a,b);return d>0&&d<=0x7fffffff;};
 class Link {
- constructor(tuple){this.tuple=tuple;this.seq=0;this.ack=0;this.rx=0;this.progress=0;this.history=new Map();}
+ constructor(tuple){this.active=true;this.tuple=tuple;this.seq=0;this.ack=0;this.rx=0;this.progress=0;this.history=new Map();}
  tx(seq,t){this.history.set(seq,t);if(this.history.size>64)this.history.delete(this.history.keys().next().value);}
  accept(p,t,max,allowStop=false){
+  if(!this.active)return false;
+  if(this.expired(t,max,!allowStop)){this.active=false;return false;}
   if(p.version!==4||p.tuple!==this.tuple||!p.valid||!newer(p.seq,this.seq))return false;
   const exceptional=allowStop&&(p.stop||p.disarm);
   const known=this.history.has(p.ack)&&elapsed(t,this.history.get(p.ack))<max&&(p.ack===this.ack||newer(p.ack,this.ack));
   if(!exceptional&&!known)return false;
-  this.seq=p.seq;if(known){if(p.ack!==this.ack)this.progress=t;this.ack=p.ack;}this.rx=t;return true;
+  this.seq=p.seq;if(known){if(p.ack!==this.ack)this.progress=t;this.ack=p.ack;}this.rx=t;if(exceptional)this.active=false;return true;
  }
  expired(t,max,progress=false){return elapsed(t,this.rx)>=max||progress&&elapsed(t,this.progress)>=max;}
 }
@@ -21,11 +23,11 @@ function nominal(){let s=new Link('new'),v=new Link('new');s.tx(1,0);v.tx(1,0);e
 {
  const {s,v}=nominal();for(const extra of [{version:3},{tuple:'old'},{valid:false}])eq(v.accept(frame(3,1,extra),30,120,true),false,'invalid command');
  eq(v.rx,20,'no timer refresh');eq(v.accept(frame(2,1),30,120,true),false,'duplicate');
- eq(v.accept(frame(3,99),30,120,true),false,'unknown ack');eq(v.accept(frame(3,1),120,120,true),false,'ACK deadline inclusive');eq(v.expired(139,120),false,'before command timeout');eq(v.expired(140,120),true,'command timeout inclusive');
+ eq(v.accept(frame(3,99),30,120,true),false,'unknown ack');eq(v.accept(frame(3,1),120,120,true),false,'ACK deadline inclusive');eq(v.expired(139,120),false,'before command timeout');eq(v.expired(140,120),true,'command timeout inclusive');v.tx(2,130);eq(v.accept(frame(3,2),140,120,true),false,'fresh data cannot defeat expired deadline');eq(v.active,false,'session invalidated');
  eq(s.accept(frame(2,1),100,150),true,'repeat ACK fresh');eq(s.progress,20,'no ACK progress refresh');eq(s.expired(170,150,true),true,'ACK progress deadline');
 }
 {
- const {v}=nominal();eq(v.accept(frame(3,0,{stop:true}),120,120,true),true,'STOP with missing ACK');eq(v.accept(frame(4,0,{stop:true,tuple:'old'}),121,120,true),false,'old session STOP rejected');
+ const {v}=nominal();eq(v.accept(frame(3,0,{stop:true}),120,120,true),true,'STOP with missing ACK');eq(v.accept(frame(4,0,{stop:true,tuple:'old'}),121,120,true),false,'old session STOP rejected');eq(v.accept(frame(4,1),121,120,true),false,'no RUN after STOP in old session');
 }
 {
  const v=new Link('new');v.seq=0xffffffff;v.ack=0xffffffff;v.tx(0,0);eq(v.accept(frame(0,0),1,120,true),true,'wrap');eq(newer(0x80000000,0),false,'half-range not newer');eq(elapsed(4,0xfffffffe),6,'clock wrap');

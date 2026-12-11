@@ -71,3 +71,5 @@ node --input-type=module -e 'import fs from "node:fs"; import {buildSystem} from
 
 ## Complément v4
 Les 25 scénarios/56 assertions système v1 restent un socle historique de référence (config v3 figée), pas simulation de la nouvelle politique. DEV-20 doit ajouter et exécuter les oracles v4 (tests/fixtures/v4/behavior-v1.json) avec composants de production : transition, courbes, gain et profil qualifiés, préférence/marker/coupure/autosave, PS et indication, défaut combiné/retour CYD. Le modèle abstrait ne valide pas les mécanismes physiques. Référence mathématique v4 et transitions/permissions séparées dans tools/reference ; aucune affirmation de couverture complète de firmware.
+
+Le correctif audit ajoute [un banc abstrait v4](../tools/reference/system_v4_reference.mjs) : ACK/fraîcheur/tuple, délais inclusifs, priorité expiration, retour CYD et autorisation FFB après arrêt/coupure. Exécuter également audit_consistency.mjs. Ces modèles ne remplacent ni les 69 oracles natifs de base ni le harnais de production DEV-20.
