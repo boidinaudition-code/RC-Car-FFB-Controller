@@ -11,6 +11,10 @@ Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deu
 
 Conception mécanique approuvée par le propriétaire le 11/12/2026 : support fixe en U, boîtier compact 104 × 64 × 33,5 mm, passage d'antenne externe. Voir [CAO](../hardware/enclosure/v0.7/) et [roadmap mécanique](../hardware/enclosure/ROADMAP.md). Les portes physiques M8/M9 restent ouvertes ; vérifier câblage, ventilation, retenue positive et dégagement hors tension avant essais FFB avec boîtier monté. La validation numérique ne remplace ni DEV-08 ni DEV-21. Aucun changement de DAG, de 24 tickets, d'architecture électrique ni d'objectif logiciel.
 
+## Spécification ergonomique CYD
+
+Voir [UX v0.1 et critères d'acceptation](ui-preview.md) et [maquettes SVG](ui/cyd-wireframes.svg). DEV-02 fige les champs nécessaires et leur validité avant implémentation ; DEV-14 gère validation/annulation et NVS ; DEV-15 implémente la navigation au volant et les verrouillages ; DEV-16 rend les cinq pages, menu, édition et défaut ; DEV-17 garantit la fraîcheur des données et la santé du rendu ; DEV-21 vérifie lisibilité et réactivité sur le matériel réel. Aucun changement de DAG, de nombre de tickets ou de plafonds ; sensibilité direction, statistiques session et profils avancés restent des options hors MVP.
+
 ## Stack proposée (décision à confirmer par DEV-01)
 ESP-IDF stable compatible avec les deux cibles MCU et trois firmwares, C++17, FreeRTOS, CMake ; composant USB HID host Espressif sur S3, esp_lcd/TFT et éventuellement LVGL selon RAM et révision CYD, I2C LSM6DSOX, NVS, tests natifs CMake/CTest et CI GitHub. Épingler les versions exactes après preuve de compilation. Préférer composants natifs à trois frameworks divergents. [USB Host Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/usb_host.html) ; [exemple HID](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/hid). Références DFGT dans prior-art.md. Aucun code tiers importé sans vérifier droits et conserver notices ; choix de licence du dépôt laissé au propriétaire.
 
