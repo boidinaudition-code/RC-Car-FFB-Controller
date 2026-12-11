@@ -1,0 +1,1324 @@
+{
+  "schema_version": 1,
+  "contract_version": 2,
+  "status": "specified_not_executed",
+  "description": "Oracles synthétiques ; prerequisites=true signifie toutes conditions de santé, capacité, confirmation et validation locale remplies. validate teste type/grille/bornes sous conditions satisfaites, pas l'autorisation physique. Champs non spécifiés indifférents. ARMED-DOWN utilise cap initial 50. Pour PROFILE-ISOLATION seed provisoire, valeurs effets raffinées au point 7.",
+  "cases": [
+    {
+      "id": "P1-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 1,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P1-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 1,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P1-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 1,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P1-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 1,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P3-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 3,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P3-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 3,
+        "value": 20,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P3-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 3,
+        "value": 21,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P3-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 3,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P4-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 4,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P4-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 4,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P4-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 4,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P4-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 4,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P5-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 5,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P5-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 5,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P5-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 5,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P5-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 5,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P6-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 6,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P6-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 6,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P6-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 6,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P6-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 6,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P7-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 7,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P7-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 7,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P7-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 7,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P7-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 7,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P8-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 8,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P8-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 8,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P8-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 8,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P8-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 8,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P9-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 9,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P9-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 9,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P9-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 9,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P9-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 9,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P10-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 10,
+        "value": 180,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P10-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 10,
+        "value": 900,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P10-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 10,
+        "value": 901,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P10-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 10,
+        "value": 181,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P12-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 12,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "service"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P12-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 12,
+        "value": 150,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "service"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P12-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 12,
+        "value": 151,
+        "state": "DISARMED",
+        "prerequisites": true
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P12-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 12,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "service"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "ENUM-1",
+      "kind": "validate",
+      "input": {
+        "id": 2,
+        "value": 3,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "BOOL-1",
+      "kind": "validate",
+      "input": {
+        "id": 11,
+        "value": 2,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "UNKNOWN-ID",
+      "kind": "validate",
+      "input": {
+        "id": 99,
+        "value": 0,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "CAP-50-30",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 50,
+        "gain_pct": 30
+      },
+      "expected": {
+        "limit_permille": 15
+      }
+    },
+    {
+      "id": "CAP-150-30",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 150,
+        "gain_pct": 30
+      },
+      "expected": {
+        "limit_permille": 45
+      }
+    },
+    {
+      "id": "CAP-50-100",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 50,
+        "gain_pct": 100
+      },
+      "expected": {
+        "limit_permille": 50
+      }
+    },
+    {
+      "id": "CAP-150-100",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 150,
+        "gain_pct": 100
+      },
+      "expected": {
+        "limit_permille": 150
+      }
+    },
+    {
+      "id": "CAP-50-0",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 50,
+        "gain_pct": 0
+      },
+      "expected": {
+        "limit_permille": 0
+      }
+    },
+    {
+      "id": "CAP-0-100",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 0,
+        "gain_pct": 100
+      },
+      "expected": {
+        "limit_permille": 0
+      }
+    },
+    {
+      "id": "CAP-55-35",
+      "kind": "ffb_limit",
+      "input": {
+        "cap_permille": 55,
+        "gain_pct": 35
+      },
+      "expected": {
+        "limit_permille": 19
+      }
+    },
+    {
+      "id": "COEF-5-0",
+      "kind": "coefficient",
+      "input": {
+        "id": 5,
+        "pct": 0
+      },
+      "expected": {
+        "coefficient_millionths": 0
+      }
+    },
+    {
+      "id": "COEF-5-50",
+      "kind": "coefficient",
+      "input": {
+        "id": 5,
+        "pct": 50
+      },
+      "expected": {
+        "coefficient_millionths": 40000
+      }
+    },
+    {
+      "id": "COEF-5-100",
+      "kind": "coefficient",
+      "input": {
+        "id": 5,
+        "pct": 100
+      },
+      "expected": {
+        "coefficient_millionths": 80000
+      }
+    },
+    {
+      "id": "COEF-6-0",
+      "kind": "coefficient",
+      "input": {
+        "id": 6,
+        "pct": 0
+      },
+      "expected": {
+        "coefficient_millionths": 0
+      }
+    },
+    {
+      "id": "COEF-6-30",
+      "kind": "coefficient",
+      "input": {
+        "id": 6,
+        "pct": 30
+      },
+      "expected": {
+        "coefficient_millionths": 12000
+      }
+    },
+    {
+      "id": "COEF-6-100",
+      "kind": "coefficient",
+      "input": {
+        "id": 6,
+        "pct": 100
+      },
+      "expected": {
+        "coefficient_millionths": 40000
+      }
+    },
+    {
+      "id": "COEF-7-0",
+      "kind": "coefficient",
+      "input": {
+        "id": 7,
+        "pct": 0
+      },
+      "expected": {
+        "coefficient_millionths": 0
+      }
+    },
+    {
+      "id": "COEF-7-40",
+      "kind": "coefficient",
+      "input": {
+        "id": 7,
+        "pct": 40
+      },
+      "expected": {
+        "coefficient_millionths": 24000
+      }
+    },
+    {
+      "id": "COEF-7-100",
+      "kind": "coefficient",
+      "input": {
+        "id": 7,
+        "pct": 100
+      },
+      "expected": {
+        "coefficient_millionths": 60000
+      }
+    },
+    {
+      "id": "COEF-8-0",
+      "kind": "coefficient",
+      "input": {
+        "id": 8,
+        "pct": 0
+      },
+      "expected": {
+        "coefficient_millionths": 0
+      }
+    },
+    {
+      "id": "COEF-8-30",
+      "kind": "coefficient",
+      "input": {
+        "id": 8,
+        "pct": 30
+      },
+      "expected": {
+        "coefficient_millionths": 9000
+      }
+    },
+    {
+      "id": "COEF-8-100",
+      "kind": "coefficient",
+      "input": {
+        "id": 8,
+        "pct": 100
+      },
+      "expected": {
+        "coefficient_millionths": 30000
+      }
+    },
+    {
+      "id": "COEF-9-0",
+      "kind": "coefficient",
+      "input": {
+        "id": 9,
+        "pct": 0
+      },
+      "expected": {
+        "coefficient_millionths": 0
+      }
+    },
+    {
+      "id": "COEF-9-20",
+      "kind": "coefficient",
+      "input": {
+        "id": 9,
+        "pct": 20
+      },
+      "expected": {
+        "coefficient_millionths": 3000
+      }
+    },
+    {
+      "id": "COEF-9-100",
+      "kind": "coefficient",
+      "input": {
+        "id": 9,
+        "pct": 100
+      },
+      "expected": {
+        "coefficient_millionths": 15000
+      }
+    },
+    {
+      "id": "ACC-1000-20-20",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 1000,
+        "station_limit_pct": 20,
+        "local_cap_pct": 20
+      },
+      "expected": {
+        "station_permille": 200,
+        "car_max_permille": 200
+      }
+    },
+    {
+      "id": "ACC-1000-20-10",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 1000,
+        "station_limit_pct": 20,
+        "local_cap_pct": 10
+      },
+      "expected": {
+        "station_permille": 200,
+        "car_max_permille": 100
+      }
+    },
+    {
+      "id": "ACC-999-15-20",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 999,
+        "station_limit_pct": 15,
+        "local_cap_pct": 20
+      },
+      "expected": {
+        "station_permille": 149,
+        "car_max_permille": 149
+      }
+    },
+    {
+      "id": "ACC-1000-0-20",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 1000,
+        "station_limit_pct": 0,
+        "local_cap_pct": 20
+      },
+      "expected": {
+        "station_permille": 0,
+        "car_max_permille": 0
+      }
+    },
+    {
+      "id": "ACC-500-20-5",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 500,
+        "station_limit_pct": 20,
+        "local_cap_pct": 5
+      },
+      "expected": {
+        "station_permille": 100,
+        "car_max_permille": 50
+      }
+    },
+    {
+      "id": "ACC-0-20-20",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 0,
+        "station_limit_pct": 20,
+        "local_cap_pct": 20
+      },
+      "expected": {
+        "station_permille": 0,
+        "car_max_permille": 0
+      }
+    },
+    {
+      "id": "ROTARY-MIN",
+      "kind": "rotary",
+      "input": {
+        "id": 1,
+        "value": 0,
+        "delta": -3,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "value": 0,
+        "nvs_writes": 0
+      }
+    },
+    {
+      "id": "ROTARY-MAX",
+      "kind": "rotary",
+      "input": {
+        "id": 1,
+        "value": 95,
+        "delta": 10000,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "value": 100,
+        "nvs_writes": 0
+      }
+    },
+    {
+      "id": "ENUM-END",
+      "kind": "rotary",
+      "input": {
+        "id": 2,
+        "value": 2,
+        "delta": 1,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "value": 2
+      }
+    },
+    {
+      "id": "ARMED-DOWN",
+      "kind": "edit",
+      "input": {
+        "id": 1,
+        "previous": 30,
+        "candidate": 25,
+        "state": "ARMED",
+        "page": 1
+      },
+      "expected": {
+        "accepted": true,
+        "active": 25,
+        "dirty": true,
+        "nvs_writes": 0,
+        "limit_permille": 12
+      }
+    },
+    {
+      "id": "ARMED-UP",
+      "kind": "edit",
+      "input": {
+        "id": 1,
+        "previous": 30,
+        "candidate": 35,
+        "state": "ARMED",
+        "page": 1
+      },
+      "expected": {
+        "accepted": false,
+        "active": 30,
+        "reason": "NOT_DISARMED"
+      }
+    },
+    {
+      "id": "ARMED-EFFECT",
+      "kind": "edit",
+      "input": {
+        "id": 5,
+        "previous": 50,
+        "candidate": 45,
+        "state": "ARMED"
+      },
+      "expected": {
+        "accepted": false,
+        "active": 50
+      }
+    },
+    {
+      "id": "PENDING-EDIT",
+      "kind": "edit",
+      "input": {
+        "id": 4,
+        "previous": 80,
+        "candidate": 90,
+        "state": "ARM_PENDING"
+      },
+      "expected": {
+        "accepted": false,
+        "active": 80
+      }
+    },
+    {
+      "id": "CAP-NO-PROOF",
+      "kind": "edit",
+      "input": {
+        "id": 12,
+        "previous": 50,
+        "candidate": 55,
+        "state": "DISARMED",
+        "source": "service",
+        "validated_cap": false
+      },
+      "expected": {
+        "accepted": false,
+        "active": 50
+      }
+    },
+    {
+      "id": "CAP-NO-UI",
+      "kind": "edit",
+      "input": {
+        "id": 12,
+        "previous": 50,
+        "candidate": 45,
+        "state": "DISARMED",
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "active": 50
+      }
+    },
+    {
+      "id": "CAP-CLAMP",
+      "kind": "ffb_output",
+      "input": {
+        "prior_output_permille": 50,
+        "cap_permille": 50,
+        "gain_pct": 20
+      },
+      "expected": {
+        "abs_output_max_permille": 10,
+        "immediate": true
+      }
+    },
+    {
+      "id": "FFB-OFF",
+      "kind": "ffb_output",
+      "input": {
+        "prior_output_permille": 15,
+        "square_pressed": true
+      },
+      "expected": {
+        "output_permille": 0,
+        "locked": true,
+        "nvs_writes": 0
+      }
+    },
+    {
+      "id": "FFB-BOOT",
+      "kind": "boot",
+      "input": {
+        "saved_gain": 100,
+        "saved_cap": 50,
+        "record_valid": true
+      },
+      "expected": {
+        "ffb_enable": 0,
+        "run_allowed": false,
+        "output_permille": 0
+      }
+    },
+    {
+      "id": "FFB-ENABLE",
+      "kind": "edit",
+      "input": {
+        "id": 11,
+        "candidate": 1,
+        "state": "DISARMED",
+        "explicit_confirmation": true,
+        "healthy": true
+      },
+      "expected": {
+        "accepted": true,
+        "output_permille": 0,
+        "run_allowed": false,
+        "nvs_writes": 0
+      }
+    },
+    {
+      "id": "FFB-UNCONFIRMED",
+      "kind": "edit",
+      "input": {
+        "id": 11,
+        "candidate": 1,
+        "state": "DISARMED",
+        "explicit_confirmation": false,
+        "healthy": true
+      },
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "PROFILE-ISOLATION",
+      "kind": "profile_switch",
+      "input": {
+        "from": 0,
+        "to": 1,
+        "state": "DISARMED",
+        "dirty": false,
+        "accel_limit_pct": 10,
+        "ffb_cap_permille": 50,
+        "calibration_valid": true
+      },
+      "expected": {
+        "accel_limit_pct": 10,
+        "ffb_cap_permille": 50,
+        "calibration_valid": true,
+        "profile_id": 1
+      }
+    },
+    {
+      "id": "PROFILE-DIRTY",
+      "kind": "profile_switch",
+      "input": {
+        "from": 0,
+        "to": 1,
+        "state": "DISARMED",
+        "dirty": true,
+        "confirmed_resolution": false
+      },
+      "expected": {
+        "accepted": false,
+        "profile_id": 0
+      }
+    },
+    {
+      "id": "EDIT-CANCEL",
+      "kind": "edit_cancel",
+      "input": {
+        "id": 5,
+        "active": 50,
+        "candidate": 70,
+        "state": "DISARMED"
+      },
+      "expected": {
+        "active": 50,
+        "nvs_writes": 0
+      }
+    },
+    {
+      "id": "STOP-CANCEL",
+      "kind": "edit_cancel",
+      "input": {
+        "id": 1,
+        "active": 20,
+        "previous_saved": 50,
+        "stop": true
+      },
+      "expected": {
+        "active_max": 20,
+        "ffb_output_permille": 0,
+        "nvs_writes": 0
+      }
+    },
+    {
+      "id": "NVS-POWERLOSS",
+      "kind": "persist",
+      "input": {
+        "old_valid": true,
+        "new_committed": false,
+        "power_loss": true
+      },
+      "expected": {
+        "restore": "old_valid",
+        "run_allowed": false,
+        "ffb_enable": 0
+      }
+    },
+    {
+      "id": "NVS-BAD",
+      "kind": "boot",
+      "input": {
+        "valid_critical_record": false
+      },
+      "expected": {
+        "config_valid": false,
+        "arm_allowed": false,
+        "ffb_enable": 0
+      }
+    },
+    {
+      "id": "NVS-BUSY",
+      "kind": "persist",
+      "input": {
+        "commit_in_progress": true,
+        "arm_requested": true
+      },
+      "expected": {
+        "arm_allowed": false
+      }
+    },
+    {
+      "id": "NVS-CRANK",
+      "kind": "edit",
+      "input": {
+        "id": 5,
+        "previous": 50,
+        "candidate": 55,
+        "state": "DISARMED",
+        "commit": false
+      },
+      "expected": {
+        "nvs_writes": 0,
+        "active": 50
+      }
+    },
+    {
+      "id": "RANGE-UNSUPPORTED",
+      "kind": "edit",
+      "input": {
+        "id": 10,
+        "candidate": 390,
+        "state": "DISARMED",
+        "driver_range_supported": false
+      },
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "RANGE-CALIBRATE",
+      "kind": "range_change",
+      "input": {
+        "previous": 360,
+        "candidate": 540,
+        "state": "DISARMED",
+        "driver_range_supported": true
+      },
+      "expected": {
+        "wheel_calibration_valid": false,
+        "arm_allowed": false
+      }
+    },
+    {
+      "id": "BRIGHTNESS-ZERO",
+      "kind": "brightness",
+      "input": {
+        "pct": 0,
+        "qualified_min_duty": 20,
+        "qualified_max_duty": 200
+      },
+      "expected": {
+        "duty": 20,
+        "display_off": false
+      }
+    },
+    {
+      "id": "CAR-UNCALIBRATED",
+      "kind": "boot",
+      "input": {
+        "local_accel_cap_pct": null,
+        "esc_neutral_forward_limit_us": null
+      },
+      "expected": {
+        "arm_allowed": false,
+        "pwm_valid": false
+      }
+    },
+    {
+      "id": "RESET-ORDINARY",
+      "kind": "restore",
+      "input": {
+        "state": "DISARMED",
+        "explicit_confirmation": true,
+        "calibration_valid": true,
+        "ffb_cap_permille": 50,
+        "wheel_range_deg": 540
+      },
+      "expected": {
+        "calibration_valid": true,
+        "ffb_cap_permille": 50,
+        "wheel_range_deg": 540,
+        "ffb_enable": 0,
+        "run_allowed": false
+      }
+    }
+  ]
+}
