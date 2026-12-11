@@ -2,12 +2,12 @@
 
 Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
 
-**Statut : conception v0.6 — aucun montage ni firmware encore validé sur le matériel réel.**
+**Statut : architecture électrique/logicielle v0.6 ; CAO mécanique V0.7 approuvée pour prototypage — aucun montage ni firmware encore validé sur le matériel réel.**
 
 ## Architecture retenue
 
 - Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et DFGT Control restent des références ; pilote natif DFGT à valider.
-- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du DFGT, dans un boîtier imprimé 3D fixé sur la base immobile. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
+- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du DFGT, dans un boîtier imprimé 3D V0.7 sur support U fixe à deux appuis sur le capot immobile, retenu mécaniquement. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
 - Liaison locale bidirectionnelle ESP-NOW, avec arrêt sur perte de liaison. Vidéo indépendante, pas de flux vidéo sur ESP-NOW.
 - Volant et pédales conservés intacts, alimentation Logitech d'origine. Le gyro ne commande pas automatiquement le servo : il mesure le mouvement du châssis pour synthétiser le couple du volant.
 
@@ -36,7 +36,9 @@ flowchart LR
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
 | [Protocole et firmware](docs/protocol.md) | Contrats de messages, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
-| [Boîtier imprimé 3D](hardware/enclosure/README.md) | Cahier des charges et mesures nécessaires |
+| [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
+| [CAO V0.7](hardware/enclosure/v0.7/) | STEP, notice et rapport de validation numérique |
+| [Roadmap mécanique](hardware/enclosure/ROADMAP.md) | Avancement et portes de prototypage |
 | [Photos de référence Logitech DFGT](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
 | [BOM CSV](hardware/BOM.csv) | Nomenclature, références, vendeurs et liens d'achat |
 | [Guide d'achat](hardware/SHOPPING.md) | Liens directs, alternatives, petits composants et ordre de commande |
@@ -67,3 +69,13 @@ Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V a
 
 ## Développement
 Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets et dépendances Hermes sont conservés ; les spécifications matérielles des tickets sont actualisées. Commencer par preuve USB/FFB sur banc, sans voiture. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
+
+## CAO mécanique — V0.7
+
+**V0.7 — conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
+
+Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
+
+Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avant validation mécanique et électrique ; essais thermiques, vibratoires et RF encore à réaliser.
+
+[Ouvrir le dossier CAO](hardware/enclosure/v0.7/) · [Roadmap mécanique](hardware/enclosure/ROADMAP.md).

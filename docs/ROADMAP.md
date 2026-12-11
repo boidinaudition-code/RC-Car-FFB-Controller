@@ -7,6 +7,10 @@ Décision utilisateur du 11/12/2026 : aucun Raspberry Pi, aucune passerelle Linu
 ## Matériel de référence v0.6
 Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deux N16R8, station et véhicule ciblent esp32s3, CYD cible esp32. L'ancien matériel WROOM-32E et la carte S3-USB-OTG dédiée sont abandonnés. GPIO véhicule 8/9 I2C, 4/5 PWM, 6 arrêt, 7 LED, 10 buffer ; station 17/18 UART et 19/20 USB. Les portes matérielles DEV-08/21 valident VBUS, alimentation et cartes réelles. Batterie NiMH 7,2 V, MP1584EN ajustable réglé 5,00 V, fusible initial 1 A. Aucun changement de DAG ni d'objectif logiciel.
 
+## Coordination avec le boîtier V0.7
+
+Conception mécanique approuvée par le propriétaire le 11/12/2026 : support fixe en U, boîtier compact 104 × 64 × 33,5 mm, passage d'antenne externe. Voir [CAO](../hardware/enclosure/v0.7/) et [roadmap mécanique](../hardware/enclosure/ROADMAP.md). Les portes physiques M8/M9 restent ouvertes ; vérifier câblage, ventilation, retenue positive et dégagement hors tension avant essais FFB avec boîtier monté. La validation numérique ne remplace ni DEV-08 ni DEV-21. Aucun changement de DAG, de 24 tickets, d'architecture électrique ni d'objectif logiciel.
+
 ## Stack proposée (décision à confirmer par DEV-01)
 ESP-IDF stable compatible avec les deux cibles MCU et trois firmwares, C++17, FreeRTOS, CMake ; composant USB HID host Espressif sur S3, esp_lcd/TFT et éventuellement LVGL selon RAM et révision CYD, I2C LSM6DSOX, NVS, tests natifs CMake/CTest et CI GitHub. Épingler les versions exactes après preuve de compilation. Préférer composants natifs à trois frameworks divergents. [USB Host Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/usb_host.html) ; [exemple HID](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/hid). Références DFGT dans prior-art.md. Aucun code tiers importé sans vérifier droits et conserver notices ; choix de licence du dépôt laissé au propriétaire.
 

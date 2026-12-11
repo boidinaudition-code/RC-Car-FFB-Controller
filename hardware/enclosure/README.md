@@ -1,3 +1,26 @@
+# Boîtier combiné d'instrumentation — V0.7
+
+**V0.7 — conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
+
+Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
+
+- [CAO, fichiers STEP et notice détaillée](v0.7/README.md)
+- [Roadmap mécanique actualisée](ROADMAP.md)
+- [Contrôles numériques](v0.7/validation.json)
+- [Historique V0.2](ROADMAP_V02.md)
+- [Photos de référence](references/README.md)
+
+## Validation restante
+
+Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avant validation mécanique et électrique ; essais thermiques, vibratoires et RF encore à réaliser.
+
+L'utilisateur n'a pas à fournir de relevé dimensionnel pour la conception numérique ; l'ajustement et la sécurité doivent néanmoins être contrôlés sur le prototype réel. L'ancienne proposition de support réglable ou de pied de bureau n'est plus la conception retenue.
+
+## Cahier des charges historique (supplanté sur les choix de géométrie par V0.7)
+
+<details>
+<summary>Consulter les exigences initiales</summary>
+
 # Boîtier combiné d'instrumentation — cahier des charges mécanique
 
 Concept v0.2, pas de STL/STEP validé. Imprimante 3D disponible. Fixer à la coque immobile de la base du Driving Force GT, jamais sur couronne, moyeu ou pièces tournantes. Position en arrière du sommet de la couronne, écran visible à la position de conduite et hors trajectoire des mains/palettes. Ne pas obstruer les aérations ni les pinces de bureau ; ne pas percer la base.
@@ -26,3 +49,6 @@ Photo de face (volant droit, à hauteur des yeux), profil gauche/droit, dessus b
 Consulter le [dossier photographique du Logitech Driving Force GT E-X5C19](references/README.md) : photos de face, arrière et dessus, fiche technique, crédits, sources de CAO potentielles. La couronne nominale de 11 pouces sert seulement de repère visuel. Le capot est asymétrique et possède des aérations multiples ; privilégier un support en pont, centré sur l'axe du volant, avec pieds réglables et retenue démontable ou un ancrage indépendant au bureau. Ne pas prendre appui sur les molettes de serrage ni masquer les fentes. Les photos remplacent la collecte initiale de vues par l'utilisateur, pas la validation des jeux et dimensions par gabarit. Voir les contraintes du dossier photographique.
 
 Révision v0.5 : prévoir accès aux deux USB-C, espace pour adaptateur OTG et rayon de courbure du câble Logitech. Relever dimensions réelles du PCB, des fiches et des headers avant CAO. Aucun dimensionnement ancien de la carte USB-OTG dédiée ne fait foi. Voir ../BOARD_PROFILE.md.
+
+
+</details>

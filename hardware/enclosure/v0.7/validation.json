@@ -1,0 +1,250 @@
+{
+  "assumptions": "Approximate Logitech model; nominal electronics and connector envelopes; no physical validation.",
+  "position_fixed": {
+    "Y0_mm": 92,
+    "Z0_mm": 150,
+    "screen_tilt_from_vertical_deg": 20
+  },
+  "pieces": {
+    "01_coque_compacte": {
+      "solides": 1,
+      "valide": true,
+      "dimensions_mm": [
+        104.0,
+        64.0,
+        30.7
+      ],
+      "volume_mm3": 38740.68
+    },
+    "02_facade_casquette": {
+      "solides": 1,
+      "valide": true,
+      "dimensions_mm": [
+        104.0,
+        64.0,
+        7.8
+      ],
+      "volume_mm3": 11496.12
+    },
+    "03_support_U_fixe": {
+      "solides": 1,
+      "valide": true,
+      "dimensions_mm": [
+        89.0,
+        24.5,
+        17.146
+      ],
+      "volume_mm3": 11729.93
+    },
+    "05_patin_TPU_G": {
+      "solides": 1,
+      "valide": true,
+      "dimensions_mm": [
+        20.0,
+        18.0,
+        3.0
+      ],
+      "volume_mm3": 1056.82
+    },
+    "05_patin_TPU_D": {
+      "solides": 1,
+      "valide": true,
+      "dimensions_mm": [
+        20.0,
+        18.0,
+        3.0
+      ],
+      "volume_mm3": 1056.82
+    }
+  },
+  "intersections_local_mm3": {
+    "01_coque_compacte / REF_CYD_PCB": 0,
+    "01_coque_compacte / REF_CYD_DOS": 0,
+    "01_coque_compacte / REF_ECRAN": 0,
+    "01_coque_compacte / REF_S3_PCB": 0,
+    "01_coque_compacte / REF_S3_COMPOSANTS": 0,
+    "01_coque_compacte / REF_FICHE_SOUPLE": 0,
+    "01_coque_compacte / REF_CONNECTEUR_SMA": 0,
+    "01_coque_compacte / REF_AMORCE_COAX": 0,
+    "01_coque_compacte / REF_ANTENNE_INDICATIVE": 0,
+    "02_facade_casquette / REF_CYD_PCB": 0,
+    "02_facade_casquette / REF_CYD_DOS": 0,
+    "02_facade_casquette / REF_ECRAN": 0,
+    "02_facade_casquette / REF_S3_PCB": 0,
+    "02_facade_casquette / REF_S3_COMPOSANTS": 0,
+    "02_facade_casquette / REF_FICHE_SOUPLE": 0,
+    "02_facade_casquette / REF_CONNECTEUR_SMA": 0,
+    "02_facade_casquette / REF_AMORCE_COAX": 0,
+    "02_facade_casquette / REF_ANTENNE_INDICATIVE": 0,
+    "coque / facade": 0
+  },
+  "intersections_world_mm3": {
+    "01_coque_compacte / 02_facade_casquette": 0,
+    "01_coque_compacte / 03_support_U_fixe": 0,
+    "01_coque_compacte / 05_patin_TPU_G": 0,
+    "01_coque_compacte / 05_patin_TPU_D": 0,
+    "02_facade_casquette / 03_support_U_fixe": 0,
+    "02_facade_casquette / 05_patin_TPU_G": 0,
+    "02_facade_casquette / 05_patin_TPU_D": 0,
+    "03_support_U_fixe / 05_patin_TPU_G": 0,
+    "03_support_U_fixe / 05_patin_TPU_D": 0,
+    "05_patin_TPU_G / 05_patin_TPU_D": 0,
+    "01_coque_compacte / DFGT": 0,
+    "02_facade_casquette / DFGT": 0,
+    "03_support_U_fixe / DFGT": 0,
+    "05_patin_TPU_G / DFGT": 0,
+    "05_patin_TPU_D / DFGT": 0,
+    "REF_CYD_PCB / DFGT": 0,
+    "REF_CYD_DOS / DFGT": 0,
+    "REF_ECRAN / DFGT": 0,
+    "REF_S3_PCB / DFGT": 0,
+    "REF_S3_COMPOSANTS / DFGT": 0,
+    "REF_FICHE_SOUPLE / DFGT": 0,
+    "REF_CONNECTEUR_SMA / DFGT": 0,
+    "REF_AMORCE_COAX / DFGT": 0,
+    "REF_ANTENNE_INDICATIVE / DFGT": 0,
+    "REF_CYD_PCB / 03_support_U_fixe": 0,
+    "REF_CYD_PCB / 05_patin_TPU_G": 0,
+    "REF_CYD_PCB / 05_patin_TPU_D": 0,
+    "REF_CYD_DOS / 03_support_U_fixe": 0,
+    "REF_CYD_DOS / 05_patin_TPU_G": 0,
+    "REF_CYD_DOS / 05_patin_TPU_D": 0,
+    "REF_ECRAN / 03_support_U_fixe": 0,
+    "REF_ECRAN / 05_patin_TPU_G": 0,
+    "REF_ECRAN / 05_patin_TPU_D": 0,
+    "REF_S3_PCB / 03_support_U_fixe": 0,
+    "REF_S3_PCB / 05_patin_TPU_G": 0,
+    "REF_S3_PCB / 05_patin_TPU_D": 0,
+    "REF_S3_COMPOSANTS / 03_support_U_fixe": 0,
+    "REF_S3_COMPOSANTS / 05_patin_TPU_G": 0,
+    "REF_S3_COMPOSANTS / 05_patin_TPU_D": 0,
+    "REF_FICHE_SOUPLE / 03_support_U_fixe": 0,
+    "REF_FICHE_SOUPLE / 05_patin_TPU_G": 0,
+    "REF_FICHE_SOUPLE / 05_patin_TPU_D": 0,
+    "REF_CONNECTEUR_SMA / 03_support_U_fixe": 0,
+    "REF_CONNECTEUR_SMA / 05_patin_TPU_G": 0,
+    "REF_CONNECTEUR_SMA / 05_patin_TPU_D": 0,
+    "REF_AMORCE_COAX / 03_support_U_fixe": 0,
+    "REF_AMORCE_COAX / 05_patin_TPU_G": 0,
+    "REF_AMORCE_COAX / 05_patin_TPU_D": 0,
+    "REF_ANTENNE_INDICATIVE / 03_support_U_fixe": 0,
+    "REF_ANTENNE_INDICATIVE / 05_patin_TPU_G": 0,
+    "REF_ANTENNE_INDICATIVE / 05_patin_TPU_D": 0
+  },
+  "clearance_mm": {
+    "01_coque_compacte / DFGT": 10.58,
+    "02_facade_casquette / DFGT": 18.43,
+    "03_support_U_fixe / DFGT": 3.0,
+    "05_patin_TPU_G / DFGT": 0.0,
+    "05_patin_TPU_D / DFGT": 0.0,
+    "REF_CYD_PCB / DFGT": 23.092,
+    "REF_CYD_DOS / DFGT": 29.429,
+    "REF_ECRAN / DFGT": 26.459,
+    "REF_S3_PCB / DFGT": 27.067,
+    "REF_S3_COMPOSANTS / DFGT": 29.494,
+    "REF_FICHE_SOUPLE / DFGT": 31.843,
+    "REF_CONNECTEUR_SMA / DFGT": 11.906,
+    "REF_AMORCE_COAX / DFGT": 19.003,
+    "REF_ANTENNE_INDICATIVE / DFGT": 6.643,
+    "REF_CONNECTEUR_SMA / support": 1.231,
+    "REF_AMORCE_COAX / support": 8.346,
+    "REF_ANTENNE_INDICATIVE / support": 2.996
+  },
+  "visibility": {
+    "300": 9,
+    "350": 9,
+    "400": 9,
+    "450": 9
+  },
+  "distance_min_enveloppe_tournante_mm": {
+    "01_coque_compacte": 61.646,
+    "02_facade_casquette": 54.582,
+    "03_support_U_fixe": 90.276,
+    "05_patin_TPU_G": 92.371,
+    "05_patin_TPU_D": 92.371,
+    "REF_CYD_PCB": 66.413,
+    "REF_CYD_DOS": 70.283,
+    "REF_ECRAN": 64.263,
+    "REF_S3_PCB": 87.066,
+    "REF_S3_COMPOSANTS": 78.849,
+    "REF_FICHE_SOUPLE": 78.263,
+    "REF_CONNECTEUR_SMA": 96.561,
+    "REF_AMORCE_COAX": 83.597,
+    "REF_ANTENNE_INDICATIVE": 104.803
+  },
+  "mount_M4": {
+    "-16": {
+      "passage_coque_mm3": 0,
+      "passage_avant_taraudage_support_mm3": 0
+    },
+    "16": {
+      "passage_coque_mm3": 0,
+      "passage_avant_taraudage_support_mm3": 0
+    }
+  },
+  "enveloppe_boite_mm": [
+    104,
+    64,
+    38.5
+  ],
+  "jeu_nominal_entre_cartes_mm": 0.8,
+  "cavite_brute_mm3": 160380.92,
+  "reimportations": {
+    "00_boitier_assemblage.step": {
+      "solides": 11,
+      "tous_valides": true
+    },
+    "11_detail_coque_arriere.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "05_patin_TPU_G.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "12_support_avec_patins.step": {
+      "solides": 3,
+      "tous_valides": true
+    },
+    "01_coque_compacte.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "00_station_complete.step": {
+      "solides": 14,
+      "tous_valides": true
+    },
+    "09_implantation_S3.step": {
+      "solides": 7,
+      "tous_valides": true
+    },
+    "08_boitier_ouvert.step": {
+      "solides": 10,
+      "tous_valides": true
+    },
+    "06_REF_DFGT_approximation.step": {
+      "solides": 10,
+      "tous_valides": true
+    },
+    "03_support_U_fixe.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "05_patin_TPU_D.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "10_coupon_SMA.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "02_facade_casquette.step": {
+      "solides": 1,
+      "tous_valides": true
+    },
+    "07_implantation_indicative.step": {
+      "solides": 24,
+      "tous_valides": true
+    }
+  }
+}
