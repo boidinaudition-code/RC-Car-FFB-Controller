@@ -21,7 +21,7 @@ ESP-IDF stable compatible avec les deux cibles MCU et trois firmwares, C++17, Fr
 ```text
 firmware/
   station-s3/       # ESP32-S3 USB, FFB, radio, menus, config
-  car/              # ESP32 IMU, sorties, radio, sécurité
+  car/              # ESP32-S3 IMU, sorties, radio, sécurité
   dashboard-cyd/    # ESP32 écran, UART, états
 components/         # contracts, wire, safety, ffb_model, radio
 tests/
@@ -35,6 +35,7 @@ docs/evidence/      # résultats physiques apportés par propriétaire
 ```
 
 ## Instructions à l'orchestrateur
+Lire [AGENTS.md](../AGENTS.md) et [registre des décisions](decisions.md) avant dispatch ; les arbitrages OPEN restent à résoudre dans les tickets existants.
 Le fichier [dev-tasks.json](dev-tasks.json) est le manifeste canonique des 24 cartes. JSON générique, pas un format d'import natif garanti Hermes. Créer une carte par ID, découvrir les profils réellement disponibles, choisir selon role et difficulty ; créer les parents avant enfants, conserver la table ID local -> ID Hermes et créer uniquement les dépendances de depends_on. Utiliser les outils Kanban de la version installée, pas de nom d'agent inventé. Voir [documentation Hermes](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/kanban.md). Pas de création de cartes doublons à la relance. DEV-02 fige les interfaces : ne pas les modifier indépendamment en parallèle. Dépendances d'implémentation et preuves matérielles sont distinctes ; human_gate bloque la suite jusqu'à preuve du propriétaire. Ne pas assigner ces portes à un agent comme s'il pouvait manipuler le matériel.
 
 Difficulté 1–2 : routine/documentation ; 3 : développeur confirmé ; 4 : spécialiste (C++ embarqué, radio, contrôle, test) ; 5 : expert du domaine + revue indépendante. Ce sont des niveaux, pas des durées. Priorité MVP ; toute évolution hors périmètre attend une décision utilisateur.
@@ -93,7 +94,7 @@ flowchart TD
 
 **Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/.
 
-**Acceptation :** Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites.
+**Acceptation :** Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites. Figer aussi le contrat d'affichage, les champs/validités, édition et motifs de refus (docs/ui-preview.md). Figer sémantique SELECT désarmement et réactivation FFB explicite désarmée sans nouveau bit radio implicite.
 
 ### DEV-03 — Codec radio et UART
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
@@ -137,7 +138,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/.
 
-**Acceptation :** Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle.
+**Acceptation :** Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Confirmer la couverture GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08.
 
 ### DEV-07 — Backend FFB Logitech
 **Difficulté : 5/5** · Profil : usb-ffb · Phase : S2 · Dépendances : DEV-05, DEV-06
@@ -159,7 +160,7 @@ flowchart TD
 
 **Livrables :** tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées.
 
-**Acceptation :** Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi.
+**Acceptation :** Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi. Confirmer GT STOP, palette gauche deadman et combinaisons, maintien sur débattement autorisé, accès STOP ; bloquer si non valide et soumettre remappage au propriétaire.
 
 ### DEV-09 — Modèle mathématique FFB
 **Difficulté : 4/5** · Profil : control · Phase : S1 · Dépendances : DEV-02
@@ -225,7 +226,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/settings/, tests/native/settings/.
 
-**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot.
+**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md).
 
 ### DEV-15 — Navigation depuis le volant
 **Difficulté : 3/5** · Profil : ui-logic · Phase : S2 · Dépendances : DEV-06, DEV-14
@@ -236,7 +237,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
 
-**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé.
+**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md.
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
@@ -247,7 +248,7 @@ flowchart TD
 
 **Livrables :** firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md.
 
-**Acceptation :** Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée.
+**Acceptation :** Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240.
 
 ### DEV-17 — UART et firmware CYD
 **Difficulté : 3/5** · Profil : embedded-ui · Phase : S2 · Dépendances : DEV-03, DEV-16
@@ -258,7 +259,7 @@ flowchart TD
 
 **Livrables :** firmware/dashboard-cyd/main/, tests/integration/dashboard/.
 
-**Acceptation :** Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu.
+**Acceptation :** Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu. Tester la fraîcheur des données selon docs/ui-preview.md.
 
 ### DEV-18 — Intégration station S3
 **Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-07, DEV-09, DEV-12, DEV-14, DEV-15, DEV-17
@@ -302,7 +303,7 @@ flowchart TD
 
 **Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
 
-**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.
+**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté.
 
 ### DEV-22 — Audit indépendant de sécurité et intégration
 **Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21
