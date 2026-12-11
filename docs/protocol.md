@@ -6,7 +6,7 @@
 
 ESP-NOW unicast chiffré, pair MAC autorisé, clés uniques hors Git. Enveloppe radio 32 octets + CRC16, little endian, max 128 octets. HELLO/OFFER/CONFIRM établissent un tuple neuf (nonce station et epoch voiture), commandes 42 octets et télémétrie 68 octets, 50 Hz par sens. STOP et DISARM distincts, ARM one-shot et confirmation voiture avant RUN. Aucun reverse. Vérifier format, tuple, seq, ACK et fraîcheur ; le retour ACK n'atteste pas un mouvement physique. Aucun retry de commande de mouvement. Voir contracts.md pour les offsets et règles exactes.
 
-## Machine d'états (résumé ; matrice détaillée à venir)
+## Machine d'états (résumé ; [matrice normative](safety-matrix.md))
 
 ```mermaid
 stateDiagram-v2
@@ -16,10 +16,10 @@ stateDiagram-v2
   DISARMED --> ARMED: session valide + neutre 500 ms + deadman + ARM volontaire
   ARMED --> FAILSAFE: STOP / timeout / deadman perdu / défaut
   ARMED --> DISARMED: SELECT DISARM
-  FAILSAFE --> DISARMED: cause disparue + neutre + ARM relâché
+  FAILSAFE --> DISARMED: cause locale disparue + session neuve + neutre 500 ms
   DISARMED --> FAILSAFE: défaut local
 ```
-Le diagramme représente la voiture ; la station dispose aussi d'ARM_PENDING. La voiture reste neutre après ARM jusqu'au premier RUN valide. Timeout commande 120 ms, télémétrie et progression ACK 150 ms, sur horloge locale. Invalidation session à STOP/DISARM/défaut bloquant armé, aucun réarmement automatique. GT STOP et NC prioritaires, perte câble NC = défaut. Failsafe = ESC neutre calibré, recentrage direction borné, arrêt FFB station ; perte radio = état distant inconnu. Si ESC ne s'arrête pas sur perte d'impulsion, suspendre roulage jusqu'à protection indépendante. Le véhicule peut continuer en roue libre ; arrêt physique accessible obligatoire.
+Le diagramme représente la voiture ; la station dispose aussi d'ARM_PENDING. En récupération, V revient DISARMED avant S ; START relâché est vérifié côté station uniquement. Priorités, délais inclusifs, défauts simultanés et cas de tests dans safety-matrix.md. La voiture reste neutre après ARM jusqu'au premier RUN valide. Timeout commande 120 ms, télémétrie et progression ACK 150 ms, sur horloge locale. Invalidation session à STOP/DISARM/défaut bloquant armé, aucun réarmement automatique. GT STOP et NC prioritaires, perte câble NC = défaut. Failsafe = ESC neutre calibré, recentrage direction borné, arrêt FFB station ; perte radio = état distant inconnu. Si ESC ne s'arrête pas sur perte d'impulsion, suspendre roulage jusqu'à protection indépendante. Le véhicule peut continuer en roue libre ; arrêt physique accessible obligatoire.
 
 ## Direction et pédales
 Calibration des axes min/centre/max et inversion ; zone morte initiale 2–3 %. Frein prioritaire : accelerator ignoré si brake > seuil. PWM initial 50 Hz (période 20 ms), 1500 us neutre seulement hypothèse, limites conservatrices +/-100 us puis calibration servo/ESC séparée. Ne jamais forcer les butées servo ; déterminer min/max réels à faible vitesse. Exemple direction us = centre + steering*(limite gauche ou droite-centre), convention signée vérifiée. Le mode Traxxas Sport/Training peut interpréter un signal sous neutre comme frein puis marche arrière ; identifier l'ESC et sa logique avant activation.
