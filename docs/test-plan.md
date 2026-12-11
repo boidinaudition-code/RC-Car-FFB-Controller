@@ -81,3 +81,8 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] Reproduire 25 scénarios/56 assertions de la référence abstraite tests/fixtures/system/v1.json avec config figée ; distinguer preuve modèle et tests natifs.
 - [ ] DEV-20 : exécuter harnais C++ avec composants de production, adaptateurs et injections selon simulation.md ; vérifier toutes fixtures et limites temporelles, horloges indépendantes, files, NVS, UART et défauts combinés.
 - [ ] CI : conserver seeds, traces et résultats PASS/FAIL/SKIP ; aucune mesure virtuelle substituée à DEV-08/21/23.
+
+## Complément diagnostic v1
+- [ ] Reproduire 36 cas syntaxiques, 15 autorisations et 15 scénarios lease de tests/fixtures/diagnostics/v1.json, puis exécuter les 18 oracles d'intégration (UART fragmenté, overflow, STOP, saturation logs, perte maintien, défaut et reboot).
+- [ ] Vérifier aucun ARM/RUN, PWM brut, secret ou commande distante ; mesurer débit et latence avec logs/capture, absence de blocage critique.
+- [ ] DEV-08/21 : procédures docs/diagnostics.md et modèle evidence/diagnostic-template.md ; qualifier matériel et arrêt, moteur déconnecté, avant essais actifs. Aucun test matériel exécuté.
