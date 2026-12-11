@@ -43,8 +43,9 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 | 21 | PicoBlade 4 voies 1,25 mm 150 mm | [DigiKey](https://www.digikey.fr/en/products/detail/molex/0151340402/6198148) ; câble femelle-femelle à adapter côté S3, vérifier connecteurs CN1/P3 réels |
 | 12/22 | PETG noir non chargé | [Arianeplast](https://www.arianeplast.com/fr/3d-filament-petg/423-petg-noir-3d-filament-arianeplast-fabrique-en-france.html) ; [Bambu PETG Matte](https://www.atome3d.com/collections/filaments/products/bambu-lab-petg-matte-noir-black-1-75-mm-1-kg) ; utiliser stock existant |
 | 12/22 | Entretoises M3 | [GoTronic – catégorie](https://www.gotronic.fr/cat-entretoises-hexagonales-m-f-735.htm) |
-| 22 | Inserts M3 | [Ruthex RX-M3x5.7](https://www.ruthex.de/fr/products/ruthex-gewindeeinsatz-m3-100-stuck-rx-m3x5-7-messing-gewindebuchsen) ; longueur à confirmer selon bossages CAO |
-| 12/22 | Vis M2/M3, colliers, patins TPU | Réemploi ; longueurs et quantités définitives après CAO, pas de référence prématurée |
+| 22 | Visserie V0.7 | 2 M4 × 10 (support), 4 M2,5 × 6 (CYD), 4 M2,5 × 8 (façade), rondelles selon besoin ; longueurs indicatives, tester pilotes/taraudages sur coupon |
+| 12 | Vis M2/M3, colliers | Véhicule : selon montage IMU et boîtier | 
+| 22 | Deux patins TPU et deux sangles | Patins 20 × 18 × 3 mm, sangles compatibles fentes 10,5 × 3,2 mm et ancrage fixe ; tenue à vérifier. Voir [notice V0.7](enclosure/v0.7/README.md) |
 
 ## 4. Ordre de commande
 
