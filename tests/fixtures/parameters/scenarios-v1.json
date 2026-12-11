@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "contract_version": 2,
+  "contract_version": 3,
   "status": "specified_not_executed",
   "description": "Oracles synthétiques ; prerequisites=true signifie toutes conditions de santé, capacité, confirmation et validation locale remplies. validate teste type/grille/bornes sous conditions satisfaites, pas l'autorisation physique. Champs non spécifiés indifférents. ARMED-DOWN utilise cap initial 50. Pour PROFILE-ISOLATION seed provisoire, valeurs effets raffinées au point 7.",
   "cases": [

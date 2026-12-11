@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "preparation_audit_only",
+  "status": "historical_preparation_audit_superseded_by_v3",
   "date": "2026-12-11",
   "checks": {
     "manifest_roadmap_goal_deliverables_acceptance_equal": true,

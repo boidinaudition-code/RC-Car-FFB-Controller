@@ -1,6 +1,6 @@
 # Ergonomie CYD — spécification UX v0.2 (11/12/2026)
 
-**Statut : ergonomie et affectations de principe approuvées par le propriétaire le 11/12/2026 ; aucun firmware, rendu matériel ni mappage HID validé.** Cette v0.2 remplace la navigation v0.1 avec menu principal et Select retour. Complément à [dashboard.md](dashboard.md), qui conserve l'architecture ; [contracts.md](contracts.md) définit les formats v2 ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
+**Statut : ergonomie et affectations de principe approuvées par le propriétaire le 11/12/2026 ; aucun firmware, rendu matériel ni mappage HID validé.** Cette v0.2 remplace la navigation v0.1 avec menu principal et Select retour. Complément à [dashboard.md](dashboard.md), qui conserve l'architecture ; [contracts.md](contracts.md) définit les formats v3 ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
 
 ![Maquettes statiques 320 × 240](ui/cyd-wireframes.svg)
 
@@ -33,7 +33,7 @@ D-pad gauche/droite : cycle des cinq pages dans cet ordre, avec rebouclage. Arm�
 
 ## Pages et contenu
 
-Valeurs initiales, pas, bornes, droits d'édition et persistance : [registre des paramètres](parameters.md). Les IDs restent ceux du contrat v2. Le CYD ne recalcule ni gain ni limites.
+Valeurs initiales, pas, bornes, droits d'édition et persistance : [registre des paramètres](parameters.md). Les IDs restent ceux du contrat v3. Le CYD ne recalcule ni gain ni limites.
 
 | Page | Contenu et interactions MVP |
 |---|---|
@@ -72,15 +72,15 @@ Fonctions logiques retenues ; codes HID et faisabilité physique à confirmer lo
 | START | Demande ARM volontaire après maintien continu ~1 s et interverrouillages |
 | SELECT | Désarmement immédiat, hors logique UI |
 | Klaxon central GT | STOP logiciel prioritaire, sous réserve de capture HID et accessibilité |
-| Palette arrière gauche | Deadman maintenu ; relâchement = arrêt de sécurité |
+| Palette arrière gauche | Réservée, inactive (diagnostic seulement) |
 | Palette arrière droite | Réservée, inactive |
 | Croix ×, +/− argentés, levier, PS | Non affectés, aucune action dans le MVP |
 
-Sécurité : STOP, désarmement, deadman et FFB OFF sont traités avant la navigation et dans toutes les pages. STOP et perte du deadman dominent une demande ARM simultanée. Carré + START refuse ARM pour ce maintien ; Carré seul en conduite coupe le FFB sans désarmer si tout reste sain. Voir [matrice de sécurité](safety-matrix.md). SELECT annule l'édition et désarme ; le contrat v2 définit un flag DISARM distinct de STOP, avec priorité STOP et renouvellement de session. Carré coupe le FFB et verrouille sa réactivation ; réactivation explicite uniquement désarmé, via le réglage FFB_ENABLE de contracts.md à implémenter DEV-15, jamais par un nouvel appui sur Carré ni simple rotation de molette. Une coupure FFB n'arme pas et ne réarme pas le véhicule.
+Sécurité : STOP, désarmement et FFB OFF sont traités avant la navigation et dans toutes les pages. STOP et désarmement dominent une demande ARM simultanée. Carré + START refuse ARM pour ce maintien ; Carré seul en conduite coupe le FFB sans désarmer si tout reste sain. Voir [matrice de sécurité](safety-matrix.md). SELECT annule l'édition et désarme ; le contrat v3 définit un flag DISARM distinct de STOP, avec priorité STOP et renouvellement de session. Carré coupe le FFB et verrouille sa réactivation ; réactivation explicite uniquement désarmé, via le réglage FFB_ENABLE de contracts.md à implémenter DEV-15, jamais par un nouvel appui sur Carré ni simple rotation de molette. Une coupure FFB n'arme pas et ne réarme pas le véhicule.
 
-START : détection front puis maintien continu ~1 s (cible à tester), conditions existantes dont neutre 500 ms et deadman, état sain, configuration validée, page Conduite et aucune édition ; sinon refus, pas de demande différée. Émettre au plus une demande par maintien, exiger relâchement et nouvel appui après refus, reboot, perte USB, défaut ou changement d'état ; ne pas armer depuis un bouton déjà pressé à la connexion. Un ARM accepté revient à Conduite ; toute transition de sécurité annule l'édition sans restauration dangereuse. Aucun réarmement automatique.
+START : détection front puis maintien continu ~1 s (cible à tester), conditions existantes dont neutre 500 ms, état sain, configuration validée, page Conduite et aucune édition ; sinon refus, pas de demande différée. Émettre au plus une demande par maintien, exiger relâchement et nouvel appui après refus, reboot, perte USB, défaut ou changement d'état ; ne pas armer depuis un bouton déjà pressé à la connexion. Un ARM accepté revient à Conduite ; toute transition de sécurité annule l'édition sans restauration dangereuse. Aucun réarmement automatique.
 
-DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche/droite, détection appui/relâchement et combinaisons (deadman + START + STOP), absence de collision HID, accessibilité STOP et maintien confortable de la palette sur le débattement autorisé, même avec boîtier V0.7. Si GT non lisible ou palette inadaptée, bloquer la validation de conduite et soumettre un remappage explicite au propriétaire ; aucun fallback implicite. Arrêt physique accessible obligatoire. Pas de répétition pour ARM/STOP/SELECT/Carré/Enter/Rond/Triangle ; répétition bornée uniquement pour navigation si nécessaire. Au changement de page, attendre relâchement des boutons non critiques ; STOP/deadman restent traités à chaque cycle. Les commandes réservées sont sans effet. Ne pas supposer codes HID ni masques G923.
+DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche/droite, détection appui/relâchement et combinaisons (START + STOP, START + SELECT, palettes sans effet), absence de collision HID, accessibilité GT/SELECT sur le débattement autorisé, même avec boîtier V0.7. Si GT ou SELECT non lisible/inaccessible, bloquer la validation de conduite et soumettre un remappage explicite au propriétaire ; aucun fallback implicite. Arrêt physique accessible obligatoire. Pas de répétition pour ARM/STOP/SELECT/Carré/Enter/Rond/Triangle ; répétition bornée uniquement pour navigation si nécessaire. Au changement de page, attendre relâchement des boutons non critiques ; STOP/SELECT restent traités à chaque cycle. Les commandes réservées sont sans effet. Ne pas supposer codes HID ni masques G923.
 
 ## Calibration guidée
 
@@ -113,22 +113,22 @@ Profils initiaux SOFT/ROUTE/TERRE et paramètres FFB selon dashboard.md ; seeds 
 | FAILSAFE | Écran rouge prioritaire sur toute page ; annulation édition ; données non valides -- ; STOP et FFB coupé selon état confirmé |
 | Liaison rétablie | Retour désarmé selon machine d'états, aucune reprise automatique ; nouvel ARM volontaire |
 
-Ne pas présenter la neutralisation réelle du véhicule comme confirmée lorsque la radio est perdue ; véhicule peut rouler en roue libre. Timers existants inchangés (seuils inclusifs v2) : perte télémétrie 150 ms, timeout véhicule 120 ms selon protocol.md, snapshot CYD >=500 ms indisponible, rendu sain CYD absent >=1 s désarmement/STOP maître. STOP logiciel ne remplace pas l'arrêt physique. L'interface ne doit pas retarder la boucle sécurité.
+Ne pas présenter la neutralisation réelle du véhicule comme confirmée lorsque la radio est perdue ; véhicule peut rouler en roue libre. Timers existants inchangés (seuils inclusifs v3) : perte télémétrie 150 ms, timeout véhicule 120 ms selon protocol.md, snapshot CYD >=500 ms indisponible, rendu sain CYD absent >=1 s désarmement/STOP maître. STOP logiciel ne remplace pas l'arrêt physique. L'interface ne doit pas retarder la boucle sécurité.
 
 ## Implémentation et contrat
 
 Cibles : snapshots 10–20 Hz (20 cible), retour visuel <100 ms à mesurer sur banc, rendu partiel des régions modifiées, aucun blocage ; buffer borné, esp_lcd ou LVGL à décider DEV-01. Couleurs RGB565 et lisibilité plein jour à valider sur révision CYD réelle. Les données manquantes sont explicitement invalidées et jamais réutilisées comme actuelles. Le maître possède menus, état d'édition, profils, paramètres, NVS et sécurité ; CYD rendu et santé de rendu.
 
-Le contrat v2 définit page/sélection/mode édition, motifs de refus, valeurs et révisions confirmées, limite accélération, validités, PWM et diagnostic HID. DEV-02 en effectue la revue avant implémentation. Ne pas modifier les formats unilatéralement ; limite UART décodée 128 octets et vecteurs de référence dans tests/fixtures/contracts/v2.json. Les pages peuvent être prototypées avec snapshots synthétiques, sans commande matérielle.
+Le contrat v3 définit page/sélection/mode édition, motifs de refus, valeurs et révisions confirmées, limite accélération, validités, PWM et diagnostic HID. DEV-02 en effectue la revue avant implémentation. Ne pas modifier les formats unilatéralement ; limite UART décodée 128 octets et vecteurs de référence dans tests/fixtures/contracts/v3.json. Les pages peuvent être prototypées avec snapshots synthétiques, sans commande matérielle.
 
 ## Critères d'acceptation et tests
 
 | Ticket | Vérifications UX supplémentaires |
 |---|---|
 | DEV-02 | Contrat d'affichage, champs et validité, mode édition et refus, aucun armement via UI |
-| DEV-06/08 | Captures de tous boutons, simultanéité deadman/START/STOP, identification GT et palette gauche, accessibilité réelle ; remappage bloquant si échec |
+| DEV-06/08 | Captures de tous boutons, simultanéité START/SELECT/STOP, identification GT et palettes sans effet, accessibilité réelle ; remappage bloquant si échec |
 | DEV-14 | Sauvegarde/annulation, coupure pendant édition, pas d'écriture par cran, bornes communes |
-| DEV-15 | Cycle D-pad, sélection verticale, molette/Enter, Rond annule, Triangle accueil, verrouillage édition, deux pages armé, priorité GT/SELECT/deadman/Carré, START maintenu et appuis simultanés |
+| DEV-15 | Cycle D-pad, sélection verticale, molette/Enter, Rond annule, Triangle accueil, verrouillage édition, deux pages armé, priorité GT/SELECT/Carré, START maintenu et appuis simultanés |
 | DEV-16 | 5 pages + pagination + édition + défaut, fixtures valeurs absentes/extrêmes, texte français sans débordement à 320×240, screenshots identifiés |
 | DEV-17 | Reboot/panne UART, snapshots périmés, pas de fausse confirmation, heartbeat lié au rendu |
 | DEV-21 | Lisibilité à distance de conduite avec boîtier V0.7, ergonomie boutons, lumière, latence mesurée, tests sans moteur connecté |
@@ -138,3 +138,5 @@ Objectif pratique : réduction FFB en un geste, accès direct aux pages sans men
 ## Hors MVP / à arbitrer
 
 Sensibilité direction (courbe autour du neutre indépendante des butées), statistiques session min/max/pertes/saturation, profil CUSTOM et paramètres véhicule par profil, mesure de tension batterie via circuit adapté si absente. Aucun ajout de vitesse estimée, marche arrière, tactile actif ou OTA. Ces idées ne créent pas de tickets ni de dépendances supplémentaires sans décision utilisateur.
+
+**Décision propriétaire :** aucun bouton maintenu pendant la conduite. START ~1 s arme une fois ; relâcher START ou les palettes ne désarme pas. Les palettes restent réservées, sans action ; SELECT, GT et défauts automatiques terminent l'autorisation. Aucun réarmement implicite.

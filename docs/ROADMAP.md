@@ -13,7 +13,7 @@ Conception mécanique approuvée par le propriétaire le 11/12/2026 : support fi
 
 ## Spécification ergonomique CYD
 
-Voir [UX v0.2 et critères d'acceptation](ui-preview.md) et [maquettes SVG](ui/cyd-wireframes.svg). DEV-02 revoit et gèle les champs v2 de [contracts.md](contracts.md) et leurs validités avant implémentation ; DEV-06/08 confirment les commandes HID et l'ergonomie physique GT/palette gauche ; DEV-14 gère validation/annulation et NVS ; DEV-15 implémente le cycle horizontal D-pad, sélection verticale, molette, Enter, Rond/Triangle et verrouillages, START maintenu, SELECT désarmement, GT STOP, palette gauche deadman et Carré FFB OFF ; DEV-16 rend les cinq pages, pagination, édition et défaut ; DEV-17 garantit la fraîcheur des données et la santé du rendu ; DEV-21 vérifie lisibilité et réactivité sur le matériel réel. Aucun changement de DAG, de nombre de tickets ou de plafonds ; sensibilité direction, statistiques session et profils avancés restent des options hors MVP.
+Voir [UX v0.2 et critères d'acceptation](ui-preview.md) et [maquettes SVG](ui/cyd-wireframes.svg). DEV-02 revoit et gèle les champs v3 de [contracts.md](contracts.md) et leurs validités avant implémentation ; DEV-06/08 confirment les commandes HID et l'ergonomie physique GT/SELECT ; DEV-14 gère validation/annulation et NVS ; DEV-15 implémente le cycle horizontal D-pad, sélection verticale, molette, Enter, Rond/Triangle et verrouillages, START maintenu, SELECT désarmement, GT STOP et Carré FFB OFF ; DEV-16 rend les cinq pages, pagination, édition et défaut ; DEV-17 garantit la fraîcheur des données et la santé du rendu ; DEV-21 vérifie lisibilité et réactivité sur le matériel réel. Aucun changement de DAG, de nombre de tickets ou de plafonds ; sensibilité direction, statistiques session et profils avancés restent des options hors MVP.
 
 ## Stack proposée (décision à confirmer par DEV-01)
 ESP-IDF stable compatible avec les deux cibles MCU et trois firmwares, C++17, FreeRTOS, CMake ; composant USB HID host Espressif sur S3, esp_lcd/TFT et éventuellement LVGL selon RAM et révision CYD, I2C LSM6DSOX, NVS, tests natifs CMake/CTest et CI GitHub. Épingler les versions exactes après preuve de compilation. Préférer composants natifs à trois frameworks divergents. [USB Host Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/usb_host.html) ; [exemple HID](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/hid). Références DFGT dans prior-art.md. Aucun code tiers importé sans vérifier droits et conserver notices ; choix de licence du dépôt laissé au propriétaire.
@@ -36,9 +36,9 @@ docs/evidence/      # résultats physiques apportés par propriétaire
 
 ## Instructions à l'orchestrateur
 
-Passation finale : [launch-hermes.md](launch-hermes.md), [dispatch-plan.json](dispatch-plan.json), [audit de préparation](reviews/preparation-audit-v1.json). Les 24 IDs et 46 liens restent canoniques ; trois liens proposés attendent accord explicite. DEV-01 peut démarrer sur autorisation propriétaire ; DEV-02 gèle interfaces/ownership et arbitre avant dispatch S1. Les 10 vagues ne sont pas un calendrier ni une barrière artificielle. Les modèles de référence ne sont pas des builds firmware.
+Passation finale : [launch-hermes.md](launch-hermes.md), [dispatch-plan.json](dispatch-plan.json), [audit de préparation](reviews/preparation-audit-v3.json). Les 24 IDs et 46 liens restent canoniques ; trois liens proposés attendent accord explicite. DEV-01 peut démarrer sur autorisation propriétaire ; DEV-02 gèle interfaces/ownership et arbitre avant dispatch S1. Les 10 vagues ne sont pas un calendrier ni une barrière artificielle. Les modèles de référence ne sont pas des builds firmware.
 Lire [AGENTS.md](../AGENTS.md) et [registre des décisions](decisions.md) avant dispatch ; les arbitrages OPEN restent à résoudre dans les tickets existants.
-Le fichier [dev-tasks.json](dev-tasks.json) est le manifeste canonique des 24 cartes. JSON générique, pas un format d'import natif garanti Hermes. Créer une carte par ID, découvrir les profils réellement disponibles, choisir selon role et difficulty ; créer les parents avant enfants, conserver la table ID local -> ID Hermes et créer uniquement les dépendances de depends_on. Utiliser les outils Kanban de la version installée, pas de nom d'agent inventé. Voir [documentation Hermes](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/kanban.md). Pas de création de cartes doublons à la relance. DEV-02 revoit et gèle [contracts.md](contracts.md) et [fixtures v2](../tests/fixtures/contracts/v2.json) avant parallélisation ; ne pas modifier les interfaces indépendamment. Dépendances d'implémentation et preuves matérielles sont distinctes ; human_gate bloque la suite jusqu'à preuve du propriétaire. Ne pas assigner ces portes à un agent comme s'il pouvait manipuler le matériel.
+Le fichier [dev-tasks.json](dev-tasks.json) est le manifeste canonique des 24 cartes. JSON générique, pas un format d'import natif garanti Hermes. Créer une carte par ID, découvrir les profils réellement disponibles, choisir selon role et difficulty ; créer les parents avant enfants, conserver la table ID local -> ID Hermes et créer uniquement les dépendances de depends_on. Utiliser les outils Kanban de la version installée, pas de nom d'agent inventé. Voir [documentation Hermes](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/kanban.md). Pas de création de cartes doublons à la relance. DEV-02 revoit et gèle [contracts.md](contracts.md) et [fixtures v3](../tests/fixtures/contracts/v3.json) avant parallélisation ; ne pas modifier les interfaces indépendamment. Dépendances d'implémentation et preuves matérielles sont distinctes ; human_gate bloque la suite jusqu'à preuve du propriétaire. Ne pas assigner ces portes à un agent comme s'il pouvait manipuler le matériel.
 
 Difficulté 1–2 : routine/documentation ; 3 : développeur confirmé ; 4 : spécialiste (C++ embarqué, radio, contrôle, test) ; 5 : expert du domaine + revue indépendante. Ce sont des niveaux, pas des durées. Priorité MVP ; toute évolution hors périmètre attend une décision utilisateur.
 
@@ -83,7 +83,7 @@ flowchart TD
 
 **But et travail :** Rendre les trois firmwares reproductibles avec ESP-IDF, C++17 et tests natifs CMake/CTest : station-s3 et car IDF_TARGET=esp32s3 (N16R8 16 MiB flash, 8 MiB PSRAM octale), dashboard-cyd IDF_TARGET=esp32. Vérifier support USB host HID S3, esp_lcd/driver CYD et LSM6DSOX, puis épingler versions et dépendances. Centraliser les paramètres de carte selon hardware/BOARD_PROFILE.md ; vérifier flash/PSRAM et ne pas imposer de fréquence non validée. Garder chemins critiques et buffers DMA en RAM interne selon contraintes IDF. Aucun code GPL importé ; conserver notices MIT si réutilisation autorisée.
 
-**Livrables :** firmware/*/CMakeLists.txt, sdkconfig.defaults, components/, tests/native/, .github/workflows/ci.yml, docs/toolchain.md.
+**Livrables :** firmware/*/CMakeLists.txt, sdkconfig.defaults, components/, tests/native/, .github/workflows/ci.yml, docs/toolchain.md
 
 **Acceptation :** Trois builds minimaux réussis en CI (2 S3, 1 ESP32) ; test natif exécuté ; versions verrouillées ; configurations indépendantes et GPIO cohérents ; aucune sortie motrice dans les builds initiaux. Vérification réelle mémoire reportée à DEV-08/21. Publier docs/toolchain.md et commandes CI réelles, conserver logs des trois builds et tests natifs.
 
@@ -92,11 +92,11 @@ flowchart TD
 
 **Justification de difficulté :** Contrats inter-agents et cohérence de toutes les interfaces.
 
-**But et travail :** Relire et geler docs/contracts.md v2 et tests/fixtures/contracts/v2.json : types natifs, radio/UART, sessions, ARM_PENDING/RUN, STOP/DISARM, unités, états, erreurs, délais, événements, validité USB et configuration. Vérifier tailles, CRC/COBS et vecteurs ; résoudre ambiguïtés résiduelles et ownership avant parallélisation. Publier les types communs C++17 indépendants du matériel.
+**But et travail :** Relire et geler docs/contracts.md v3 et tests/fixtures/contracts/v3.json : types natifs, radio/UART, sessions, ARM_PENDING/RUN, STOP/DISARM, unités, états, erreurs, délais, événements, validité USB et configuration. Vérifier tailles, CRC/COBS et vecteurs ; résoudre ambiguïtés résiduelles et ownership avant parallélisation. Publier les types communs C++17 indépendants du matériel.
 
-**Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/.
+**Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/
 
-**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes. Revoir les extensions natives (âge RX, âge IMU, validités et stop_requested) du modèle v1, sans changer les formats wire. Revoir calibration.md, schémas records v1, champs step/total et service passif de réparation sans masquer FAILSAFE ; aucune extension wire. Revoir console locale et schéma JSONL de docs/diagnostics.md et docs/log-format.md ; ne pas modifier wire v2. Avant dispatch S1, publier interfaces partagées (codec calibration et stockage, console/lease, log, adaptateurs) et arbitrer les trois liens proposés dans docs/launch-hermes.md avec le propriétaire ; revoir OPEN et figer références par SHA.
+**Acceptation :** Contrat v3 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes. Revoir les extensions natives (âge RX, âge IMU, validités et stop_requested) du modèle v1, sans changer les formats wire. Revoir calibration.md, schémas records v1, champs step/total et service passif de réparation sans masquer FAILSAFE ; aucune extension wire. Revoir console locale et schéma JSONL de docs/diagnostics.md et docs/log-format.md ; ne pas modifier wire v3. Avant dispatch S1, publier interfaces partagées (codec calibration et stockage, console/lease, log, adaptateurs) et arbitrer les trois liens proposés dans docs/launch-hermes.md avec le propriétaire ; revoir OPEN et figer références par SHA. Revoir contrat v3 : aucun maintien de palette, bits/motif réservés, incompatibilité v1/v2 ; 28 vecteurs.
 
 ### DEV-03 — Codec radio et UART
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
@@ -105,9 +105,9 @@ flowchart TD
 
 **But et travail :** Implémenter sérialisation explicite, CRC16, COBS UART, validation stricte et tests adverses. Ne jamais transmettre une struct mémoire brute.
 
-**Livrables :** components/wire/, tests/native/wire/.
+**Livrables :** components/wire/, tests/native/wire/
 
-**Acceptation :** Vecteurs exacts, CRC 123456789=0x29b1 ; longueurs, flags réservés, corruption, troncature, wrap, entrées aléatoires testés.
+**Acceptation :** Vecteurs exacts, CRC 123456789=0x29b1 ; longueurs, flags réservés, corruption, troncature, wrap, entrées aléatoires testés. Vérifier refus v1/v2 et anciens bits/motif réservés sur CRC valide, ARM/RUN sans bit0.
 
 ### DEV-04 — Machine d'états et sécurité pure
 **Difficulté : 5/5** · Profil : safety · Phase : S1 · Dépendances : DEV-02
@@ -116,9 +116,9 @@ flowchart TD
 
 **But et travail :** Implémenter logique déterministe BOOT/DISARMED/ARM_PENDING/ARMED/FAILSAFE, autorisation volontaire, priorité STOP, perte USB/radio/UI/IMU et neutralisation. Aucun accès GPIO dans le module.
 
-**Livrables :** components/safety/, tests/native/safety/.
+**Livrables :** components/safety/, tests/native/safety/
 
-**Acceptation :** Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise. Implémenter les priorités, transitions, délais inclusifs, états et causes actives/latched de docs/safety-matrix.md ; exécuter les oracles station/voiture de tests/fixtures/safety/scenarios-v1.json et les propriétés de sécurité, vérifier sorties et non-réarmement. Vérifier verrouillage ARM/RUN en service, réparation passive isolée et lease d'essai local dédié, délais inclusifs, STOP prioritaire et annulation ; voir calibration.md. Vérifier autorisations console, service passif et lease actif, arrêt prioritaire, aucune reprise ni ARM/RUN ; reproduire oracles diagnostics et intégrer au module sécurité. Posséder le module pur de permissions/lease et parseur console commun sous interfaces DEV-02 ; aucune seconde machine sécurité dans les intégrations.
+**Acceptation :** Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise. Implémenter les priorités, transitions, délais inclusifs, états et causes actives/latched de docs/safety-matrix.md ; exécuter les oracles station/voiture de tests/fixtures/safety/scenarios-v1.json et les propriétés de sécurité, vérifier sorties et non-réarmement. Vérifier verrouillage ARM/RUN en service, réparation passive isolée et lease d'essai local dédié, délais inclusifs, STOP prioritaire et annulation ; voir calibration.md. Vérifier autorisations console, service passif et lease actif, arrêt prioritaire, aucune reprise ni ARM/RUN ; reproduire oracles diagnostics et intégrer au module sécurité. Posséder le module pur de permissions/lease et parseur console commun sous interfaces DEV-02 ; aucune seconde machine sécurité dans les intégrations. Vérifier armement sans palette, absence d'effet des appuis/relâchements en conduite, maintien des arrêts et absence de reprise implicite.
 
 ### DEV-05 — USB Host S3 et diagnostic
 **Difficulté : 5/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
@@ -127,7 +127,7 @@ flowchart TD
 
 **But et travail :** Adapter l'exemple Espressif HID au S3 N16R8 double USB-C, port natif GPIO19/20 ; ne pas intégrer de contrôle VBUS/mux de l'ancienne carte USB-OTG. Transport asynchrone, identification stricte VID/PID/interface, logs via USB-UART, descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif. Préparer procédure de validation VBUS avec adaptateur OTG.
 
-**Livrables :** firmware/station-s3/components/usb_transport/, docs/usb-capture.md.
+**Livrables :** firmware/station-s3/components/usb_transport/, docs/usb-capture.md
 
 **Acceptation :** Build S3 ; mock d'attachement/retrait et erreurs ; file bornée ; commandes de force interdites par défaut ; procédure de capture reproductible. Exposer diagnostics USB passifs et captures bornées selon diagnostics.md, sans conflit USB Host/UART0.
 
@@ -138,9 +138,9 @@ flowchart TD
 
 **But et travail :** Écrire décodeur propre au modèle, fixtures de référence DFGT Control avec provenance, axes calibrés, D-pad, molette, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.
 
-**Livrables :** firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/.
+**Livrables :** firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/
 
-**Acceptation :** Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Confirmer la couverture GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08. Implémenter validation HID et normalisation i64 selon calibration.md ; reproduire oracles numériques, prouver capture stable et identité réelle DEV-08.
+**Acceptation :** Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Confirmer la couverture GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08. Implémenter validation HID et normalisation i64 selon calibration.md ; reproduire oracles numériques, prouver capture stable et identité réelle DEV-08. Palettes disponibles uniquement en diagnostic, aucun événement de conduite associé.
 
 ### DEV-07 — Backend FFB Logitech
 **Difficulté : 5/5** · Profil : usb-ffb · Phase : S2 · Dépendances : DEV-05, DEV-06
@@ -149,7 +149,7 @@ flowchart TD
 
 **But et travail :** Adapter le transport de sortie HID et les références MIT DFGT Control. Encoder arrêt, zéro, force constante, plage et autocenter ; writer unique, priorité absolue à l'arrêt, erreurs explicites. Pas d'activation automatique au branchement.
 
-**Livrables :** firmware/station-s3/components/dfgt_ffb/, tests/native/dfgt_ffb/.
+**Livrables :** firmware/station-s3/components/dfgt_ffb/, tests/native/dfgt_ffb/
 
 **Acceptation :** Vecteurs de référence comparés ; limites et signe testés ; arrêt prioritaire même si file pleine ; reconnexion désarmée ; aucun couple activé dans build de diagnostic.
 
@@ -158,11 +158,11 @@ flowchart TD
 
 **Justification de difficulté :** Manipulation réelle du volant et preuves physiques indispensables.
 
-**But et travail :** Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; valider GT, START/SELECT, palette gauche et combinaisons, ergonomie sur débattement autorisé selon ui-preview.md ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.
+**But et travail :** Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; valider GT, START/SELECT et combinaisons, palettes sans effet, ergonomie sur débattement autorisé selon ui-preview.md ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.
 
-**Livrables :** tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées.
+**Livrables :** tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées
 
-**Acceptation :** Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et corriger dans la carte/PR existante, nouveau ticket seulement avec accord propriétaire ; pas de repli Raspberry Pi. Confirmer GT STOP, palette gauche deadman et combinaisons, maintien sur débattement autorisé, accès STOP ; bloquer si non valide et soumettre remappage au propriétaire. Qualifier capture HID, plage, orientation et parcours volant/pédales de calibration.md ; valider arrêt réel et autorisation locale de banc avant tout effet actif. Utiliser les fiches diagnostics.md et evidence/diagnostic-template.md ; qualifier maintien, presets, arrêt FFB et coupure 24 V avant essai actif. Ne pas commencer d'essai actif avant intégration du module sécurité/lease DEV-04 ou découpage équivalent explicitement approuvé ; pas de gate réussie sur simple log.
+**Acceptation :** Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et corriger dans la carte/PR existante, nouveau ticket seulement avec accord propriétaire ; pas de repli Raspberry Pi. Confirmer GT STOP et SELECT, combinaisons et absence d'effet des palettes, accès STOP sur débattement autorisé ; bloquer si non valide et soumettre remappage au propriétaire. Qualifier capture HID, plage, orientation et parcours volant/pédales de calibration.md ; valider arrêt réel et autorisation locale de banc avant tout effet actif. Utiliser les fiches diagnostics.md et evidence/diagnostic-template.md ; qualifier maintien, presets, arrêt FFB et coupure 24 V avant essai actif. Ne pas commencer d'essai actif avant intégration du module sécurité/lease DEV-04 ou découpage équivalent explicitement approuvé ; pas de gate réussie sur simple log. Vérifier GT/SELECT accessibles sur toute course ; aucun maintien de palette requis en conduite ni imposé en banc.
 
 ### DEV-09 — Modèle mathématique FFB
 **Difficulté : 4/5** · Profil : control · Phase : S1 · Dépendances : DEV-02
@@ -171,7 +171,7 @@ flowchart TD
 
 **But et travail :** Implémenter modèle pur de centrage, amortissement, latéral, lacet et texture, unités et filtres selon force-feedback.md. Saturation, dt réel et données non finies ; pas de correction active du servo.
 
-**Livrables :** components/ffb_model/, tests/native/ffb_model/.
+**Livrables :** components/ffb_model/, tests/native/ffb_model/
 
 **Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification. Reproduire le modèle v1 de docs/force-feedback.md et les 14 traces/18 assertions tests/fixtures/ffb/model-v1.json en C++17, utiliser référence figée, tester les bornes, garde dynamique, hystérésis, vieillissement, dt et arrêt ; documenter saturation sans relever cap. Reproduire les 42 replays et les 34 assertions de tests/fixtures/profiles/comparison-v1.json, modèle v1 inchangé ; préserver le plafond et vérifier les profils à gain propre et identique.
 
@@ -182,7 +182,7 @@ flowchart TD
 
 **But et travail :** Driver LSM6DSOX I2C sur S3 véhicule GPIO8 SDA et GPIO9 SCL, identité, unités, repère configurable, biais immobile, filtre gravité et indicateur de validité. Logs de diagnostic sans traction.
 
-**Livrables :** firmware/car/components/imu/, tests/native/imu/.
+**Livrables :** firmware/car/components/imu/, tests/native/imu/
 
 **Acceptation :** Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide. Appliquer repère droit, compensation gravité et anti-alias ordre 4 à 12 Hz avant 50 Hz selon force-feedback.md ; reproduire 11 contrôles imu-gravity-v1.json, tester FIFO/gap/saturation et âge IMU, qualifier cadence réelle et warm-up avant armement. Appliquer calibration six orientations et biais gyro, validation det+1, initialisation attitude à plat et record IMU selon calibration.md ; aucune mesure inventée. Exposer imu status/capture imu et validités selon diagnostics.md/log-format.md.
 
@@ -193,7 +193,7 @@ flowchart TD
 
 **But et travail :** Interface de sortie testable avec backend factice par défaut ; backend PWM S3 GPIO4 servo, GPIO5 ESC, GPIO6 arrêt NC, GPIO7 LED et GPIO10 activation buffer optionnel. Profil ESC/servo conditionné à calibration réelle. Frein prioritaire ; pas de marche arrière MVP ; aucun armement en configuration usine.
 
-**Livrables :** firmware/car/components/actuators/, tests/native/actuators/.
+**Livrables :** firmware/car/components/actuators/, tests/native/actuators/
 
 **Acceptation :** Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté. Appliquer indépendamment le cap local et refuser calibration absente selon config/parameters.json ; frein NEUTRAL_ONLY tant que mode actif sans reverse non qualifié. Appliquer mapping servo asymétrique et ESC pleine course avant calibrée avec cap indépendant, neutre mesuré, frein qualifié uniquement ; service local isolé et lease selon calibration.md. Exposer pwm status/capture pwm, presets préqualifiés exclusivement via lease local, aucun PWM brut ni traction active sur banc.
 
@@ -204,9 +204,9 @@ flowchart TD
 
 **But et travail :** Créer abstraction radio et callbacks non bloquants, appairage local, clés hors dépôt, état de santé et dernière donnée ; traiter erreurs et pertes sans accumuler de commandes.
 
-**Livrables :** components/radio/, tests/native/radio/.
+**Livrables :** components/radio/, tests/native/radio/
 
-**Acceptation :** Mocks rejet pair inconnu, doublons, réordonnancement, perte et reset ; pas de secret dans Git ; cadence nominale documentée sans promesse de portée. Exposer radio status/capture radio, compteurs, RTT et rejets ; aucun secret ou commande maintenance radio.
+**Acceptation :** Mocks rejet pair inconnu, doublons, réordonnancement, perte et reset ; pas de secret dans Git ; cadence nominale documentée sans promesse de portée. Exposer radio status/capture radio, compteurs, RTT et rejets ; aucun secret ou commande maintenance radio. Accepter uniquement wire v3 ; aucune trame v1/v2 ou bit réservé ne rafraîchit un timer.
 
 ### DEV-13 — Firmware voiture intégré
 **Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-10, DEV-11, DEV-12
@@ -215,7 +215,7 @@ flowchart TD
 
 **But et travail :** Assembler IMU, radio, état de sécurité et sorties ; tâches FreeRTOS et watchdog ; config initiale diagnostic sans moteur. Le FFB ne commande jamais la direction.
 
-**Livrables :** firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/.
+**Livrables :** firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/
 
 **Acceptation :** Build ESP32-S3 N16R8 (esp32s3) ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire. Exposer des adaptateurs clock/radio/IMU/PWM/NC injectables pour le harnais natif selon docs/simulation.md ; aucune duplication de sécurité entre production et tests. Intégrer console locale voiture non bloquante et service isolé, sans écriture directe des actionneurs. Consommer le codec commun de calibration/persistance DEV-14 selon arbitrage DEV-02 ; ne pas créer un codec véhicule concurrent.
 
@@ -226,7 +226,7 @@ flowchart TD
 
 **But et travail :** Calibration axes, profils bornés, version/CRC, défauts prudents, sauvegarde transactionnelle et écriture limitée. Pas de persistance d'armement.
 
-**Livrables :** firmware/station-s3/components/settings/, tests/native/settings/.
+**Livrables :** firmware/station-s3/components/settings/, tests/native/settings/
 
 **Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md). Centraliser registre config/parameters.json et règles docs/parameters.md ; exécuter oracles de tests/fixtures/parameters/scenarios-v1.json, persistance par propriétaire et profil, DIRTY, commit asynchrone, restauration et OFF au boot/FAILSAFE. Charger les seeds SOFT/ROUTE/TERRE différenciés du registre, personnalisation indépendante, switch atomique profil+6 valeurs, préserver globales/calibration/cap. Implémenter les cinq formats binaires de calibration v1, CRC, identité, slots A/B, invalidation durable avant changement plage et tests de coupure ; reproduire fixtures calibration/v1.json. Posséder codec des cinq kinds commun S/V ; adaptateur NVS station ici, adaptateur NVS véhicule intégré DEV-13, interface figée par DEV-02.
 
@@ -235,11 +235,11 @@ flowchart TD
 
 **Justification de difficulté :** Événements HID et priorité des commandes de sécurité.
 
-**But et travail :** Machine d'états UX v0.2 selon ui-preview.md : cycle D-pad horizontal, sélection verticale, molette, Enter, Rond/Triangle ; profils/calibration désarmé ; priorité GT STOP, palette gauche deadman, SELECT désarmement, Carré FFB OFF ; START maintenu ~1 s et interverrouillages. Pas de pilotage via tactile.
+**But et travail :** Machine d'états UX v0.2 selon ui-preview.md : cycle D-pad horizontal, sélection verticale, molette, Enter, Rond/Triangle ; profils/calibration désarmé ; priorité GT STOP, SELECT désarmement, Carré FFB OFF ; START maintenu ~1 s et interverrouillages. Pas de pilotage via tactile.
 
-**Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
+**Livrables :** firmware/station-s3/components/menu/, tests/native/menu/
 
-**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran. Appliquer docs/driving-profiles.md : résoudre DIRTY avant switch désarmé ; réinitialiser modèle FFB, ne pas modifier FFB_ENABLE ni créer de courbe utilisateur. Implémenter deux assistants de cinq étapes, service passif isolé, front Enter, refus, timeout, annulation et commit relu selon calibration.md ; aucune activation implicite.
+**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran. Appliquer docs/driving-profiles.md : résoudre DIRTY avant switch désarmé ; réinitialiser modèle FFB, ne pas modifier FFB_ENABLE ni créer de courbe utilisateur. Implémenter deux assistants de cinq étapes, service passif isolé, front Enter, refus, timeout, annulation et commit relu selon calibration.md ; aucune activation implicite. START volontaire puis conduite sans bouton maintenu ; les deux palettes sont inactives.
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
@@ -248,7 +248,7 @@ flowchart TD
 
 **But et travail :** Écran paysage 320×240, cinq pages Conduite, Rapides, FFB avancé, Télémétrie et Système avec diagnostic/calibration ; rendu sur snapshots synthétiques. Driver TFT exact à confirmer selon révision ; mémoire bornée.
 
-**Livrables :** firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md.
+**Livrables :** firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md
 
 **Acceptation :** Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240. Afficher les réglages et valeurs confirmées conformément à docs/parameters.md ; luminosité minimale qualifiée sans extinction, aucun calcul de sécurité sur CYD. Rendre CAL_WHEEL/CAL_PEDALS step/total, instructions, refus et statut non armable même en réparation FAILSAFE ; aucune valeur normalisée inventée ; respecter overlay STOP. Fournir mires locales en service isolé, aucune disponibilité UI fictive pendant mire. Rendre des snapshots conformes au contrat, aucune commande active depuis CYD.
 
@@ -259,9 +259,9 @@ flowchart TD
 
 **But et travail :** Assembler UART CYD (GPIO27 TX, GPIO22 RX, à confirmer sur révision) vers station S3 (GPIO17 TX, GPIO18 RX), parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.
 
-**Livrables :** firmware/dashboard-cyd/main/, tests/integration/dashboard/.
+**Livrables :** firmware/dashboard-cyd/main/, tests/integration/dashboard/
 
-**Acceptation :** Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu. Tester la fraîcheur des données selon docs/ui-preview.md. Exposer ui status/capture ui, diagnostic port distinct du lien maître, rendu/status réellement progressant. Consommer parseur/permissions console communs DEV-04 après arbitrage des dépendances ; pas de duplication ni autorisation actionneur CYD.
+**Acceptation :** Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu. Tester la fraîcheur des données selon docs/ui-preview.md. Exposer ui status/capture ui, diagnostic port distinct du lien maître, rendu/status réellement progressant. Consommer parseur/permissions console communs DEV-04 après arbitrage des dépendances ; pas de duplication ni autorisation actionneur CYD. SNAPSHOT v3, bit7 réservé zéro ; aucun affichage d'autorisation de présence.
 
 ### DEV-18 — Intégration station S3
 **Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-07, DEV-09, DEV-12, DEV-14, DEV-15, DEV-17
@@ -270,9 +270,9 @@ flowchart TD
 
 **But et travail :** Assembler USB Host natif GPIO19/20, FFB, radio, UI UART GPIO17/18 et sécurité avec tâches non bloquantes, writer unique et traces. Logs USB-UART. États diagnostic et exploitation séparés ; défaut USB/UI/radio neutralise. Ne pas dépendre d'un mux USB-OTG absent sur la carte N16R8.
 
-**Livrables :** firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/.
+**Livrables :** firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/
 
-**Acceptation :** Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés. Exposer clock/HID/FFB/radio/UART/NVS injectables, même logique de production dans le harnais natif ; vérifier priorité arrêt sur rendu/log. Intégrer console station non bloquante, cache passif, STOP hors file ordinaire et budget logs ; vérifier latences et saturation.
+**Acceptation :** Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés. Exposer clock/HID/FFB/radio/UART/NVS injectables, même logique de production dans le harnais natif ; vérifier priorité arrêt sur rendu/log. Intégrer console station non bloquante, cache passif, STOP hors file ordinaire et budget logs ; vérifier latences et saturation. Aucune condition de présence maintenue dans ARM/RUN/FFB ; conserver les autres interverrouillages.
 
 ### DEV-19 — Rejeu et journaux
 **Difficulté : 3/5** · Profil : test-tools · Phase : S2 · Dépendances : DEV-02, DEV-09
@@ -281,7 +281,7 @@ flowchart TD
 
 **But et travail :** Outil hors ligne Python ou C++ de lecture traces CSV/JSONL, relecture du même modèle FFB via exécutable natif, rapports et provenance ; PC de développement seulement.
 
-**Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md.
+**Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md
 
 **Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif. Reproduire comparaisons profils et stress déterministe 9000 ticks avec référence figée tests/fixtures/profiles/reference-config-v1.json ; rapporter taux de saturation et pics. Définir format JSONL/CSV et provenance, quantiles et timestamps selon docs/simulation.md ; conserver trace, seed, SHA et statut ; reproduire référence préparatoire séparément du replay natif. Implémenter schéma docs/log-format.md, validation JSONL et export/rejeu, provenance, null et redaction ; mesurer débit, compteurs drops et quantiles. Ne pas modifier le modèle de production pour égaler une fixture ; rapporter différences, version et provenance. Validation du format commune avec intégrations DEV-13/17/18.
 
@@ -292,9 +292,9 @@ flowchart TD
 
 **But et travail :** Harnais simulant station, radio, voiture et CYD sans actionneur ; injection pertes, crash, reconnect, horloge, entrées invalides ; CI reproductible.
 
-**Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01).
+**Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01)
 
-**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline. Exécuter les 38 oracles comportementaux de calibration/v1.json, y compris première mise en service, invalidation durable, corruption et interverrouillage service/ARM ; tester sans sortie réelle. Construire harnais déterministe C++ avec composants de production et adaptateurs factices selon docs/simulation.md ; reproduire 25 scénarios/56 assertions de tests/fixtures/system/v1.json puis couvrir oracles complets, codecs, horloges indépendantes/wrap, NVS, files, UART et défauts combinés. Rapports PASS/FAIL/SKIP et traces en CI ; référence JS non normative, pas de preuve HIL. Reproduire les 66 cas abstraits et 18 oracles d'intégration diagnostics/v1.json sur composants natifs ; parser incrémental, saturation, STOP prioritaire, lease et absence de commande distante ; aucun test matériel supposé. Comptabiliser oracles exécutés par niveau, sans double comptage ; SKIP obligatoire non satisfait bloque acceptation, conserver commandes et traces CI.
+**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline. Exécuter les 38 oracles comportementaux de calibration/v1.json, y compris première mise en service, invalidation durable, corruption et interverrouillage service/ARM ; tester sans sortie réelle. Construire harnais déterministe C++ avec composants de production et adaptateurs factices selon docs/simulation.md ; reproduire 25 scénarios/56 assertions de tests/fixtures/system/v1.json puis couvrir oracles complets, codecs, horloges indépendantes/wrap, NVS, files, UART et défauts combinés. Rapports PASS/FAIL/SKIP et traces en CI ; référence JS non normative, pas de preuve HIL. Reproduire les 66 cas abstraits et 18 oracles d'intégration diagnostics/v1.json sur composants natifs ; parser incrémental, saturation, STOP prioritaire, lease et absence de commande distante ; aucun test matériel supposé. Comptabiliser oracles exécutés par niveau, sans double comptage ; SKIP obligatoire non satisfait bloque acceptation, conserver commandes et traces CI. Reproduire paddles_ignored et RUN sans ancien bit0 ; contrôler les arrêts/timeout et le rejet v1/v2.
 
 ### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
 **Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
@@ -303,9 +303,9 @@ flowchart TD
 
 **But et travail :** Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, MP1584EN réglé 5,00 V avant connexion, test sous charge factice puis réelle et marge de régulation NiMH, ondulation et température, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.
 
-**Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
+**Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md
 
-**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté. Qualifier résolution/signe et arrêt FFB réel, cadence IMU, délai capteur->FFB p95 et effets à faible plafond selon docs/force-feedback.md ; documenter oscillations/saturation et arrêt physique, pas de hausse du cap pour masquer les défauts. Qualifier les trois profils à faible force selon driving-profiles.md ; arrêter sur oscillation ou réponse inattendue, réduire effets au besoin, jamais augmenter cap pour masquer saturation. Exécuter sous autorisation propriétaire calibration servo/ESC/IMU locale, moteur déconnecté, mesures et preuves selon calibration.md ; qualifier lease et coupures physiques avant tout test actif. Appliquer fiches de diagnostic et preuve vierge ; vérifier mesures alimentation, PWM, NC, radio, IMU, CYD et arrêt, qualifier maintien avant essais actifs.
+**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier accès GT/SELECT et absence d'effet des palettes en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté. Qualifier résolution/signe et arrêt FFB réel, cadence IMU, délai capteur->FFB p95 et effets à faible plafond selon docs/force-feedback.md ; documenter oscillations/saturation et arrêt physique, pas de hausse du cap pour masquer les défauts. Qualifier les trois profils à faible force selon driving-profiles.md ; arrêter sur oscillation ou réponse inattendue, réduire effets au besoin, jamais augmenter cap pour masquer saturation. Exécuter sous autorisation propriétaire calibration servo/ESC/IMU locale, moteur déconnecté, mesures et preuves selon calibration.md ; qualifier lease et coupures physiques avant tout test actif. Appliquer fiches de diagnostic et preuve vierge ; vérifier mesures alimentation, PWM, NC, radio, IMU, CYD et arrêt, qualifier maintien avant essais actifs. Qualifier arrêts et accès GT/SELECT sans maintien de palette.
 
 ### DEV-22 — Audit indépendant de sécurité et intégration
 **Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21
@@ -314,9 +314,9 @@ flowchart TD
 
 **But et travail :** Revue des PR, code et preuves, vérification interfaces et chemins de défaillance ; interdire la fusion release si anomalie critique ou preuve manquante. Auteur des modules critiques distinct du reviewer.
 
-**Livrables :** docs/reviews/DEV-22.md.
+**Livrables :** docs/reviews/DEV-22.md
 
-**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4. Auditer la séparation modèle abstrait, tests natifs et HIL selon docs/simulation.md ; vérifier la couverture des oracles critiques et preuves CI réelles. Auditer séparation maintenance/conduite, lease, absence de bypass/secret, journalisation bornée et preuves physiques. Revue de tous les risques critiques ouverts, des différences référence/natif et du statut des gates, preuve de séparation auteur/relecteur.
+**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4. Auditer la séparation modèle abstrait, tests natifs et HIL selon docs/simulation.md ; vérifier la couverture des oracles critiques et preuves CI réelles. Auditer séparation maintenance/conduite, lease, absence de bypass/secret, journalisation bornée et preuves physiques. Revue de tous les risques critiques ouverts, des différences référence/natif et du statut des gates, preuve de séparation auteur/relecteur. Revoir le risque résiduel de conduite sans commande de présence, protections indépendantes et preuves avant G4.
 
 ### DEV-23 — Essai final à faible vitesse
 **Difficulté : 5/5** · Profil : human-hil · Phase : G4 · Dépendances : DEV-22 · **Porte humaine bloquante**
@@ -325,9 +325,9 @@ flowchart TD
 
 **But et travail :** Propriétaire seul autorise essai roues levées puis espace privé dégagé à vue, faible vitesse, avec arrêt physique accessible. Vérifier ressenti, défauts, températures, arrêt, télémétrie ; pas d'optimisation vitesse/portée.
 
-**Livrables :** tests/hil/rolling/, docs/evidence/DEV-23.md.
+**Livrables :** tests/hil/rolling/, docs/evidence/DEV-23.md
 
-**Acceptation :** Checklist test-plan complète, logs et décision propriétaire ; échec => retour diagnostic, correctifs et nouvel audit ; aucune validation à distance inventée.
+**Acceptation :** Checklist test-plan complète, logs et décision propriétaire ; échec => retour diagnostic, correctifs et nouvel audit ; aucune validation à distance inventée. Valider conduite à vue sans palette, zone dégagée, GT/SELECT et coupures accessibles ; aucune hausse de plafond.
 
 ### DEV-24 — Livraison firmware v0.1
 **Difficulté : 3/5** · Profil : release · Phase : S5 · Dépendances : DEV-23
@@ -336,7 +336,7 @@ flowchart TD
 
 **But et travail :** Produire artefacts des trois builds validés, checksums, versions, notes de release, guide flash/câblage/calibration et procédure de retour arrière. Aucun OTA dans MVP.
 
-**Livrables :** docs/user-guide.md, docs/release-checklist.md, workflow release.
+**Livrables :** docs/user-guide.md, docs/release-checklist.md, workflow release
 
 **Acceptation :** Builds propres reproductibles, SHA et configs identifiés, état usine désarmé, prérequis matériels explicites ; publication seulement après accord humain. Autorisation explicite de publication distincte de G4, conserver SHA des 3 artefacts qualifiés.
 

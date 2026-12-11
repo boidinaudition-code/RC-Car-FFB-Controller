@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "status": "v3_delta_audit_offline_only",
+  "owner_decision": "remove driving deadman completely; retain independent local bench lease",
+  "base_commit": "f36178406276d788785a2200654a80047fbe6a7f",
+  "checks": {
+    "wire_valid_crc_cobs": 15,
+    "wire_total": 28,
+    "wire_negative": 13,
+    "safety_oracles": 69,
+    "safety_fault_coverage": 16,
+    "system": {
+      "scenarios": 25,
+      "checks": 56,
+      "ticks": 92725,
+      "dropped": 123,
+      "rejected": 134,
+      "violations": 0
+    },
+    "diagnostic_cases": 66,
+    "dag_unchanged": true,
+    "parameter_ids_unchanged": true
+  },
+  "limitations": "System and diagnostic reference executed; no native firmware compilation, CI, hardware verification, Hermes dispatch or independent safety review. Safety oracles and negative wire cases are specifications, not executed production-code tests. Earlier preparation audit remains historical."
+}

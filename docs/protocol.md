@@ -1,6 +1,6 @@
-# Protocole radio et logiciel — v2
+# Protocole radio et logiciel — v3
 
-**Normatif : [contrats communs v2](contracts.md), sections 1–3 et 5–6.** Les formats v1 de conception sont supplantés ; aucun firmware v1 livré. Les [vecteurs de référence](../tests/fixtures/contracts/v2.json) permettent de tester le codec indépendamment. Ne pas implémenter l'ancien header 24 octets.
+**Normatif : [contrats communs v3](contracts.md), sections 1–3 et 5–6.** Les formats v1/v2 de conception sont supplantés ; seul v3 est accepté. Les [vecteurs de référence](../tests/fixtures/contracts/v3.json) permettent de tester le codec indépendamment. Ne pas implémenter l'ancien header 24 octets.
 
 ## Transport et sécurité
 
@@ -13,8 +13,8 @@ stateDiagram-v2
   [*] --> BOOT
   BOOT --> DISARMED: autotests et sorties sûres
   BOOT --> FAILSAFE: défaut
-  DISARMED --> ARMED: session valide + neutre 500 ms + deadman + ARM volontaire
-  ARMED --> FAILSAFE: STOP / timeout / deadman perdu / défaut
+  DISARMED --> ARMED: session valide + neutre 500 ms + ARM volontaire
+  ARMED --> FAILSAFE: STOP / timeout / défaut
   ARMED --> DISARMED: SELECT DISARM
   FAILSAFE --> DISARMED: cause locale disparue + session neuve + neutre 500 ms
   DISARMED --> FAILSAFE: défaut local

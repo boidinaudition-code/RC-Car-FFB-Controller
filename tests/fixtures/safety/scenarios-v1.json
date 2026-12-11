@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "contract_version": 2,
+  "contract_version": 3,
   "status": "specified_not_executed",
-  "description": "Oracles, not an implemented test runner. Each case is isolated; initial_profile establishes healthy defaults and valid timers unless overridden. Events with same at_ms are atomic input batch; evaluate deadlines before inputs. Unspecified fields are don't-care, fault_contains is subset not equality. tick advances injected monotonic clock. For assertions at t without event, runner ticks at t; maintain unaffected health via synthetic valid streams unless case disables them. Output labels describe logical commands, not physical measurements. Power-loss HIL outcome cannot be proven in simulation. fault_excludes means the listed bits must not be set. A reset assertion at t=0 checks initial logical safe state before boot processing unless the event explicitly completes autotests.",
+  "description": "Oracles, not an implemented test runner. Each case is isolated; initial_profile establishes healthy defaults and valid timers unless overridden. Events with same at_ms are atomic input batch; evaluate deadlines before inputs. Unspecified fields are don't-care, fault_contains is subset not equality. tick advances injected monotonic clock. For assertions at t without event, runner ticks at t; maintain unaffected health via synthetic valid streams unless case disables them. Output labels describe logical commands, not physical measurements. Power-loss HIL outcome cannot be proven in simulation. fault_excludes means the listed bits must not be set. A reset assertion at t=0 checks initial logical safe state before boot processing unless the event explicitly completes autotests. Contract v3: no held-button interlock; reserved paddle events have no effect; legacy v2 flags rejected by codec.",
   "initial_profiles": {
     "BOOT_HEALTHY": "Power-on, no session, valid local configuration and autotests available; station link initially not ready.",
     "BOOT_UNCALIBRATED": "Power-on, vehicle calibration invalid, no safe PWM known.",
-    "DISARMED_READY": "Fresh session, health true, valid config, station page Conduite, no edit, deadman held, raw calibrated axes zero >=500 ms, START released after boot; FFB enabled unless stated.",
+    "DISARMED_READY": "Fresh session, health true, valid config, station page Conduite, no edit, raw calibrated axes zero >=500 ms, START released after boot; FFB enabled unless stated.",
     "ARM_PENDING_AT_0": "Station sent one ARM at time 0, deadline 150, all health and neutral maintained unless event overrides.",
-    "ARMED_HEALTHY": "Current session, ARM completed, RUN active, healthy input/deadman/IMU/UI, confirmed config, FFB enabled on station; calibrated safe PWM on car, non-qualified brake.",
+    "ARMED_HEALTHY": "Current session, ARM completed, RUN active, healthy input/IMU/UI, confirmed config, FFB enabled on station; calibrated safe PWM on car, non-qualified brake.",
     "ARMED_FFB_50_GAIN_100": "ARMED_HEALTHY with FFB cap 50 and gain 100.",
     "ARMED_TELEMETRY_LAST_0": "ARMED_HEALTHY except last valid telemetry at 0, independently other timers healthy.",
     "ARMED_ACK_LAST_0": "ARMED_HEALTHY except last ACK progress at 0, others healthy.",
@@ -361,7 +361,7 @@
           "ffb_command_permille": 0
         }
       ],
-      "notes": "Maintain health, deadman, neutral throughout."
+      "notes": "Maintain health and neutral throughout; neither paddle is held."
     },
     {
       "id": "S04",
@@ -607,7 +607,7 @@
       "events": [
         {
           "at_ms": 40,
-          "event": "deadman_release"
+          "event": "left_paddle_release"
         },
         {
           "at_ms": 40,
@@ -617,16 +617,11 @@
       "expected": [
         {
           "at_ms": 40,
-          "state": "FAILSAFE",
-          "run_allowed": false,
-          "ffb_command_permille": 0,
-          "reason": "DEADMAN",
-          "fault_contains": [
-            "DEADMAN_LOST"
-          ]
+          "state": "ARMED",
+          "run_allowed": true
         }
       ],
-      "notes": ""
+      "notes": "Reserved paddle has no effect; valid confirmation completes ARM."
     },
     {
       "id": "S13",
@@ -894,7 +889,7 @@
       "events": [
         {
           "at_ms": 150,
-          "event": "deadman_release"
+          "event": "left_paddle_release"
         },
         {
           "at_ms": 150,
@@ -907,15 +902,14 @@
           "state": "FAILSAFE",
           "run_allowed": false,
           "ffb_command_permille": 0,
-          "reason": "DEADMAN",
+          "reason": "LINK",
           "fault_contains": [
-            "DEADMAN_LOST",
             "TELEMETRY_TIMEOUT",
             "ACK_TIMEOUT"
           ]
         }
       ],
-      "notes": ""
+      "notes": "Both timeouts remain blocking; reserved paddle has no effect."
     },
     {
       "id": "S24",
@@ -1494,22 +1488,17 @@
       "events": [
         {
           "at_ms": 0,
-          "event": "command_run_without_deadman"
+          "event": "command_run_reserved_bit0_clear"
         }
       ],
       "expected": [
         {
           "at_ms": 0,
-          "state": "FAILSAFE",
-          "run_allowed": false,
-          "esc": "CALIBRATED_NEUTRAL",
-          "steering": "BOUNDED_CENTER",
-          "fault_contains": [
-            "DEADMAN_LOST"
-          ]
+          "state": "ARMED",
+          "run_allowed": true
         }
       ],
-      "notes": ""
+      "notes": "Fresh valid RUN with reserved bit0 zero is accepted; no button-presence condition."
     },
     {
       "id": "V11",
@@ -1742,7 +1731,7 @@
           "steering": "BOUNDED_CENTER"
         }
       ],
-      "notes": "Fresh neutral stream every 20 ms, no ARM/RUN, no deadman requirement; station START status not a vehicle input."
+      "notes": "Fresh neutral stream every 20 ms, no ARM/RUN, station START status not a vehicle input."
     },
     {
       "id": "V19",

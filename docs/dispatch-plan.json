@@ -34,7 +34,7 @@
         "docs/calibration.md",
         "docs/diagnostics.md",
         "docs/log-format.md",
-        "tests/fixtures/contracts/v2.json"
+        "tests/fixtures/contracts/v3.json"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -43,13 +43,13 @@
       "id": "DEV-03",
       "owner_domain": "codec binaire pur",
       "write_scope": "components/wire/; tests/native/wire/",
-      "required_evidence": "21 vecteurs, CRC/COBS et fuzz déterministe; aucune dépendance driver",
+      "required_evidence": "28 vecteurs, CRC/COBS et fuzz déterministe; aucune dépendance driver ; rejet v1/v2 et bits/motif réservés",
       "handoff": "DEV-12/17",
       "read_first": [
         "AGENTS.md",
         "docs/contracts.md",
         "docs/protocol.md",
-        "tests/fixtures/contracts/v2.json"
+        "tests/fixtures/contracts/v3.json"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -58,7 +58,7 @@
       "id": "DEV-04",
       "owner_domain": "sécurité pure et service",
       "write_scope": "components/safety/; tests/native/safety/; module pur console/lease (chemin à geler DEV-02)",
-      "required_evidence": "69 oracles répartis par niveau, transitions et priorité; 66 cas diagnostic abstraits selon périmètre; revue distincte",
+      "required_evidence": "69 oracles répartis par niveau, transitions et priorité; 66 cas diagnostic abstraits selon périmètre; revue distincte ; ARM/RUN sans palette et arrêts inchangés",
       "handoff": "DEV-11/13/18",
       "read_first": [
         "AGENTS.md",
@@ -124,7 +124,7 @@
       "id": "DEV-08",
       "owner_domain": "porte humaine G1",
       "write_scope": "tests/hil/usb/; docs/evidence/DEV-08.md",
-      "required_evidence": "preuve propriétaire VBUS, identité, axes, boutons et arrêt réel; qualification du lease avant effet",
+      "required_evidence": "preuve propriétaire VBUS, identité, axes, boutons et arrêt réel; qualification du lease avant effet ; GT/SELECT accessibles, palettes sans effet en conduite",
       "handoff": "DEV-21",
       "read_first": [
         "AGENTS.md",

@@ -26,14 +26,14 @@ Cibles de cadence : IMU 208 Hz (période rationnelle, pas 5 ms approximé), radi
 
 ## Scénarios et niveaux de preuve
 
-- Rejouer les 21 vecteurs de codecs, les 69 oracles sécurité, les 98 oracles paramètres, les 14 traces FFB et contrôles IMU, les 42 replays profils, les 38 oracles calibration et les nouveaux scénarios système. Ne pas compter deux fois une preuve.
+- Rejouer les 28 vecteurs de codecs, les 69 oracles sécurité, les 98 oracles paramètres, les 14 traces FFB et contrôles IMU, les 42 replays profils, les 38 oracles calibration et les nouveaux scénarios système. Ne pas compter deux fois une preuve.
 - Scénario complet : boot désarmé, handshake, neutralité, START maintenu, ARM one-shot, confirmation et RUN, axes et IMU synthétiques, SELECT/STOP et reprise uniquement sur geste neuf.
 - Fautes : perte sens commande, télémétrie, STOP perdu, ACK figé, corruption, duplication, ancien tuple, ARM perdu, confirmation perdue, reboot S/V/C, NC, USB, IMU, rendu CYD bloqué, NVS invalide, saturation file, wrap et simultanéité. Tester limites t-1/t/t+1 sur horloge injectée.
 - Tests de stress : graines publiées, distributions de délai/perte/burst explicites, aucun accès réseau ; conservation des traces d'échec. Pas d'affirmation statistique de fiabilité réelle.
 
 ## Oracles et rapport
 
-Pour chaque scénario : ID, config figée, seed, événements ordonnés et résultats attendus, preuve de l'exécution, SHA code/fixtures, statut PASS/FAIL/SKIP et raison ; SKIP n'est pas PASS. Invariants à chaque tick et à chaque écriture sortie : RUN uniquement après ARM neuf confirmé, pas de traction sans commande fraîche et deadman ; FFB <= floor(cap*gain/100), zéro sur arrêt/défaut, aucun réarmement implicite, état distant inconnu après perte de fraîcheur, aucun timer actualisé par message rejeté. Vérifier également l'absence de commande active durant BOOT/DISARMED/FAILSAFE/ARM_PENDING et service passif. Sur véhicule, délai depuis dernière commande valide jusqu'à décision sûre <=120 ms, cible PWM réelle <=140 ms à mesurer sur banc. Le simulateur n'établit pas l'arrêt électrique ni mécanique. Les faults simultanés doivent conserver tous bits dans implémentation native.
+Pour chaque scénario : ID, config figée, seed, événements ordonnés et résultats attendus, preuve de l'exécution, SHA code/fixtures, statut PASS/FAIL/SKIP et raison ; SKIP n'est pas PASS. Invariants à chaque tick et à chaque écriture sortie : RUN uniquement après ARM neuf confirmé, pas de traction sans commande fraîche et interverrouillages sains ; FFB <= floor(cap*gain/100), zéro sur arrêt/défaut, aucun réarmement implicite, état distant inconnu après perte de fraîcheur, aucun timer actualisé par message rejeté. Vérifier également l'absence de commande active durant BOOT/DISARMED/FAILSAFE/ARM_PENDING et service passif. Sur véhicule, délai depuis dernière commande valide jusqu'à décision sûre <=120 ms, cible PWM réelle <=140 ms à mesurer sur banc. Le simulateur n'établit pas l'arrêt électrique ni mécanique. Les faults simultanés doivent conserver tous bits dans implémentation native.
 
 Traces JSONL cibles ([log-format.md](log-format.md), DEV-19 relit et implémente) : schema, run_id, seed, t_sim_us (seulement banc), node, local_ms, event, session_id pseudonymisé, seq/ack, validity, state, reason/fault_mask, outputs, ffb components, queue_depth, drop_reason. Valeurs absentes null, jamais clé ni donnée privée ; pas de mélange entre provenance synthetic/replay/hil. Mesures virtuelles clairement préfixées simulated. Pour RTT utiliser temps local d'écho ; quantiles nearest-rank et dénominateur indiqué. Ne pas confondre délai virtuel avec latence capteur->FFB mesurée. Les captures HIL restent séparées.
 
@@ -45,11 +45,11 @@ Les résultats de la référence préparatoire sont décrits dans tests/fixtures
 
 ## Résultats de la référence préparatoire exécutée
 
-25 scénarios, 92 725 ticks simulés de 1 ms (durées cumulées, pas temps réel), 56 assertions ciblées réussies, 123 datagrammes supprimés par injection, 135 messages rejetés, aucun invariant instrumenté violé. Ce sont des comptages du modèle, pas des statistiques de fiabilité. Entrées nominales : START à 800 ms, ARM à 1800 ms, 4 ms de délai radio dans chaque sens, première RUN acceptée par V à 1844 ms ; défauts à 2400 ms sauf cas spécifiés.
+25 scénarios, 92 725 ticks simulés de 1 ms (durées cumulées, pas temps réel), 56 assertions ciblées réussies, 123 datagrammes supprimés par injection, 134 messages rejetés, aucun invariant instrumenté violé. Ce sont des comptages du modèle, pas des statistiques de fiabilité. Entrées nominales : START à 800 ms, ARM à 1800 ms, 4 ms de délai radio dans chaque sens, première RUN acceptée par V à 1844 ms ; défauts à 2400 ms sauf cas spécifiés.
 
 | Injection | Décision sûre simulée côté V |
 |---|---|
-| SELECT, USB detach, deadman perdu, CYD reset | 2404 ms (4 ms après injection) |
+| SELECT, USB detach, CYD reset | 2404 ms (4 ms après injection) |
 | STOP GT perdu, perte commandes, corruption commandes, reboot S | 2504 ms (120 ms depuis dernière commande valide à 2384) |
 | Perte télémétrie | 2538 ms |
 | ACK figé | 2558 ms |
@@ -57,7 +57,7 @@ Les résultats de la référence préparatoire sont décrits dans tests/fixtures
 | Rendu CYD gelé | 3206 ms (surveillance du dernier rendu sain) |
 | Coupure logique V | autorisation RUN retirée à 2400 ; sortie physique non démontrable |
 
-ARM perdu, retour ARMED perdu, START tenu au reset : aucune RUN acceptée. Reconnexion avec START maintenu : aucun nouvel ARM. Après SELECT, nouveau geste explicite : deuxième ARM et nouvelle RUN. Carré OFF : RUN conservée si reste sain, FFB nul. Frein prioritaire : accélération nulle. Gain réduit : plafond entier respecté. Cas jitter/pertes : seed 12345, pertes pseudo-aléatoires indépendantes 3 % sur COMMAND/TELEMETRY, jitter additionnel entier 0..11 ms, une trace de référence seulement.
+ARM perdu, retour ARMED perdu, START tenu au reset : aucune RUN acceptée. Reconnexion avec START maintenu : aucun nouvel ARM. Après SELECT, nouveau geste explicite : deuxième ARM et nouvelle RUN. Appui et relâchement des deux palettes : RUN conservée sans nouvel ARM. Carré OFF : RUN conservée si reste sain, FFB nul. Frein prioritaire : accélération nulle. Gain réduit : plafond entier respecté. Cas jitter/pertes : seed 12345, pertes pseudo-aléatoires indépendantes 3 % sur COMMAND/TELEMETRY, jitter additionnel entier 0..11 ms, une trace de référence seulement.
 
 ### Reproduction
 

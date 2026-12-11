@@ -8,7 +8,7 @@ Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et 
 - [ ] Relever courant ESP32/IMU, marge buck et protection accu ; vérifier possibilité de déconnecter traction facilement.
 
 ## M1 — volant seul
-- [ ] Diagnostic USB S3 : mode natif, axes séparés, neutral, direction positive gauche, bouton deadman et stop. Calibration persistée.
+- [ ] Diagnostic USB S3 : mode natif, axes séparés, neutral, direction positive gauche, boutons GT STOP, SELECT et START ; palettes sans effet. Calibration persistée.
 - [ ] Couper autocenter, couple +/-5 % puis retour zéro. Vérifier sens. Test de retour à zéro sur fin d'effet, kill processus, unplug USB ; noter si bloc 24 V doit être coupé.
 - [ ] Injecter données synthétiques, vérifier limites FFB, filtre, signes, pas d'oscillation et zéro immédiat sur erreur.
 
@@ -39,7 +39,7 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 ## M7 — tableau de bord (peut commencer avec snapshots synthétiques)
 - [ ] Identifier révision CYD, driver et rotation ; tester affichage 320x240, couleurs, lisibilité, mémoire, 10–20 Hz sans saccade, luminosité.
 - [ ] Vérifier UART remappé et broches (USB-UART réservé flash/diagnostic), alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
-- [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, deadman et STOP). Contrôler que STOP/deadman restent prioritaires sur toutes les pages.
+- [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, GT STOP, SELECT, START et palettes réservées). Contrôler que STOP/SELECT restent prioritaires sur toutes les pages.
 - [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse interdite armé, baisse immédiate, profil persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
 - [ ] Boîtier : gabarit puis coupon puis intégration ; avant tout FFB avec boîtier monté, valider fixation positive, jeu couronne/mains/palettes hors tension, accès câbles et coupure électrique. Puis chauffe, radio et FFB sur banc selon M9. G1 peut être réalisé sans boîtier monté. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
 
@@ -86,3 +86,5 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] Reproduire 36 cas syntaxiques, 15 autorisations et 15 scénarios lease de tests/fixtures/diagnostics/v1.json, puis exécuter les 18 oracles d'intégration (UART fragmenté, overflow, STOP, saturation logs, perte maintien, défaut et reboot).
 - [ ] Vérifier aucun ARM/RUN, PWM brut, secret ou commande distante ; mesurer débit et latence avec logs/capture, absence de blocage critique.
 - [ ] DEV-08/21 : procédures docs/diagnostics.md et modèle evidence/diagnostic-template.md ; qualifier matériel et arrêt, moteur déconnecté, avant essais actifs. Aucun test matériel exécuté.
+
+- [ ] Régression v3 : armer puis conduire sans palette tenue, appuyer/relâcher les deux palettes sans modifier l'autorisation ; GT/SELECT et NC toujours prioritaires, perte USB/radio/IMU/CYD et reset toujours sûrs ; rejet des anciennes trames v1/v2 et bits/motif réservés. Aucun essai roulant sans G1/G2/G3.

@@ -1,6 +1,6 @@
 # Modèle de retour de force FFB v1.0 — MVP
 
-Spécification de conception compatible [contrats v2](contracts.md), [matrice de sécurité](safety-matrix.md) et [registre](../config/parameters.json), section ffb_model. Paramètres techniques non éditables depuis le CYD. Le modèle synthétise une sensation, pas une mesure de couple, vitesse, adhérence ou sous-virage. Aucun effet ne pilote le servo. Les résultats synthétiques ci-dessous ne prouvent ni stabilité mécanique du DFGT, ni latence physique, ni qualité du ressenti. DEV-02/09/10/22 revoient la référence, DEV-08/21 qualifient le matériel avant roulage.
+Spécification de conception compatible [contrats v3](contracts.md), [matrice de sécurité](safety-matrix.md) et [registre](../config/parameters.json), section ffb_model. Paramètres techniques non éditables depuis le CYD. Le modèle synthétise une sensation, pas une mesure de couple, vitesse, adhérence ou sous-virage. Aucun effet ne pilote le servo. Les résultats synthétiques ci-dessous ne prouvent ni stabilité mécanique du DFGT, ni latence physique, ni qualité du ressenti. DEV-02/09/10/22 revoient la référence, DEV-08/21 qualifient le matériel avant roulage.
 
 ## 1. Chaîne et cadences
 
@@ -54,7 +54,7 @@ z1=b1*x-a1*y+z2
 z2=b2*x-a2*y
 ```
 
-Réponse calculée du filtre seul : -0,158 dB à 8 Hz, -3,010 dB à 12 Hz, -26,835 dB à 25 Hz, -46,076 dB à 40 Hz, -67,434 dB à 60 Hz. Atténuation finie, pas suppression totale des alias ; texture haute fréquence volontairement limitée par radio 50 Hz. Le filtre introduit un retard (à mesurer avec le système complet). Éviter les filtres supplémentaires non spécifiés au véhicule. Sérialiser SI selon contrat v2 (centi-m/s², dixièmes °/s), arrondi au plus proche ties away from zero, bornes vérifiées avant conversion ; si saturation représentable impossible, IMU invalide, pas de clamp silencieux. imu_age_ms >=30 ou invalide -> défaut ; station ne peut pas extrapoler une donnée absente. Maintenir délais radio existants.
+Réponse calculée du filtre seul : -0,158 dB à 8 Hz, -3,010 dB à 12 Hz, -26,835 dB à 25 Hz, -46,076 dB à 40 Hz, -67,434 dB à 60 Hz. Atténuation finie, pas suppression totale des alias ; texture haute fréquence volontairement limitée par radio 50 Hz. Le filtre introduit un retard (à mesurer avec le système complet). Éviter les filtres supplémentaires non spécifiés au véhicule. Sérialiser SI selon contrat v3 (centi-m/s², dixièmes °/s), arrondi au plus proche ties away from zero, bornes vérifiées avant conversion ; si saturation représentable impossible, IMU invalide, pas de clamp silencieux. imu_age_ms >=30 ou invalide -> défaut ; station ne peut pas extrapoler une donnée absente. Maintenir délais radio existants.
 
 ## 3. Station — algorithme déterministe
 

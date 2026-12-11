@@ -1,0 +1,210 @@
+{
+  "contract_version": 3,
+  "description": "Contract v3, no driving presence flag. Same packet sizes; legacy bit0 COMMAND, fault bit2, reason2 and SNAPSHOT bit7 are reserved. Synthetic vectors only; v1/v2 rejected. CRC-16/CCITT-FALSE and COBS independently checked.",
+  "crc_ascii_123456789": "29b1",
+  "cases": [
+    {
+      "name": "hello",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 34,
+      "decoded_hex": "4352030108070605040302010000000000000000000000000000000000000000189a"
+    },
+    {
+      "name": "offer",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 34,
+      "decoded_hex": "43520302080706050403020118171615141312110000000000000000000000005e95"
+    },
+    {
+      "name": "confirm",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 34,
+      "decoded_hex": "4352030308070605040302011817161514131211010000000000000000000000cd66"
+    },
+    {
+      "name": "telemetry_disarmed",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 68,
+      "decoded_hex": "4352031108070605040302011817161514131211010000000100000001002200000083ff320000000000b400ffffdc05dc050100000000c77d000400140003000201358b"
+    },
+    {
+      "name": "command_neutral",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "435203100807060504030201181716151413121102000000010000000100080000000000000000000097"
+    },
+    {
+      "name": "command_arm",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312111c0000001b000000010008000000000000000200c4e8"
+    },
+    {
+      "name": "command_run",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312111e0000001d0000000100080089fe7800000010004ed7"
+    },
+    {
+      "name": "command_stop_dominates",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312111f0000000000000000000800000000000000060062a3"
+    },
+    {
+      "name": "command_disarm",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "4352031008070605040302011817161514131211200000001f0000000100080000000000000008005d51"
+    },
+    {
+      "name": "command_wrap",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "435203100807060504030201181716151413121100000000ffffffff0100080000000000000000002297"
+    },
+    {
+      "name": "invalid_accelerator_201",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312110300000002000000010008000000c900000010005fbf"
+    },
+    {
+      "name": "invalid_reserved_flag",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 42,
+      "decoded_hex": "4352031008070605040302011817161514131211030000000200000001000800000000000000008076db"
+    },
+    {
+      "name": "command_brake_priority",
+      "link": "radio",
+      "expected_codec_accept": true,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312112100000020000000010008009001c800e80310006f61"
+    },
+    {
+      "name": "invalid_version_v1",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 42,
+      "decoded_hex": "43520110080706050403020118171615141312112100000020000000010008009001c800e803100078b8"
+    },
+    {
+      "name": "ui_hello",
+      "link": "uart",
+      "expected_codec_accept": true,
+      "length": 28,
+      "decoded_hex": "4244030100000000000000002827262524232221000000000000fc4b",
+      "framed_hex": "054244030101010101010101092827262524232221010101010103fc4b00"
+    },
+    {
+      "name": "ui_snapshot",
+      "link": "uart",
+      "expected_codec_accept": true,
+      "length": 104,
+      "decoded_hex": "4244030208070605040302012827262524232221010000004c00010100000000000000000001ff00000000000000000100000001000000f70f000067001e001450321e281e14680132000000000000000000ffff83ffb400c708000e00dc05dc05040014000048da",
+      "framed_hex": "164244030208070605040302012827262524232221010101024c03010101010101010101010301ff01010101010101020101010201010103f70f010267021e0b1450321e281e14680132010101010101010106ffff83ffb403c708020e06dc05dc05040214010348da00"
+    },
+    {
+      "name": "ui_diag",
+      "link": "uart",
+      "expected_codec_accept": true,
+      "length": 68,
+      "decoded_hex": "4244030308070605040302012827262524232221020000002800010000003f000000000000200000ff000000ff0000000300020103000201030002010008341200008adb",
+      "framed_hex": "164244030308070605040302012827262524232221020101022802010101023f010101010102200102ff010102ff0101020304020103040201030302010408341201038adb00"
+    },
+    {
+      "name": "ui_status",
+      "link": "uart",
+      "expected_codec_accept": true,
+      "length": 41,
+      "decoded_hex": "4244030408070605040302012827262524232221010000000d0001000000010000000003000201f5ae",
+      "framed_hex": "164244030408070605040302012827262524232221010101020d0201010102010101010203050201f5ae00"
+    },
+    {
+      "name": "invalid_cobs_overrun",
+      "link": "uart",
+      "expected_codec_accept": false,
+      "framed_hex": "05424400"
+    },
+    {
+      "name": "invalid_crc",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312112100000020000000010008009001c900e80310006f61"
+    },
+    {
+      "name": "invalid_truncated",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 41,
+      "decoded_hex": "43520310080706050403020118171615141312112100000020000000010008009001c800e80310006f"
+    },
+    {
+      "name": "invalid_version_v2_radio",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 42,
+      "decoded_hex": "43520210080706050403020118171615141312111e0000001d0000000100080089fe780000001000d533"
+    },
+    {
+      "name": "invalid_version_v2_uart",
+      "link": "uart",
+      "expected_codec_accept": false,
+      "length": 104,
+      "decoded_hex": "4244020208070605040302012827262524232221010000004c00010100000000000000000001ff00000000000000000100000001000000f70f000067001e001450321e281e14680132000000000000000000ffff83ffb400c708000e00dc05dc0504001400002e53",
+      "framed_hex": "164244020208070605040302012827262524232221010101024c03010101010101010101010301ff01010101010101020101010201010103f70f010267021e0b1450321e281e14680132010101010101010106ffff83ffb403c708020e06dc05dc0504021401032e5300"
+    },
+    {
+      "name": "invalid_command_reserved_bit0",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 42,
+      "decoded_hex": "43520310080706050403020118171615141312111e0000001d0000000100080089fe7800000011007fe4"
+    },
+    {
+      "name": "invalid_snapshot_reserved_bit7",
+      "link": "uart",
+      "expected_codec_accept": false,
+      "length": 104,
+      "decoded_hex": "4244030208070605040302012827262524232221010000004c00010100000000000000000001ff00000000000000000100000001000000f70f0000e7001e001450321e281e14680132000000000000000000ffff83ffb400c708000e00dc05dc050400140000bef9",
+      "framed_hex": "164244030208070605040302012827262524232221010101024c03010101010101010101010301ff01010101010101020101010201010103f70f0102e7021e0b1450321e281e14680132010101010101010106ffff83ffb403c708020e06dc05dc050402140103bef900"
+    },
+    {
+      "name": "invalid_telemetry_reserved_fault_bit2",
+      "link": "radio",
+      "expected_codec_accept": false,
+      "length": 68,
+      "decoded_hex": "4352031108070605040302011817161514131211010000000100000001002200000083ff320000000000b400ffffdc05dc050104000000c77d0004001400030002018710"
+    },
+    {
+      "name": "invalid_snapshot_reserved_reason2",
+      "link": "uart",
+      "expected_codec_accept": false,
+      "length": 104,
+      "decoded_hex": "4244030208070605040302012827262524232221010000004c00010100000000000000000201ff00000000000000000100000001000000f70f000067001e001450321e281e14680132000000000000000000ffff83ffb400c708000e00dc05dc0504001400007643",
+      "framed_hex": "164244030208070605040302012827262524232221010101024c03010101010101010101040201ff01010101010101020101010201010103f70f010267021e0b1450321e281e14680132010101010101010106ffff83ffb403c708020e06dc05dc050402140103764300"
+    },
+    {
+      "name": "invalid_snapshot_reserved_fault_bit2",
+      "link": "uart",
+      "expected_codec_accept": false,
+      "length": 104,
+      "decoded_hex": "4244030208070605040302012827262524232221010000004c00010104000000000000000001ff00000000000000000100000001000000f70f000067001e001450321e281e14680132000000000000000000ffff83ffb400c708000e00dc05dc0504001400001b2e",
+      "framed_hex": "164244030208070605040302012827262524232221010101024c04010104010101010101010301ff01010101010101020101010201010103f70f010267021e0b1450321e281e14680132010101010101010106ffff83ffb403c708020e06dc05dc0504021401031b2e00"
+    }
+  ]
+}

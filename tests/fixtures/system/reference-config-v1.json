@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "contract_version": 2,
+  "contract_version": 3,
   "status": "design_specification_not_hardware_validated",
   "parameters": [
     {
@@ -430,7 +430,6 @@
     "ffb_initial_cap_permille": 50,
     "ffb_absolute_max_permille": 150,
     "reverse_allowed": false,
-    "deadman_required": true,
     "auto_rearm": false
   },
   "runtime_rules": {

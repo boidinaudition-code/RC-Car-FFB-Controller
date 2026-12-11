@@ -1,4 +1,4 @@
-# Paramètres — spécification v1 (contrats v2)
+# Paramètres — spécification v1 (contrats v3)
 
 [config/parameters.json](../config/parameters.json) est le registre canonique lisible par machine. Ce document précise sa sémantique. Les IDs 1–12, formats wire, plafonds, portes humaines et DAG restent inchangés. Valeurs initiales de conception, non validées sur matériel ; DEV-02/14 doit relire et produire les métadonnées/types C++ communs avant utilisation. Pas de nouveau réglage à inventer côté CYD.
 
@@ -53,7 +53,7 @@ Zones mortes proposées 2 % direction, 3 % pédales, plage de réglage service 0
 
 Aucune valeur par défaut numérique pour min/centre/max HID, inversion, neutre PWM, butées servo, limite ESC ou biais/repère IMU : null = non calibré. Les mesures signées/ordres de bornes et niveaux réels sont spécifiés dans calibration.md et seront qualifiés DEV-08/21. Pour servo, centre strictement entre bornes gauche/droite mesurées (ordre peut être inversé) ; pour ESC, neutral et forward_limit distincts, sens et mode qualifiés, jamais supposer 1500 µs. Frein NEUTRAL_ONLY par défaut, frein actif seulement mode sans reverse qualifié. Cap local voiture absent jusqu'à calibration ; ensuite 0–20 %, indépendant de station. Appairage et clés exclusivement locaux, aucune valeur de clé dans registre.
 
-Les délais de sécurité (120/150/500/1000 ms, maintien START 1000 ms, neutre 500 ms), plafonds d'accélération/FFB, deadman et interdiction reverse/réarmement sont constants, non paramètres utilisateur, ni NVS modifiable. Registre les recense pour vérifier cohérence ; la matrice et les contrats prévalent en cas d'écart. Fréquences de filtre, seuils motion_gate, dérivée, slew et IMU sont définis comme valeurs de conception dans config/parameters.json/ffb_model et [force-feedback.md](force-feedback.md), non éditables en exploitation. À qualifier sur matériel ; aucun seuil mesuré prétendu.
+Les délais de sécurité (120/150/500/1000 ms, maintien START 1000 ms, neutre 500 ms), plafonds d'accélération/FFB et interdiction reverse/réarmement sont constants, non paramètres utilisateur, ni NVS modifiable. Registre les recense pour vérifier cohérence ; la matrice et les contrats prévalent en cas d'écart. Fréquences de filtre, seuils motion_gate, dérivée, slew et IMU sont définis comme valeurs de conception dans config/parameters.json/ffb_model et [force-feedback.md](force-feedback.md), non éditables en exploitation. À qualifier sur matériel ; aucun seuil mesuré prétendu.
 
 ## Tests et intégration
 

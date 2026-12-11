@@ -34,8 +34,10 @@ for(const x of oracles.cases){let i=x.input,o=x.expected,ok=true;if(x.kind==='ff
 check('parameter_numeric',numeric===71&&bad.length===0);
 const crc=b=>{let c=65535;for(let x of b){let a=((c>>8)^x)&255;a^=a>>4;c=((c<<8)^(a<<12)^(a<<5)^a)&65535;}return c};
 const unhex=s=>s.match(/../g).map(x=>parseInt(x,16));
-let wireBad=[],valid=json('tests/fixtures/contracts/v2.json').cases.filter(x=>x.expected_codec_accept);
+let wireBad=[],valid=json('tests/fixtures/contracts/v3.json').cases.filter(x=>x.expected_codec_accept);
 for(let x of valid){let b=unhex(x.decoded_hex),off=x.link==='radio'?30:24;if(b.length!==x.length||b[off]+256*b[off+1]+off+4!==b.length||crc(b.slice(0,-2))!==(b.at(-2)+256*b.at(-1)))wireBad.push(x.name);if(x.framed_hex){let a=unhex(x.framed_hex),out=[];if(a.pop()!==0)wireBad.push(x.name+' delimiter');for(let i=0;i<a.length;){let n=a[i++];if(n<1||i+n-1>a.length){wireBad.push(x.name+' cobs');break}out.push(...a.slice(i,i+n-1));i+=n-1;if(n<255&&i<a.length)out.push(0)}if(!eq(out,b))wireBad.push(x.name+' cobs decoded')}}
-check('wire_valid_crc_size_cobs',valid.length===15&&wireBad.length===0);
+check('wire_valid_crc_size_cobs',valid.length===15&&wireBad.length===0&&valid.every(x=>unhex(x.decoded_hex)[2]===3));
+check('contract_v3',params.contract_version===3&&!Object.hasOwn(params.immutable_safety,'deadman_required')&&json('tests/fixtures/contracts/v3.json').contract_version===3);
+check('wire_reserved_bits_clear',valid.every(x=>{let b=unhex(x.decoded_hex);return !(x.link==='radio'&&b[3]===16&&(b[38]&1))&&!(x.link==='radio'&&b[3]===17&&(b[51]&4))&&!(x.link==='uart'&&b[3]===2&&((b[59]&128)||(b[28]&4)||(b[32]&4)||b[36]===2));}));
 let result={status:'preparation_checks_only',checks,tickets:tasks.length,edges:tasks.reduce((n,t)=>n+t.depends_on.length,0),waves:graph.waves,document_refs:refs.length,parameter_numeric:numeric,wire_valid:valid.length,differences,bad,wireBad,limitations:'No ESP-IDF build, C++ native tests, CI execution, Hermes board or hardware validation.'};
 console.log(JSON.stringify(result,null,2));if(checks.some(x=>!x.pass))process.exitCode=1;

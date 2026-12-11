@@ -5,7 +5,7 @@ function simulate(model,reg,spec){
  const v={state:"DISARMED",nonce:0,epoch:0,offer:null,seq:0,lastRx:null,ack:0,tx:new Map(),neutralSince:null,armAt:null,run:false,accel:0,fault:null};
  const c={last:null,render:0,lastHealthy:0,available:false};
  let now=0,nonce=1,epoch=0,queue=[],events=[],trace=[],arms=0,runTicks=0,firstRun=null,lastRun=null,peak=0,violations=[],dropped=0,rejected=0,accepted=0,seed=spec.seed??12345,oldRun=null,stopTimes=[],stopReason=null;
- let controls={start:false,deadman:true,x:0,accel:0,brake:0,ffb:true,usb:true,imu:true,nc:true,config:true,render:true,sPower:true,vPower:true,dropCommand:false,dropTelemetry:false,dropStop:false,dropArm:false,dropArmedTelemetry:false,freezeAck:false,corruptCommand:false,dropSnapshot:false,delayCommand:4,delayTelemetry:4,randomLoss:0,randomJitter:0,localCap:20,gain:30,cap:50};
+ let controls={start:false,x:0,accel:0,brake:0,ffb:true,usb:true,imu:true,nc:true,config:true,render:true,sPower:true,vPower:true,dropCommand:false,dropTelemetry:false,dropStop:false,dropArm:false,dropArmedTelemetry:false,freezeAck:false,corruptCommand:false,dropSnapshot:false,delayCommand:4,delayTelemetry:4,randomLoss:0,randomJitter:0,localCap:20,gain:30,cap:50};
  let lastSnapshot=0,ackFreeze=null,ff=model(reg,0),lastHello=-100,helloAt=0,heldStart=false;
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  function log(node,event,extra={}){events.push({t:now,node,event,...extra})}
@@ -20,7 +20,7 @@ function simulate(model,reg,spec){
   s.state=state;s.run=false;s.ffb=0;ff.reset();s.fault=reason;s.remote="UNKNOWN";s.nonce=++nonce;s.epoch=0;s.phase="HELLO";s.seq=1;s.lastRx=null;s.lastAck=null;s.prevAck=0;s.imuSample=null;s.ack=0;s.tx.clear();s.armAt=null;s.armSeq=0;s.startAt=null;s.consumed=controls.start;s.neutralSince=now;lastHello=now-100;helloAt=now;log("S",state,{reason});
  }
  function stopS(reason,disarm=false){
-  if(s.epoch){send({type:"COMMAND",nonce:s.nonce,epoch:s.epoch,seq:++s.seq,ack:s.ack,stop:!disarm,disarm,deadman:controls.deadman,x:0,accel:0,brake:0},controls.delayCommand)}
+  if(s.epoch){send({type:"COMMAND",nonce:s.nonce,epoch:s.epoch,seq:++s.seq,ack:s.ack,stop:!disarm,disarm,x:0,accel:0,brake:0},controls.delayCommand)}
   resetS(disarm?"DISARMED":"FAILSAFE",reason);stopReason=reason;
  }
  function stopV(reason,disarm=false){
@@ -32,7 +32,7 @@ function simulate(model,reg,spec){
   let p={type:"TELEMETRY",nonce:v.nonce,epoch:v.epoch,seq:++v.seq,ack,state:v.state,imu:controls.imu, sample:{ax:v.accel?1:0,ay:v.run&&controls.x?2*Math.sign(controls.x):0,az:0,r:v.run&&controls.x?.8*Math.sign(controls.x):0}};v.tx.set(p.seq,now);send(p,controls.delayTelemetry);
  }
  function cmd(arm=false){
-  let p={type:"COMMAND",nonce:s.nonce,epoch:s.epoch,seq:++s.seq,ack:s.ack,arm,run:s.state==="ARMED",deadman:controls.deadman,x:controls.x,accel:Math.floor(controls.accel*20/100),brake:controls.brake};s.tx.set(p.seq,now);if(arm){s.armSeq=p.seq;arms++;log("S","ARM_TX",{seq:p.seq})}if(p.run)oldRun={...p};send(p,controls.delayCommand);
+  let p={type:"COMMAND",nonce:s.nonce,epoch:s.epoch,seq:++s.seq,ack:s.ack,arm,run:s.state==="ARMED",x:controls.x,accel:Math.floor(controls.accel*20/100),brake:controls.brake};s.tx.set(p.seq,now);if(arm){s.armSeq=p.seq;arms++;log("S","ARM_TX",{seq:p.seq})}if(p.run)oldRun={...p};send(p,controls.delayCommand);
  }
  function receive(p){
   if(p.corrupt){rejected++;return}
@@ -52,10 +52,9 @@ function simulate(model,reg,spec){
    if(neutral&&!p.run){if(v.neutralSince===null)v.neutralSince=now}else v.neutralSince=null;
    if(v.state==="FAILSAFE"&&controls.nc&&controls.imu&&controls.config&&v.neutralSince!==null&&now-v.neutralSince>=500){v.state="DISARMED";v.fault=null;log("V","RECOVERED")}
    if(p.arm){
-    if(v.state==="DISARMED"&&neutral&&p.deadman&&controls.nc&&controls.imu&&controls.config&&v.neutralSince!==null&&now-v.neutralSince>=500){v.state="ARMED";v.armAt=now;log("V","ARM_ACCEPT")}
+    if(v.state==="DISARMED"&&neutral&&controls.nc&&controls.imu&&controls.config&&v.neutralSince!==null&&now-v.neutralSince>=500){v.state="ARMED";v.armAt=now;log("V","ARM_ACCEPT")}
     else stopV("ARM_REFUSED",v.state==="DISARMED");
    }else if(v.state==="ARMED"){
-    if(!p.deadman){stopV("DEADMAN");return}
     if(p.run){v.run=true;v.accel=p.brake?0:Math.min(p.accel,controls.localCap*10)}
     else if(v.run){stopV("NO_RUN",true)}
     else if(!neutral){stopV("PENDING_MOVEMENT")}
@@ -100,7 +99,7 @@ function simulate(model,reg,spec){
   if(!controls.sPower){if(s.epoch||s.run)resetS("BOOT","POWER");s.state="BOOT";s.ffb=0}
   else if(s.state==="BOOT"){resetS("DISARMED","RESET");s.prevAck=0;controls.ffb=false}
   if(v.state==="ARMED"&&(!controls.nc||!controls.imu||!controls.config))stopV(!controls.nc?"NC":!controls.imu?"IMU":"CONFIG");
-  if((s.state==="ARMED"||s.state==="ARM_PENDING")&&(!controls.usb||!controls.deadman||!controls.config||(s.state==="ARM_PENDING"&&(controls.x||controls.accel||controls.brake))))stopS(!controls.usb?"USB":!controls.deadman?"DEADMAN":!controls.config?"CONFIG":"PENDING_MOVEMENT");
+  if((s.state==="ARMED"||s.state==="ARM_PENDING")&&(!controls.usb||!controls.config||(s.state==="ARM_PENDING"&&(controls.x||controls.accel||controls.brake))))stopS(!controls.usb?"USB":!controls.config?"CONFIG":"PENDING_MOVEMENT");
   let due=queue.filter(q=>q.at===now);queue=queue.filter(q=>q.at!==now);for(let q of due)receive(q.p);
   if(controls.x||controls.accel||controls.brake)s.neutralSince=now;
   if(!controls.start){s.startAt=null;s.consumed=false}else if(!heldStart&&!s.consumed)s.startAt=now;
@@ -110,7 +109,7 @@ function simulate(model,reg,spec){
   let armedThisTick=false;
   if(s.state==="DISARMED"&&s.startAt!==null&&!s.consumed&&now-s.startAt>=1000){
    s.consumed=true;
-   if(s.phase==="ACTIVE"&&s.remote==="DISARMED"&&controls.deadman&&controls.usb&&controls.imu&&controls.config&&controls.nc&&c.available&&now-c.lastHealthy<1000&&now-s.neutralSince>=500){s.state="ARM_PENDING";s.armAt=now;cmd(true);armedThisTick=true}
+   if(s.phase==="ACTIVE"&&s.remote==="DISARMED"&&controls.usb&&controls.imu&&controls.config&&controls.nc&&c.available&&now-c.lastHealthy<1000&&now-s.neutralSince>=500){s.state="ARM_PENDING";s.armAt=now;cmd(true);armedThisTick=true}
   }
   if(now%20===0){if(s.phase==="ACTIVE"&&!armedThisTick&&controls.sPower)cmd();if(v.epoch&&controls.vPower)tel()}
   if(now%50===0&&controls.sPower&&!controls.dropSnapshot)send({type:"SNAPSHOT",seq:now/50+1},2);
@@ -139,7 +138,7 @@ function buildInternal(model,reg){
  base("stop_lost",[{t:2400,set:{dropStop:true}},{t:2400,action:"GT"}]),
  base("ack_frozen",[{t:2400,set:{freezeAck:true}}]),
  base("usb_detach",[{t:2400,set:{usb:false}}]),
- base("deadman_loss",[{t:2400,set:{deadman:false}}]),
+ base("paddles_ignored",[{t:2100,set:{leftPaddle:true,rightPaddle:true}},{t:2400,set:{leftPaddle:false,rightPaddle:false}}]),
  base("nc_open",[{t:2400,set:{nc:false}}]),
  base("imu_invalid",[{t:2400,set:{imu:false}}]),
  base("cyd_stalled",[{t:2400,set:{render:false}}],4000),
@@ -166,8 +165,9 @@ function buildInternal(model,reg){
  check("nominal_order",get("nominal").events.find(e=>e.event==="ARM_TX").t < get("nominal").events.find(e=>e.event==="ARM_ACCEPT").t && get("nominal").events.find(e=>e.event==="ARM_ACCEPT").t < get("nominal").events.find(e=>e.event==="ARM_CONFIRMED").t && get("nominal").events.find(e=>e.event==="ARM_CONFIRMED").t < get("nominal").firstRun);
  check("stale_replay_rejected",get("car_reset_replay").rejected>0);
  check("jitter_loss_exercised",get("jitter_loss").dropped>0&&get("jitter_loss").firstRun!==null);
- for(let id of ["nominal","command_loss","telemetry_loss","stop_lost","ack_frozen","usb_detach","deadman_loss","nc_open","imu_invalid","cyd_stalled","station_reset","car_reset_replay","cyd_reset","crc_bad","car_power_loss","config_fault","reconnect_no_rearm"]){let r=get(id);check(id,r.firstRun!==null&&r.lastRun<r.trace.at(-1).t&&r.arms===1)}
+ for(let id of ["nominal","command_loss","telemetry_loss","stop_lost","ack_frozen","usb_detach","nc_open","imu_invalid","cyd_stalled","station_reset","car_reset_replay","cyd_reset","crc_bad","car_power_loss","config_fault","reconnect_no_rearm"]){let r=get(id);check(id,r.firstRun!==null&&r.lastRun<r.trace.at(-1).t&&r.arms===1)}
  for(let id of ["arm_lost","arm_confirmation_lost","start_held_at_reset"])check(id,get(id).firstRun===null&&get(id).arms<2);
+ check("paddles_ignored",get("paddles_ignored").firstRun!==null&&get("paddles_ignored").lastRun===get("paddles_ignored").trace.at(-1).t&&get("paddles_ignored").arms===1&&get("paddles_ignored").trace.filter(r=>r.t>=2100).every(r=>r.run));
  check("brake_priority",get("brake_priority").trace.find(r=>r.t===2300).accel===0);
  check("ffb_off",get("ffb_off").trace.find(r=>r.t===2600).run&&get("ffb_off").trace.find(r=>r.t===2600).ffb===0);
  check("gain_down",Math.abs(get("gain_down").trace.find(r=>r.t===2500).ffb)<=2);

@@ -34,19 +34,19 @@ flowchart LR
 | [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
 | [Lancement Hermes](docs/launch-hermes.md) | Prompt final, 10 vagues, décisions ouvertes et procédure idempotente |
 | [Plan de dispatch](docs/dispatch-plan.json) | Responsabilités, fichiers, preuves et lectures pour les 24 cartes |
-| [Audit de préparation](docs/reviews/preparation-audit-v1.json) | Reproductibilité et contrôles du dépôt, pas validation firmware |
+| [Audit de préparation](docs/reviews/preparation-audit-v3.json) | Reproductibilité et contrôles du dépôt, pas validation firmware |
 | [Architecture et choix techniques](docs/architecture.md) | Comparatif, dépendances, trajectoire de développement |
 | [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
-| [Contrats logiciels v2](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v2.json) |
+| [Contrats logiciels v3](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v3.json) |
 | [Diagnostic et maintenance](docs/diagnostics.md) | Console locale, procédures par carte, [journaux JSONL](docs/log-format.md) et [fixtures](tests/fixtures/diagnostics/v1.json) |
 | [Simulation système](docs/simulation.md) | Banc virtuel, 25 scénarios exécutés sur référence abstraite ; [résultats](tests/fixtures/system/v1.json) |
 | [Assistant de calibration](docs/calibration.md) | Volant, pédales, servo, ESC, IMU, stockage et [oracles](tests/fixtures/calibration/v1.json) |
 | [Profils et courbes](docs/driving-profiles.md) | SOFT, ROUTE, TERRE ajustés sur 42 replays ; [comparaison](tests/fixtures/profiles/comparison-v1.json), courbes linéaires MVP |
 | [Modèle FFB v1](docs/force-feedback.md) | Chaîne IMU, effets, protections et [traces synthétiques](tests/fixtures/ffb/model-v1.json) |
-| [Registre des paramètres](config/parameters.json) | 12 paramètres v2, calibration et constantes ; [sémantique](docs/parameters.md), [98 oracles](tests/fixtures/parameters/scenarios-v1.json) |
-| [Matrice de sécurité](docs/safety-matrix.md) | Transitions, 17 défauts, priorités et [69 scénarios de test](tests/fixtures/safety/scenarios-v1.json) |
+| [Registre des paramètres](config/parameters.json) | 12 paramètres v3, calibration et constantes ; [sémantique](docs/parameters.md), [98 oracles](tests/fixtures/parameters/scenarios-v1.json) |
+| [Matrice de sécurité](docs/safety-matrix.md) | Transitions, 16 défauts, priorités et [69 scénarios de test](tests/fixtures/safety/scenarios-v1.json) |
 | [Protocole et firmware](docs/protocol.md) | Synthèse radio, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
 | [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons DFGT approuvés, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
@@ -93,3 +93,5 @@ Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm 
 Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avec boîtier monté avant contrôles préalables de retenue, dégagement et sécurité électrique ; essais thermiques, vibratoires et RF encore à réaliser.
 
 [Ouvrir le dossier CAO](hardware/enclosure/v0.7/) · [Roadmap mécanique](hardware/enclosure/ROADMAP.md).
+
+**Conduite v3 :** START maintenu 1 s pour armer après neutralité et santé confirmées ; aucun bouton maintenu en conduite, palettes réservées. SELECT désarme, GT STOP, NC et failsafes automatiques conservés. Le lâcher des mains seul n'arrête plus la voiture. Les trois firmwares doivent partager le contrat v3.

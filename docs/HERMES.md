@@ -2,16 +2,16 @@
 
 Lire en premier [AGENTS.md](../AGENTS.md), applicable à tous les agents et relecteurs, puis [decisions.md](decisions.md), ROADMAP.md, dev-tasks.json, architecture.md, [contracts.md](contracts.md), protocol.md, dashboard.md, force-feedback.md et test-plan.md. Le manifeste est une description neutre des cartes, pas une API d'import. Découvrir les profils installés, mapper role/difficulty, créer une fois par ID avec le corps complet (objectif, livrables, acceptation, liens, contraintes), lier selon depends_on, conserver les IDs Hermes. Les cartes human_gate sont bloquées jusqu'à validation humaine documentée. Ne pas créer de tâche de développement Raspberry Pi, ni importer du code GPL sans décision de licence. Pas de secrets, pas de tests physiques simulés comme réels. Utiliser une branche par ticket et intégrer par PR revues ; orchestrateur coordonne contrats, branches et tests. Préparer les cartes et affectations, ne pas les exécuter lui-même. Consulter la documentation Kanban de la version installée avant les appels.
 
-**Prompt définitif et procédure de lancement : [launch-hermes.md](launch-hermes.md).** Compléter chaque carte avec [dispatch-plan.json](dispatch-plan.json) et consulter [audit de préparation](reviews/preparation-audit-v1.json). Les 46 liens canoniques restent actifs ; trois propositions de liens attendent accord explicite. Aucun Kanban créé ni agent lancé dans cette préparation.
+**Prompt définitif et procédure de lancement : [launch-hermes.md](launch-hermes.md).** Compléter chaque carte avec [dispatch-plan.json](dispatch-plan.json) et consulter [audit de préparation](reviews/preparation-audit-v3.json). Les 46 liens canoniques restent actifs ; trois propositions de liens attendent accord explicite. Aucun Kanban créé ni agent lancé dans cette préparation.
 
 ## Révision matériel v0.5
 Lire hardware/BOARD_PROFILE.md avant dispatch. Station et voiture sont toutes deux ESP32-S3 N16R8, CYD reste ESP32. Ne pas utiliser les anciens GPIO ni le pilotage VBUS de la carte USB-OTG dédiée. Les 24 IDs et dépendances sont inchangés ; actualiser les descriptions des cartes existantes à partir du manifeste plutôt que recréer des doublons. Si un agent a commencé sur les anciennes cibles, coordonner la migration et vérifier CI.
 
 Révision v0.6 : MP1584EN LYMISPIYA remplace le Hobbywing. DEV-21 doit valider réglage, charge, marge Vin/Vout, ondulation, température et fusible. Aucun changement de cible, GPIO, contrat radio ou dépendance ; mettre à jour le ticket existant, pas de doublon.
 
-Révision contrats v2 : formats v1 supplantés, DEV-02 revoit et gèle docs/contracts.md, vérifie tests/fixtures/contracts/v2.json et publie types communs avant S1. Aucun changement de DAG ni porte humaine.
+Révision contrats v3 : formats v1/v2 supplantés, DEV-02 revoit et gèle docs/contracts.md, vérifie tests/fixtures/contracts/v3.json et publie types communs avant S1. Aucun changement de DAG ni porte humaine.
 
-Matrice de sécurité v1.0 : lire [safety-matrix.md](safety-matrix.md) et [69 oracles](../tests/fixtures/safety/scenarios-v1.json) avant DEV-02/04 ; DEV-20 vérifie interactions, DEV-22 revue indépendante. Oracles spécifiés, non exécutés ; pas de modification des portes humaines ou du DAG.
+Matrice de sécurité v1.1 : lire [safety-matrix.md](safety-matrix.md) et [69 oracles](../tests/fixtures/safety/scenarios-v1.json) avant DEV-02/04 ; DEV-20 vérifie interactions, DEV-22 revue indépendante. Oracles spécifiés, non exécutés ; pas de modification des portes humaines ou du DAG.
 
 Paramètres v1 : lire [config/parameters.json](../config/parameters.json), [parameters.md](parameters.md) et [98 oracles](../tests/fixtures/parameters/scenarios-v1.json). DEV-02/14 vérifient registre/types, DEV-09/11/13/15/16/17 consomment les mêmes valeurs ; pas de doublons, pas de nouveau ticket ou format wire. Valeurs initiales non validées physiquement.
 
@@ -24,3 +24,5 @@ Calibration v1 : lire [calibration.md](calibration.md), config/parameters.json/c
 Simulation système v1 : lire [simulation.md](simulation.md), tools/reference/system_reference.mjs et tests/fixtures/system/v1.json. 25 scénarios/56 assertions exécutés sur modèle abstrait, pas firmware. DEV-19/20 doivent réutiliser les composants C++ de production avec adaptateurs factices et exécuter les oracles complets ; ne pas porter le simulateur JS en firmware. Aucune porte humaine levée.
 
 Diagnostic v1 : lire [diagnostics.md](diagnostics.md), [log-format.md](log-format.md), tests/fixtures/diagnostics/v1.json et modèle vierge evidence/diagnostic-template.md. Console locale uniquement, aucun ARM/RUN ni PWM brut, lease qualifié ; 66 cas abstraits exécutés, 18 oracles d'intégration non exécutés. DEV-19 possède format/rejeu, agents composants exposent diagnostic, DEV-04/20 vérifient sécurité et DEV-08/21 qualifient matériel. Aucune porte humaine levée.
+
+Décision propriétaire : supprimer le deadman de conduite (palettes réservées), conserver START volontaire/SELECT/GT/NC, délais et toutes autres protections. Contrat radio/UART v3 strict ; réviser cartes existantes avant dispatch, aucune compatibilité v2. Lease d'essai de banc séparé, sans palette imposée.

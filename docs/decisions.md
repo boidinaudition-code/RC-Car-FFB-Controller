@@ -10,7 +10,7 @@ Statut : audit documentaire préparatoire, pas validation matérielle ou logicie
 | DEC-02 | ESP-NOW unicast chiffré, UART 3,3 V pour CYD ; maître propriétaire de l'IHM et FFB, voiture propriétaire des sorties et sécurité locale | protocol.md, dashboard.md |
 | DEC-03 | NiMH 6 cellules 7,2 V, MP1584EN ajusté 5 V, fusible logique initial 1 A à mesurer, BEC séparé ; VBUS OTG à vérifier avant DFGT | BOARD_PROFILE.md, wiring.md |
 | DEC-04 | MVP sans marche arrière, vitesse inventée, autonomie, OTA, tactile actif ni changement radio ; IMU n'agit pas sur le servo | ROADMAP.md, architecture.md |
-| DEC-05 | UX v0.2 : cinq pages, D-pad/molette/Enter, GT STOP, SELECT désarmement, palette gauche deadman, START maintien, Carré FFB OFF ; affectations logiques approuvées, rapports HID non prouvés | ui-preview.md |
+| DEC-05 | UX v0.2 : cinq pages, D-pad/molette/Enter, GT STOP, SELECT désarmement, palettes réservées sans effet (décision DEC-09), START maintien, Carré FFB OFF ; affectations logiques approuvées, rapports HID non prouvés | ui-preview.md |
 | DEC-06 | Plafond FFB 0,05 initial banc, 0,15 maximum après validation ; gain initial 30 % relatif, accélération <=20 % course calibrée ; aucun réarmement automatique | dashboard.md, force-feedback.md, protocol.md |
 | DEC-07 | Boîtier V0.7 compact, support U fixe deux appuis + sangles, antenne arrière basse ; géométrie approuvée, pas de validation physique | hardware/enclosure/v0.7/README.md |
 | DEC-08 | 24 tickets, DAG canonique JSON, G1 DEV-08/G2 DEV-21/G4 DEV-23 portes humaines, G3 DEV-22 indépendant, release DEV-24 sur accord | ROADMAP.md, dev-tasks.json, HERMES.md |
@@ -53,7 +53,7 @@ Ce tableau n'autorise aucun changement de protocole ou de plafond. Les propositi
 | ID | État non confirmé | Preuve / porte |
 |---|---|---|
 | HW-01 | Clone N16R8 : révision, flash/PSRAM, ports natif/UART, VBUS/CC/protection/anti-retour, référence exacte antenne externe | DEV-08, DEV-21, BOARD_PROFILE.md |
-| HW-02 | DFGT : descripteurs, format HID, boutons, crans, signe et arrêt/expiration FFB, confort deadman/STOP | DEV-08 ; pas de remappage implicite |
+| HW-02 | DFGT : descripteurs, format HID, boutons, crans, signe et arrêt/expiration FFB, accessibilité GT/SELECT | DEV-08 ; pas de remappage implicite |
 | HW-03 | Rustler : variante, ESC/servo/BEC, prises, PWM neutre et limites, freinage/perte PWM | DEV-21 moteur déconnecté |
 | HW-04 | MP1584EN : marge à basse tension, ondulation, température, courant d'appel, fusible, absence réinjection | DEV-21 ; aucune garantie 3 A ou 5 V à 4,5 V entrée |
 | HW-05 | IMU #4438 achat non confirmé, identité, axes, stabilité et fréquence réelle | DEV-10/21 |
@@ -131,3 +131,7 @@ Choix de conception : Butterworth ordre 4 à 12 Hz/208 Hz avant radio 50 Hz ; FF
 ## Arbitrages point 11 — passation Hermes, 11/12/2026
 
 [Passation et prompt](launch-hermes.md), [complément dispatch](dispatch-plan.json), [audit](reviews/preparation-audit-v1.json). Revue des 24 cartes et de leurs critères ; 46 liens canoniques, DAG acyclique, 10 vagues, front théorique maximal 8, 35 références de cartes présentes. Six modèles exécutables reproduisent leurs fixtures ; 71 cas paramètres numériques et 15 vecteurs wire valides recontrôlés. Trois liens proposés, non appliqués faute d'accord explicite : DEV-04 -> DEV-08 (lease G1), DEV-14 -> DEV-13 (codec calibration), DEV-04 -> DEV-17 (console commune). Graphe proposé 49 liens, mêmes vagues, aucun nouveau ticket. DEV-02 doit arbitrer avec propriétaire avant S1 ; DEV-01 peut être lancé indépendamment. Clarification responsabilités, preuves, merge, compte rendu, ARM_PENDING et rendu sain CYD. Aucune preuve physique, aucun build ESP-IDF ni CI native exécuté, aucun accès Kanban Hermes ou profil vérifié. Préparation terminée, développement non lancé par cette étape.
+
+## DEC-09 — suppression du deadman de conduite, 11/12/2026
+
+Décision explicite propriétaire : suppression complète du système de présence maintenue en conduite, pas de réglage optionnel ou de simulation d'un bouton pressé. Palettes gauche/droite réservées (diagnostic HID seulement). ARM volontaire START >=1000 ms, neutralité >=500 ms, confirmation voiture et tous autres interverrouillages inchangés. Après ARM, autorisation conservée sans maintien jusqu'à SELECT/GT/NC/défaut. Le risque de poursuite de conduite si le pilote lâche les mains avec une commande valide est à revoir avant G4 ; ne pas présenter SELECT comme équivalent à une détection automatique. Aucun changement de plafonds/délais/DAG. Contrat v3 radio/UART strict (v1/v2 rejetés) ; anciens bit0 COMMAND, bit2 fault_mask, motif 2 et bit7 SNAPSHOT réservés, sans renumérotation des autres codes. Le lease indépendant d'essai sur banc reste, sans palette imposée. Les mentions v2 et anciens résultats des arbitrages historiques ci-dessus sont supplantés ; consulter l'historique Git pour les anciennes fixtures. Aucune validation matérielle ou firmware.
