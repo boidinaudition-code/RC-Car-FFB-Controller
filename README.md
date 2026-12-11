@@ -36,7 +36,7 @@ flowchart LR
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
 | [Protocole et firmware](docs/protocol.md) | Contrats de messages, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
-| [Spécification ergonomique CYD](docs/ui-preview.md) | 5 pages, navigation DFGT, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
+| [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons DFGT approuvés, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
 | [CAO V0.7](hardware/enclosure/v0.7/) | STEP, notice et rapport de validation numérique |
 | [Roadmap mécanique](hardware/enclosure/ROADMAP.md) | Avancement et portes de prototypage |
