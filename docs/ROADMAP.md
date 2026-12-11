@@ -171,7 +171,7 @@ flowchart TD
 
 **Livrables :** components/ffb_model/, tests/native/ffb_model/.
 
-**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification. Reproduire le modèle v1 de docs/force-feedback.md et les 14 traces/18 assertions tests/fixtures/ffb/model-v1.json en C++17, utiliser référence figée, tester les bornes, garde dynamique, hystérésis, vieillissement, dt et arrêt ; documenter saturation sans relever cap.
+**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification. Reproduire le modèle v1 de docs/force-feedback.md et les 14 traces/18 assertions tests/fixtures/ffb/model-v1.json en C++17, utiliser référence figée, tester les bornes, garde dynamique, hystérésis, vieillissement, dt et arrêt ; documenter saturation sans relever cap. Reproduire les 42 replays et les 34 assertions de tests/fixtures/profiles/comparison-v1.json, modèle v1 inchangé ; préserver le plafond et vérifier les profils à gain propre et identique.
 
 ### DEV-10 — Acquisition IMU et calibration
 **Difficulté : 4/5** · Profil : embedded-sensors · Phase : S1 · Dépendances : DEV-02
@@ -226,7 +226,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/settings/, tests/native/settings/.
 
-**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md). Centraliser registre config/parameters.json et règles docs/parameters.md ; exécuter oracles de tests/fixtures/parameters/scenarios-v1.json, persistance par propriétaire et profil, DIRTY, commit asynchrone, restauration et OFF au boot/FAILSAFE.
+**Acceptation :** Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot. Tester validation/annulation, coupure pendant édition et absence d'écriture par cran (docs/ui-preview.md). Centraliser registre config/parameters.json et règles docs/parameters.md ; exécuter oracles de tests/fixtures/parameters/scenarios-v1.json, persistance par propriétaire et profil, DIRTY, commit asynchrone, restauration et OFF au boot/FAILSAFE. Charger les seeds SOFT/ROUTE/TERRE différenciés du registre, personnalisation indépendante, switch atomique profil+6 valeurs, préserver globales/calibration/cap.
 
 ### DEV-15 — Navigation depuis le volant
 **Difficulté : 3/5** · Profil : ui-logic · Phase : S2 · Dépendances : DEV-06, DEV-14
@@ -237,7 +237,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
 
-**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran.
+**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, deux pages armé, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, verrouillage des hausses armé. Tester la priorité STOP/deadman/SELECT/Carré et la réactivation FFB uniquement désarmé selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran. Appliquer docs/driving-profiles.md : résoudre DIRTY avant switch désarmé ; réinitialiser modèle FFB, ne pas modifier FFB_ENABLE ni créer de courbe utilisateur.
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
@@ -281,7 +281,7 @@ flowchart TD
 
 **Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md.
 
-**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif.
+**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif. Reproduire comparaisons profils et stress déterministe 9000 ticks avec référence figée tests/fixtures/profiles/reference-config-v1.json ; rapporter taux de saturation et pics.
 
 ### DEV-20 — Tests système virtuels
 **Difficulté : 4/5** · Profil : qa · Phase : S4 · Dépendances : DEV-13, DEV-18, DEV-19
@@ -292,7 +292,7 @@ flowchart TD
 
 **Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01).
 
-**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique.
+**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique. Vérifier identité direction et accélération linéaire plafonnée pour les trois profils, frein prioritaire et aucun reverse ; aucun effet de profil sur limites ou calibration. Les courbes expérimentales restent offline.
 
 ### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
 **Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
@@ -303,7 +303,7 @@ flowchart TD
 
 **Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
 
-**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté. Qualifier résolution/signe et arrêt FFB réel, cadence IMU, délai capteur->FFB p95 et effets à faible plafond selon docs/force-feedback.md ; documenter oscillations/saturation et arrêt physique, pas de hausse du cap pour masquer les défauts.
+**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté. Qualifier résolution/signe et arrêt FFB réel, cadence IMU, délai capteur->FFB p95 et effets à faible plafond selon docs/force-feedback.md ; documenter oscillations/saturation et arrêt physique, pas de hausse du cap pour masquer les défauts. Qualifier les trois profils à faible force selon driving-profiles.md ; arrêter sur oscillation ou réponse inattendue, réduire effets au besoin, jamais augmenter cap pour masquer saturation.
 
 ### DEV-22 — Audit indépendant de sécurité et intégration
 **Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21
