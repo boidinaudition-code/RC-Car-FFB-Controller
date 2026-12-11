@@ -25,7 +25,7 @@ Alimentation : source 5 V régulée 2–3 A partagée via distribution USB prot�
 
 ## UX 320x240 paysage
 
-La [spécification UX v0.1](ui-preview.md) complète cette section : cinq pages, menu, édition, alertes et [maquettes SVG](ui/cyd-wireframes.svg). Elle précise la navigation et les tests DEV-02/14/15/16/17/21 sans modifier le protocole local v1 ni les limites de sécurité. MVP : tactile désactivé, même désarmé ; les nouveaux champs UI sont à figer par DEV-02.
+La [spécification UX v0.2](ui-preview.md) complète cette section : cinq pages accessibles directement, édition, alertes et [maquettes SVG](ui/cyd-wireframes.svg). Elle précise la navigation et les tests DEV-02/06/08/14/15/16/17/21 sans modifier le protocole local v1 ni les limites de sécurité. MVP : tactile désactivé, même désarmé ; les nouveaux champs UI sont à figer par DEV-02.
 Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquement état prêt/actif, rouge défaut/stop, ambre avertissement. Pas d'animation bloquante ni de texte minuscule. Écran non tactile dans le MVP ; tactile éventuel hors MVP. Afficher des valeurs réellement mesurées, pas de fausse vitesse.
 
 ### Page conduite (écran par défaut)
@@ -35,18 +35,17 @@ Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquemen
 - Défaut : bandeau persistant STOP/LIAISON PERDUE, données périmées grisées, couple 0 demandé par maître. Démarrage CYD sans maître : « STATION INDISPONIBLE », aucun faux ARMED.
 - Option page télémétrie : ay en m/s², lacet deg/s, pertes, RTT estimé à partir d'écho, tension, état IMU et PWM. Unités lisibles.
 
-### Menu réglages
+### Pages réglages
 Gain global, recentrage, amortissement, effort latéral, lacet, bosses, profil, luminosité. Paramètres sensibles (plage volant, limites servo, calibration pédales, plafond couple, limite accélération) accessibles uniquement désarmé, moteur déconnecté pour calibration des sorties. Les valeurs 0–100 % règlent chaque coefficient dans une plage validée, jamais au-delà des plafonds du maître. Pas de réglage qui puisse supprimer le deadman ni le failsafe.
 Profils initiaux : SOFT 30 %, ROUTE 50 %, TERRE 40 % (exemples relatifs, pas essais). Modifier un profil uniquement à l'arrêt désarmé ; réduction rapide du gain et FFB OFF toujours autorisées, augmentation/édition détaillée seulement désarmé dans les premières versions.
 Plafond initial Umax=0.05 sur banc, ensuite au maximum 0.15 après validation (cf. force-feedback.md). u_out borné par Umax * gain/100, avec arrêt immédiat prioritaire ; 100 % signifie plafond validé et non moteur pleine puissance. Gain initial 30 %. Réduction immédiate si la nouvelle limite est plus basse, montée lissée.
 
-## Commandes DFGT (affectations proposées)
-- Molette rouge : +/- gain de 5 points sur page conduite ; dans menu : sélectionner valeur, selon mode.
-- Bouton au centre de la molette (Enter) : ouvrir menu / valider.
-- Croix directionnelle : haut/bas sélection, gauche/droite modification, gauche ou bouton retour dédié pour quitter selon page.
-- Bouton dédié STOP (à choisir après capture HID), toujours prioritaire. Un bouton distinct maintenu = deadman. ARM volontaire distinct, avec neutre et conditions du protocole existant.
-- Le maître interprète les rapports HID, pas le CYD. Ne pas supposer codes ou sens des boutons ; capturer appui/relâchement, événements molette (impulsions), D-pad hat/ABS ou boutons, mode natif. Limiter répétitions, ne pas avaler STOP/deadman dans un menu. En conduite active, empêcher toute hausse du gain et ne pas ouvrir de menu profond. Pas de changement de mode marche arrière depuis écran.
-- Réglage en cours affiché seulement après confirmation du maître, pas de valeurs fantômes.
+## Commandes DFGT (UX v0.2 approuvée, HID à valider)
+- D-pad gauche/droite : cycle Conduite, Réglages rapides, FFB avancé, Télémétrie, Système ; armé : Conduite/Télémétrie seulement. Haut/bas sélectionne les lignes. Pas de menu principal obligatoire.
+- Molette rouge : gain ±5 points sur Conduite (hausse interdite armé), ajustement en édition uniquement ailleurs. Enter : accès rapide réglages désarmé, ouvrir/valider. Rond : retour/annulation ; Triangle : accueil immédiat. D-pad verrouillé en édition.
+- Carré : FFB OFF unidirectionnel ; réactivation explicite uniquement désarmé. START : ARM volontaire après maintien ~1 s et interverrouillages ; SELECT : désarmement immédiat ; bouton central GT : STOP prioritaire ; palette arrière gauche : deadman maintenu. Autres boutons réservés/inactifs.
+- Le maître interprète les rapports HID, pas le CYD. Capturer tous les boutons, combinaisons et relâchements DEV-06/08 ; confirmer GT et maintien palette sur débattement autorisé. Si non reconnu/inadapté, bloquer validation et soumettre remappage au propriétaire. Aucune reprise automatique. Arrêt physique obligatoire.
+- STOP/deadman/SELECT/Carré indépendants des pages et prioritaires sur l'édition ; ARM ne résulte jamais d'une action de menu. DEV-02 fige la traduction du désarmement et les champs UI sans modifier unilatéralement le contrat radio/UART. Voir [règles détaillées](ui-preview.md).
 
 ## Contrat local (distinct du protocole ESP-NOW)
 COBS + CRC16-CCITT-FALSE (même variante que protocol.md), little endian. Trame décodée <=128 octets, en-tête : magic 0x4442 (u16), version 1 (u8), type (u8), sequence (u32), len (u16), payload, CRC (u16). Chaque sens séquence indépendante, compteur wrap, session d'interface renouvelée sur HELLO. Rejeter longueur, CRC, version et champs invalides. Files depth=1 pour snapshots ; file bornée pour événements. Jamais de blocage boucle commande/FFB sur l'écran.
