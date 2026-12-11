@@ -6,3 +6,5 @@ Prompt de lancement : « Décompose le projet RC-Car-FFB-Controller selon docs/d
 
 ## Révision matériel v0.5
 Lire hardware/BOARD_PROFILE.md avant dispatch. Station et voiture sont toutes deux ESP32-S3 N16R8, CYD reste ESP32. Ne pas utiliser les anciens GPIO ni le pilotage VBUS de la carte USB-OTG dédiée. Les 24 IDs et dépendances sont inchangés ; actualiser les descriptions des cartes existantes à partir du manifeste plutôt que recréer des doublons. Si un agent a commencé sur les anciennes cibles, coordonner la migration et vérifier CI.
+
+Révision v0.6 : MP1584EN LYMISPIYA remplace le Hobbywing. DEV-21 doit valider réglage, charge, marge Vin/Vout, ondulation, température et fusible. Aucun changement de cible, GPIO, contrat radio ou dépendance ; mettre à jour le ticket existant, pas de doublon.

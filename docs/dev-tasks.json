@@ -369,9 +369,9 @@
         "DEV-20"
       ],
       "phase": "G2",
-      "goal": "Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, UBEC Hobbywing 5 V, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.",
+      "goal": "Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, MP1584EN réglé 5,00 V avant connexion, test sous charge factice puis réelle et marge de régulation NiMH, ondulation et température, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.",
       "deliverables": "tests/hil/bench/, docs/evidence/DEV-21.md",
-      "acceptance": "Mesures scope/chronos, alimentation stable dans plage constructeur, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.",
+      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Mesures physiques et calibration réelle."
@@ -427,5 +427,5 @@
     }
   ],
   "hardware_profile": "hardware/BOARD_PROFILE.md",
-  "hardware_revision": "v0.5"
+  "hardware_revision": "v0.6"
 }

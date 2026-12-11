@@ -9,14 +9,14 @@
 | [API FFB Linux](https://www.kernel.org/doc/html/v6.9/input/ff.html) | EV_FF, FF_CONSTANT et gestion des effets. |
 | [Alimentations Logitech](https://support.logi.com/hc/en-150/articles/360023376193-AC-adapters-for-Logitech-Wheels) | DFGT 24 V / 0,75 A référence 190211-A030 ; vérifier étiquette. |
 | [ESP32-S3 DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html) | Référence officielle brochage USB et alimentation ; schéma du clone non confirmé. |
-| [Hobbywing UBEC 3A](https://www.hobbywing.com/en/products/ubec-3a-2-6s99) | 5,5–26 V, compatibilité NiMH, réglage sortie 5 V. |
+| [MPS MP1584](https://www.monolithicpower.com/en/products/power-management/switching-converters-controllers/step-down-buck/converters/mp1584.html) | Circuit intégré buck 4,5–28 V, 3 A nominal ; ne garantit pas la capacité thermique ou marge de régulation du module générique. |
 | [ESP-NOW](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/network/esp_now.html) | API radio, canaux, chiffrement et callbacks. |
 | [Adafruit LSM6DSOX](https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts) | Brochage breakout, I2C 0x6A/0x6B. |
 
 | [Manuel XL-5 reproduit](https://www.manualslib.com/guide/4419176/traxxas-xl-5-electronic-speed-control-instructions.html) | Profils Sport/Training et calibration ; ne pas extrapoler à un ESC non identifié. |
 | [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) | Ports USB et alimentation Pi 3. |
 
-Les fiches techniques ne valident pas une intégration complète. Le Rustler existe en plusieurs versions, la vidéo Instagram exacte n'a pas été vérifiée, le protocole FFB natif S3 reste à implémenter. Les gains, fréquences et latences sont des objectifs initiaux, pas des résultats mesurés. Prix BOM = estimations unitaires ; ancien budget obsolète, prix du lot N16R8 non communiqué. Lot commandé par propriétaire, aucun autre achat confirmé.
+Les fiches techniques ne valident pas une intégration complète. Le Rustler existe en plusieurs versions, la vidéo Instagram exacte n'a pas été vérifiée, le protocole FFB natif S3 reste à implémenter. Les gains, fréquences et latences sont des objectifs initiaux, pas des résultats mesurés. Prix BOM = estimations unitaires ; ancien budget obsolète, prix du lot N16R8 non communiqué. Lot N16R8 commandé par propriétaire ; module MP1584EN retenu par propriétaire, capture Amazon lot de 10 à 8,99 €, facture non fournie.
 
 ## Extension CYD v0.2
 - [Brochage CYD communautaire](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/PINS.md), GPIO22/27 et variantes.
@@ -35,3 +35,5 @@ Voir [dossier photographique](../hardware/enclosure/references/README.md), inclu
 Les références Raspberry Pi/Linux historiques ne font plus partie de la BOM ni de l'architecture cible. Linux reste seulement une source de documentation ou un outil de capture facultatif sur PC de développement. Voir ROADMAP.md.
 
 Décision v0.5 : profil matériel unique N16R8 x2. Les documents constructeurs sont des références, pas une validation du clone ni de l'intégration.
+
+Décision v0.6 : module LYMISPIYA MP1584EN issu de la capture utilisateur. Le Hobbywing n'est plus dans la BOM active. Voir BOARD_PROFILE.md pour les essais.

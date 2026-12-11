@@ -1,4 +1,4 @@
-# Schémas de montage — révision B — v0.5
+# Schémas de montage — révision C — v0.6
 
 Schémas de principe et liste de connexions, pas PCB validé. Toutes les tensions sont à mesurer avant connexion. Débrancher l'accu et retirer le pignon moteur ou déconnecter le moteur durant le montage. Ne pas ouvrir les blocs secteur.
 
@@ -19,7 +19,7 @@ Station : alimenter par USB-UART ; utiliser l'adaptateur USB-C mâle vers USB-A 
 
 ## Véhicule — alimentation / câblage réversible
 
-Hypothèse : ESC avec BEC et prise servo 3 fils. Sur modèle différent adapter avant alimentation. Connecteur batterie en Y de même famille que l'original, sans couper les fils d'origine. Batterie confirmée NiMH 6 cellules 7,2 V nominal. Hobbywing UBEC 86010010 3 A sélectionné sur 5 V, entrée 5,5–26 V selon constructeur. Mesurer 5 V sous charge et tension accu lors des appels moteur, ne pas utiliser hors plage. Fusible logique 1 A DC près de la dérivation positive, avant interrupteur et UBEC, calibre à confirmer sur mesures. Ne protège pas la traction. Voir calcul et conditions dans BOARD_PROFILE.md.
+Hypothèse : ESC avec BEC et prise servo 3 fils. Sur modèle différent adapter avant alimentation. Connecteur batterie en Y de même famille que l'original, sans couper les fils d'origine. Batterie confirmée NiMH 6 cellules 7,2 V nominal. Module MP1584EN LYMISPIYA, entrée annoncée 4,5–28 V, sortie réglable. Ajuster à 5,00 V au multimètre avant branchement de l'ESP32. Convertisseur abaisseur uniquement, vérifier marge Vin/Vout, température, ondulation et stabilité en charge, notamment à 6 V d'entrée ; pas de garantie 5 V à 4,5 V ni 3 A continu. Fusible logique 1 A DC près de la dérivation positive, avant interrupteur et MP1584EN, calibre à confirmer sur mesures. Ne protège pas la traction. Voir calcul et conditions dans BOARD_PROFILE.md.
 
 ```mermaid
 flowchart TD
@@ -28,7 +28,7 @@ flowchart TD
   ESC --> M[Moteur original]
   Y --> F[Fusible branche électronique 1 A à adapter]
   F --> SW[Interrupteur électronique]
-  SW --> BUCK[Hobbywing UBEC 3 A réglé 5 V]
+  SW --> BUCK[MP1584EN réglé 5 V]
   BUCK -->|5 V et GND| ESP[ESP32-S3 N16R8]
   BUCK --> CAP[470 uF et 100 nF sur 5 V]
   ESP -->|3V3 GND SDA SCL| IMU[LSM6DSOX]
@@ -45,8 +45,8 @@ Le positif BEC du câble ESC est **isolé du 5 V ESP32**. Il alimente le servo v
 
 | Broche | Destination | Détail |
 |---|---|---|
-| 5V | OUT+ UBEC | mesurer 5 V avant branchement |
-| GND | OUT− UBEC, GND IMU, GND ESC/servo | masse commune |
+| 5V | OUT+ MP1584EN | régler 5,00 V à vide puis vérifier sous charge avant branchement |
+| GND | OUT− MP1584EN, GND IMU, GND ESC/servo | masse commune |
 | 3V3 | VIN du breakout Adafruit #4438 | alimentation logique 3,3 V |
 | GPIO8 | SDA | I2C, câble court |
 | GPIO9 | SCL | I2C, 100 kHz au départ, 400 kHz après validation |

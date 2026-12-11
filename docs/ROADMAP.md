@@ -1,11 +1,11 @@
-# Roadmap software — architecture ESP32 autonome v0.5
+# Roadmap software — architecture ESP32 autonome v0.6
 
 Décision utilisateur du 11/12/2026 : aucun Raspberry Pi, aucune passerelle Linux en exploitation ni firmware de repli Pi. PC de développement autorisé pour compilation, flash, tests natifs et captures USB facultatives. Caddx indépendant. Cette feuille de route définit du travail à faire, aucun firmware compilé ni testé ici.
 
 **Objectif MVP :** deux ESP32-S3 N16R8 identiques (station et récepteur) et CYD 320x240 ; volant et pédales DFGT, FFB synthétique IMU, interface depuis les boutons, arrêt sûr sur défaut. Pas d'autonomie véhicule, marche arrière, vitesse estimée, OTA ou extension de portée. Les spécifications de sécurité et plafonds existants restent applicables.
 
-## Matériel de référence v0.5
-Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deux N16R8, station et véhicule ciblent esp32s3, CYD cible esp32. L'ancien matériel WROOM-32E et la carte S3-USB-OTG dédiée sont abandonnés. GPIO véhicule 8/9 I2C, 4/5 PWM, 6 arrêt, 7 LED, 10 buffer ; station 17/18 UART et 19/20 USB. Les portes matérielles DEV-08/21 valident VBUS, alimentation et cartes réelles. Batterie NiMH 7,2 V, UBEC 5 V, fusible initial 1 A. Aucun changement de DAG ni d'objectif logiciel.
+## Matériel de référence v0.6
+Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deux N16R8, station et véhicule ciblent esp32s3, CYD cible esp32. L'ancien matériel WROOM-32E et la carte S3-USB-OTG dédiée sont abandonnés. GPIO véhicule 8/9 I2C, 4/5 PWM, 6 arrêt, 7 LED, 10 buffer ; station 17/18 UART et 19/20 USB. Les portes matérielles DEV-08/21 valident VBUS, alimentation et cartes réelles. Batterie NiMH 7,2 V, MP1584EN ajustable réglé 5,00 V, fusible initial 1 A. Aucun changement de DAG ni d'objectif logiciel.
 
 ## Stack proposée (décision à confirmer par DEV-01)
 ESP-IDF stable compatible avec les deux cibles MCU et trois firmwares, C++17, FreeRTOS, CMake ; composant USB HID host Espressif sur S3, esp_lcd/TFT et éventuellement LVGL selon RAM et révision CYD, I2C LSM6DSOX, NVS, tests natifs CMake/CTest et CI GitHub. Épingler les versions exactes après preuve de compilation. Préférer composants natifs à trois frameworks divergents. [USB Host Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/usb_host.html) ; [exemple HID](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/usb/host/hid). Références DFGT dans prior-art.md. Aucun code tiers importé sans vérifier droits et conserver notices ; choix de licence du dépôt laissé au propriétaire.
@@ -290,11 +290,11 @@ flowchart TD
 
 **Justification de difficulté :** Mesures physiques et calibration réelle.
 
-**But et travail :** Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, UBEC Hobbywing 5 V, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.
+**But et travail :** Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, MP1584EN réglé 5,00 V avant connexion, test sous charge factice puis réelle et marge de régulation NiMH, ondulation et température, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.
 
 **Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
 
-**Acceptation :** Mesures scope/chronos, alimentation stable dans plage constructeur, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.
+**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.
 
 ### DEV-22 — Audit indépendant de sécurité et intégration
 **Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21

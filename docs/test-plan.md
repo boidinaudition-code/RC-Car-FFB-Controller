@@ -51,9 +51,11 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 ## Ordre normatif v0.4
 Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnecté), G3 (audit), G4 (roulage propriétaire). La numérotation M historique est une checklist technique, pas un ordre de dispatch.
 
-## Complément matériel v0.5 (portes DEV-08 / DEV-21)
+## Complément matériel v0.6 (portes DEV-08 / DEV-21)
 - [ ] Identifier les deux cartes N16R8 reçues, connecteurs USB natif/UART, révision, flash et PSRAM ; flash et logs via pont USB-UART, pas USB natif station en mode host.
 - [ ] Avant DFGT : vérifier adaptateur OTG, rôle USB-C, VBUS 5 V sous charge appropriée, limitation/protection et absence de réinjection. Interface externe protégée si échec ; aucun branchement DFGT tant que non validé.
 - [ ] Vérifier UART S3 17/18 vers CYD 22/27 sur révision réelle, I2C véhicule 8/9 et PWM 4/5 ; STOP NC GPIO6, LED GPIO7, buffer GPIO10. Mesurer état au boot, reset et perte alimentation, moteur déconnecté.
-- [ ] NiMH 6 cellules : mesurer tension accu basse et en charge, UBEC réglé 5 V et rails stables, courant logique continu/appel, fusible 1 A DC adapté et courbe ; ne pas dépasser limites, pas de 2 A sans justification. Vérifier séparation positif BEC et UBEC et débranchement accu avant USB.
+- [ ] NiMH 6 cellules : mesurer tension accu basse et en charge, MP1584EN ajusté à 5,00 V avant connexion et rails stables sous charge factice puis réelle, courant logique continu/appel, fusible 1 A DC adapté et courbe ; ne pas dépasser limites, pas de 2 A sans justification. Vérifier séparation positif BEC et MP1584EN et débranchement accu avant USB.
 - [ ] Reporter toutes mesures dans les preuves des tickets ; ne pas transformer une hypothèse en validation.
+
+- [ ] MP1584EN : consigner réglage à vide, mesure sous 0,6 A environ, balayage tension d'entrée NiMH (8,4 / 7,2 / 6 V et baisse progressive), marge de régulation, transitoires/ondulation, température, démarrage avec 470 µF et 100 nF. Critère rail 4,75–5,25 V, aucun reset ; déterminer limite basse réellement utilisable et bloquer roulage si non conforme. Voir BOARD_PROFILE.md.

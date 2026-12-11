@@ -8,7 +8,7 @@ Recherche du 11 décembre 2026. Liens vers des distributeurs français ou propos
 |---|---:|---|---|---|
 | 05 | 1 | ESP32-S3 N16R8 double USB-C | Commandé (lot) | URL vendeur non fournie |
 | 06 | 1 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm) | [DigiKey](https://www.digikey.fr/fr/products/detail/adafruit-industries-llc/4438/11497501) |
-| 07 | 1 | Hobbywing UBEC 3A 86010010 réglé 5 V | [EvocRC](https://www.evocrc.com/connectique-prise/161311-regulateur-de-tension-ubec-3a-2-6s-v2-hobbywing-86010010-6938994400107.html) | [Recherche Amazon](https://www.amazon.fr/s?k=Hobbywing+86010010) |
+| 07 | 1 | LYMISPIYA MP1584EN mini buck réglable | [Recherche Amazon](https://www.amazon.fr/s?k=LYMISPIYA+MP1584EN+10), lot 10 affiché à 8,99 € | Retenu par propriétaire |
 | 14 | 1 | ESP32-S3 N16R8 double USB-C | Commandé (même lot) | URL vendeur non fournie |
 
 Architecture autonome avec deux cartes N16R8 identiques et CYD possédé. Adaptateur OTG possédé (ID 23). Interface VBUS protégée supplémentaire ID 24 uniquement si mesure/protection insuffisante. Voir BOARD_PROFILE.md.
@@ -50,12 +50,12 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 
 1. Vérifier matériel possédé : DFGT et bloc d'origine, Rustler, CYD, filament, câbles et passifs.
 2. Lot N16R8 commandé : vérifier cartes à réception, commencer par banc volant seul et contrôle VBUS ; ne pas racheter. Commander IMU si absente.
-3. Batterie NiMH 6 cellules confirmée : UBEC Hobbywing retenu, à régler sur 5 V ; vérifier prise ESC/accu et tension sous charge ≥ limite constructeur, fusible logique 1 A initial. Ne pas commander un faisceau Y non compatible.
+3. Batterie NiMH 6 cellules confirmée : MP1584EN retenu, à régler sur 5,00 V avant connexion ; vérifier prise ESC/accu et marge de régulation réelle sous charge, fusible logique 1 A initial. Ne pas commander un faisceau Y non compatible.
 4. Commander l'alimentation station si nécessaire et le faisceau CYD après vérification de sa révision.
 5. Reporter Hall, buffer et arrêt traction indépendant à la validation de leurs caractéristiques. L'arrêt indépendant ID 18 n'est pas dimensionné : pas de lien d'achat générique ni d'interrupteur logique en substitution. Aucun ajout de prix fictif.
 
 ## 5. Budget indicatif
 
-Ancienne fourchette obsolète après changement des cartes et du régulateur. Prix du lot et prix UBEC non communiqués/non vérifiés : pas de total fictif. La BOM conserve estimations unitaires historiques pour le reste, hors livraison et lots complets. Le CYD et l'adaptateur OTG sont possédés. Les liens Amazon de recherche ne garantissent pas stock/prix. Mettre à jour à réception des factures.
+Ancienne fourchette obsolète après changement des cartes et du régulateur. Prix du lot N16R8 non communiqué. MP1584EN : 8,99 € les 10 sur capture, soit 0,899 €/module imputé (prix affiché, non facture), pas de total fictif. La BOM conserve estimations unitaires historiques pour le reste, hors livraison et lots complets. Le CYD et l'adaptateur OTG sont possédés. Les liens Amazon de recherche ne garantissent pas stock/prix. Mettre à jour à réception des factures.
 
 [Retour au README](../README.md) · [BOM CSV](BOM.csv) · [Schémas](../docs/wiring.md)

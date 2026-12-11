@@ -1,4 +1,4 @@
-# Architecture et décisions — v0.5
+# Architecture et décisions — v0.6
 
 ## Périmètre
 Entrées : direction, accélérateur, frein, boutons du Logitech DFGT ; télémétrie : accélérations et vitesse angulaire du Rustler ; sorties : servo, ESC, couple volant. Pas de modification mécanique du volant, pas de contrôle du VTX, pas de pilotage autonome.
@@ -36,4 +36,4 @@ Séparer transport USB, parseur DFGT validé sur captures, calcul FFB et backend
 Voir [roadmap](ROADMAP.md) pour le découpage du développement.
 
 ## Alimentation v0.5
-UBEC Hobbywing 86010010 3 A réglé sur 5 V, fusible logique 1 A DC initial, NiMH 6 cellules. Vérifier limites, tension en charge et courant d'appel avant validation. Bloc 24 V Logitech indépendant et alimentation station 5 V. Voir wiring.md et BOARD_PROFILE.md.
+MP1584EN LYMISPIYA ajusté à 5,00 V, fusible logique 1 A DC initial, NiMH 6 cellules. Module buck : vérifier marge de régulation à basse tension, ondulation, température et courant d'appel avant validation. Bloc 24 V Logitech indépendant et alimentation station 5 V. Voir wiring.md et BOARD_PROFILE.md.

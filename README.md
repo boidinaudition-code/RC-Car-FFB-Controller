@@ -2,7 +2,7 @@
 
 Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
 
-**Statut : conception v0.5 — aucun montage ni firmware encore validé sur le matériel réel.**
+**Statut : conception v0.6 — aucun montage ni firmware encore validé sur le matériel réel.**
 
 ## Architecture retenue
 
@@ -44,7 +44,7 @@ flowchart LR
 | [Veille technique et projets comparables](docs/prior-art.md) | Audit des références USB/FFB, projets RC, idées et priorités |
 | [Sources](docs/references.md) | Références techniques et points non confirmés |
 
-## Approvisionnement — v0.5
+## Approvisionnement — v0.6
 
 **[BOM](hardware/BOM.csv) · [Guide d'achat](hardware/SHOPPING.md) · [Profil matériel](hardware/BOARD_PROFILE.md)**
 
@@ -55,7 +55,7 @@ flowchart LR
 | Traxxas Rustler et DFGT | Possédés |
 | Batterie traction NiMH 6 cellules 7,2 V | Confirmée |
 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm), achat non confirmé |
-| Hobbywing UBEC 3A 86010010, réglé sur 5 V | [EvocRC](https://www.evocrc.com/connectique-prise/161311-regulateur-de-tension-ubec-3a-2-6s-v2-hobbywing-86010010-6938994400107.html), retenu, achat non confirmé |
+| Module buck MP1584EN LYMISPIYA, réglé 5 V | Retenu par le propriétaire ; [recherche Amazon](https://www.amazon.fr/s?k=LYMISPIYA+MP1584EN+10), lot de 10 affiché à 8,99 € sur la capture |
 | Fusible logique 1 A DC | À valider après mesures |
 | Interface VBUS protégée additionnelle | Conditionnelle au contrôle du port OTG |
 
@@ -63,7 +63,7 @@ Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'a
 
 ## Avant de brancher
 
-Identifier ESC, servo, prise de batterie et BEC. Mesurer UBEC 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
+Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
 ## Développement
 Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets et dépendances Hermes sont conservés ; les spécifications matérielles des tickets sont actualisées. Commencer par preuve USB/FFB sur banc, sans voiture. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
