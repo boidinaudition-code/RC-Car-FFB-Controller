@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "status": "reference_simulation_executed_not_driver_or_hardware",
+  "description": "Ideal vectors only; no bias/noise/FIFO/physical validation. Roll case uses exact synthetic orientation and 0.6 rad/s gyro.",
+  "checks": [
+    {
+      "name": "stationary_axis_0_-1",
+      "pass": true,
+      "residual_m_s2": 0
+    },
+    {
+      "name": "stationary_axis_0_1",
+      "pass": true,
+      "residual_m_s2": 0
+    },
+    {
+      "name": "stationary_axis_1_-1",
+      "pass": true,
+      "residual_m_s2": 0
+    },
+    {
+      "name": "stationary_axis_1_1",
+      "pass": true,
+      "residual_m_s2": 0
+    },
+    {
+      "name": "stationary_axis_2_-1",
+      "pass": true,
+      "residual_m_s2": 0
+    },
+    {
+      "name": "stationary_axis_2_1",
+      "pass": true,
+      "residual_m_s2": 0
+    },
+    {
+      "name": "longitudinal_acceleration_not_gravity",
+      "pass": true,
+      "residual": [
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "lateral_acceleration_not_gravity",
+      "pass": true,
+      "residual": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "name": "pure_roll_gyro_sign",
+      "pass": true,
+      "max_residual_m_s2": 0.00003264031412057543
+    },
+    {
+      "name": "nonfinite_rejected",
+      "pass": true
+    },
+    {
+      "name": "sample_gap_rejected",
+      "pass": true
+    }
+  ]
+}
