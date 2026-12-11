@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
-  "contract_version": 3,
-  "status": "design_specification_not_hardware_validated",
+  "schema_version": 2,
+  "contract_version": 4,
+  "status": "owner_approved_design_not_hardware_validated",
   "parameters": [
     {
       "id": 1,
@@ -15,11 +15,17 @@
       "step": 5,
       "default": 30,
       "scope": "profile",
-      "access": "disarmed_edit_or_armed_decrease",
+      "access": "disarmed_edit_or_armed_decrease_or_qualified_armed_increase",
       "persistence": "profile_nvs",
       "page": 1,
       "also_page": 2,
-      "description": "Fraction du plafond FFB autorisé, pas du couple physique."
+      "description": "Fraction du plafond FFB autorisé, pas du couple physique.",
+      "requires_for_armed_increase": [
+        "normal_mode",
+        "live_gain_qualified",
+        "ffb_not_locked"
+      ],
+      "armed_increase_min_interval_ms": 250
     },
     {
       "id": 2,
@@ -35,10 +41,15 @@
       ],
       "default": 0,
       "scope": "global",
-      "access": "disarmed_edit",
+      "access": "disarmed_edit_or_qualified_armed_switch",
       "persistence": "station_nvs",
       "page": 2,
-      "step": 1
+      "step": 1,
+      "requires_for_armed_switch": [
+        "normal_mode",
+        "source_target_transition_qualified",
+        "no_transition_in_progress"
+      ]
     },
     {
       "id": 3,
@@ -72,10 +83,13 @@
       "step": 10,
       "default": 80,
       "scope": "global",
-      "access": "disarmed_edit",
+      "access": "disarmed_edit_or_qualified_armed_edit",
       "persistence": "station_nvs",
       "page": 2,
-      "description": "0 = luminosité minimale lisible qualifiée, pas extinction. 100 = maximum qualifié."
+      "description": "0 = luminosité minimale lisible qualifiée, pas extinction. 100 = maximum qualifié.",
+      "requires": [
+        "qualified_readable_brightness_range"
+      ]
     },
     {
       "id": 5,
@@ -177,7 +191,7 @@
       "min": 180,
       "max": 900,
       "step": 30,
-      "default": 360,
+      "default": 270,
       "scope": "global",
       "access": "disarmed_calibration",
       "persistence": "station_calibration",
@@ -191,8 +205,8 @@
     },
     {
       "id": 11,
-      "key": "ffb_enable",
-      "label_fr": "Activer FFB",
+      "key": "ffb_preference",
+      "label_fr": "Préférence FFB",
       "owner": "station",
       "type": "boolean",
       "unit": "bool",
@@ -201,15 +215,15 @@
         1
       ],
       "default": 0,
-      "scope": "runtime",
+      "scope": "global",
       "access": "off_anytime_on_explicit_disarmed",
-      "persistence": "never",
+      "persistence": "station_nvs",
       "page": 5,
       "requires": [
         "ffb_backend_healthy",
         "configuration_valid"
       ],
-      "description": "0 au boot, après défaut verrouillant et Carré ; 1 autorisation uniquement, pas de couple hors état autorisé."
+      "description": "Préférence persistée, distincte de l'autorisation volatile. Aucune force avant ARM neuf confirmé, qualification et absence de verrouillage. Carré OFF immédiat ; session non clôturée ou FAILSAFE exige acquittement désarmé."
     },
     {
       "id": 12,
@@ -231,6 +245,38 @@
         "validated_cap"
       ],
       "description": "Maximum initial 50 ; >50 uniquement avec validation documentée. Jamais réglage CYD ordinaire."
+    },
+    {
+      "id": 13,
+      "key": "steering_expo_pct",
+      "label_fr": "Expo direction",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 70,
+      "step": 5,
+      "default": 35,
+      "scope": "global",
+      "access": "disarmed_edit",
+      "persistence": "station_nvs",
+      "page": 2
+    },
+    {
+      "id": 14,
+      "key": "accel_progress_pct",
+      "label_fr": "Progressivité accél.",
+      "owner": "station",
+      "type": "integer",
+      "unit": "percent",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 50,
+      "scope": "global",
+      "access": "disarmed_edit",
+      "persistence": "station_nvs",
+      "page": 2
     }
   ],
   "profiles": {
@@ -436,11 +482,40 @@
     "step_grid": "min+n*step for integer edit; clamp rotary at endpoints; reject off-grid direct values; profile enum no wrap; service measured fields not quantized by UI",
     "cap_limit": "floor(ffb_cap_permille*gain_pct/100)",
     "coefficient": "full_scale_millionths*effect_pct/100; convert to normalized fraction by dividing by 1000000",
-    "station_accel": "floor(pedal_permille*accel_limit_pct/100)",
+    "station_accel": "floor(((100-b)*p*1000+b*p*p)*c/10000000)",
     "car_accel": "min(station_accel,local_accel_cap_pct*10)",
     "unknown_calibration": "null means absent; no invented neutral or limits; ARM forbidden",
     "profile_scope": "gain and five effects only; global limits/calibration unchanged",
-    "boot": "FFB enable false; no ARM/RUN persisted; invalid critical config blocks ARM"
+    "boot": "NORMAL; FFB authorization false; preference persisted; unclean marker or ambiguity locks FFB; no ARM/RUN persisted",
+    "steering": "trunc(((100-e)*x*1000000+e*x*x*x)/100000000)",
+    "neutrality": "calibrated axes after deadzone before curves and caps",
+    "live_adjustments": {
+      "gain_rise_interval_ms": 250,
+      "profile_blend_ms": 500,
+      "rise_norm_per_s": 0.05,
+      "qualified_only": true,
+      "retain_filter_state": true,
+      "cap_reduction_immediate": true
+    },
+    "persistence": {
+      "ordinary_record_schema": 2,
+      "disarmed_gain_idle_ms": 750,
+      "armed": "ram_only_confirm_after_safe_select",
+      "ffb_unclean_session_marker": "write_and_verify_before_arm_with_preference_on; clear_after_normal_select_confirmed_and_preference_commit; boot_present_or_ambiguous_blocks_ffb_until_explicit_ack"
+    },
+    "degraded_cyd": {
+      "request_button": "PS",
+      "hold_ms": 2000,
+      "requires_fresh_arm": true,
+      "ffb_allowed": false,
+      "indicator": "independent_station_indicator_to_qualify",
+      "auto_resume": false,
+      "entry_state": "recovery_FAILSAFE_only_CYD_active_vehicle_disarmed_confirmed",
+      "active_fault_exemption_only": "CYD_INVALID",
+      "all_other_interlocks_required": true,
+      "qualified_indicator_required": true,
+      "mode_persisted": false
+    }
   },
   "ffb_model": {
     "version": 1,
@@ -509,37 +584,35 @@
     }
   },
   "driving_curves": {
-    "version": 1,
-    "status": "linear_mvp_no_user_curve_parameter",
+    "version": 2,
+    "status": "approved_mvp_requires_hardware_validation",
     "steering": {
       "input": "normalized_calibrated_axis_after_deadzone_permille",
       "output": "servo_command_permille",
-      "mapping": "identity",
+      "mapping": "trunc(((100-e)*x*1000000+e*x*x*x)/100000000)",
       "range": [
         -1000,
         1000
-      ]
+      ],
+      "parameter_id": 13
     },
     "accelerator": {
       "input": "normalized_calibrated_pedal_after_deadzone_permille",
-      "mapping": "floor(pedal_permille*accel_limit_pct/100)",
+      "mapping": "floor(((100-b)*p*1000+b*p*p)*c/10000000)",
       "vehicle_mapping": "min(station_permille,local_accel_cap_pct*10)",
       "range": [
         0,
         200
-      ]
+      ],
+      "parameter_id": 14
     },
     "brake": {
       "mapping": "priority_if_nonzero_after_deadzone",
-      "default_mode": "NEUTRAL_ONLY"
+      "default_mode": "NEUTRAL_ONLY",
+      "qualified_mapping": "neutral_us+trunc((brake_limit_us-neutral_us)*brake_permille/1000)",
+      "reverse_allowed": false
     },
-    "experimental_offline_only": {
-      "steering_expo_pct": 35,
-      "steering_formula": "sign(x)*((1-e)*abs(x)+e*abs(x)^3)",
-      "accelerator_quadratic_blend_pct": 50,
-      "accelerator_formula": "(1-b)*p+b*p^2"
-    },
-    "notes": "No new wire IDs, UI menu, profile-specific vehicle mapping or calibration. FFB uses calibrated wheel position before any future steering curve. Experimental curves excluded from firmware MVP."
+    "notes": "i64 intermediate. FFB and neutral check use pre-curve normalized inputs. All vehicle curves global, no reverse command."
   },
   "calibration": {
     "version": 1,

@@ -1,6 +1,6 @@
 # Révision finale QCM — proposition v4 à valider
 
-**Statut : proposition de conception sur branche de revue, NON normative, NON fusionnable en l'état.** Base main d13b159dcb2d0cc725c9e2d4afc778e2e9ff1695. Les quinze réponses du propriétaire sont approuvées comme intentions. Les détails d'implémentation ci-dessous constituent l'arbitrage final proposé, non une autorisation d'essai ni une modification de la spécification v3 de main. Après validation, propager les modifications dans tous les contrats, tables, fixtures, maquettes et tickets avant dispatch ; ne pas coder sur deux versions concurrentes. Aucune intervention sur les agents.
+**Statut : archive de la proposition approuvée le 11/12/2026.** La spécification active est [driving-v4.md](../driving-v4.md). Base main d13b159dcb2d0cc725c9e2d4afc778e2e9ff1695. Les quinze réponses du propriétaire sont approuvées comme intentions. Les détails d'implémentation ci-dessous constituent l'arbitrage final proposé, non une autorisation d'essai ni une modification de la spécification v3 de main. Les choix approuvés sont maintenant propagés dans la spécification active ; les formulations conditionnelles ci-dessous conservent l'historique de revue. Aucune intervention sur les agents.
 
 ## 1. Décisions et effets
 
@@ -76,7 +76,7 @@ Un changement de sémantique et d'extension SNAPSHOT justifie version 4 stricte 
 
 Fichiers à synchroniser : AGENTS.md, README.md, docs/{contracts,protocol,safety-matrix,parameters,driving-profiles,force-feedback,ui-preview,dashboard,calibration,diagnostics,simulation,log-format,test-plan,decisions,HERMES,launch-hermes,ROADMAP}.md, config/parameters.json, docs/dev-tasks.json, dispatch-plan.json, wireframes, fixtures contracts/parameters/safety/system et script de vérification ; conserver références historiques FFB/profils. Les trois dépendances approuvées peuvent être appliquées sans autre modification du DAG. Contrôler 24 IDs, 49 liens, 10 vagues, 8 tâches max, portes 08/21/23. Les valeurs de qualification sont inconnues tant que matériel non mesuré. Aucun nouveau ticket ni fonctionnalité hors QCM.
 
-**À valider par le propriétaire** : pas 5 des courbes, temporisation/rampes FFB (500 ms/0,05/s/250 ms), accès Rapides armé limité, PS 2 s + indicateur indépendant et FFB OFF dégradé, acquittement FFB après FAILSAFE et marqueur de session non clôturée, autosave 750 ms désarmé et confirmation de sauvegarde des réglages armés après SELECT, version wire 4, attribution copyright MIT. Si non approuvés, ajuster proposition avant propagation. Ne pas lancer Hermes depuis cette branche de revue.
+**Arbitrages de revue approuvés (historique)** : pas 5 des courbes, temporisation/rampes FFB (500 ms/0,05/s/250 ms), accès Rapides armé limité, PS 2 s + indicateur indépendant et FFB OFF dégradé, acquittement FFB après FAILSAFE et marqueur de session non clôturée, autosave 750 ms désarmé et confirmation de sauvegarde des réglages armés après SELECT, version wire 4, attribution copyright MIT. Si non approuvés, ajuster proposition avant propagation. Ne pas lancer Hermes depuis cette branche de revue.
 
 ## 8. Vérifications de la proposition
 

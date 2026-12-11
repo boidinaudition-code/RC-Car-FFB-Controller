@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "contract_version": 3,
+  "contract_version": 4,
   "status": "specified_not_executed",
-  "description": "Oracles, not an implemented test runner. Each case is isolated; initial_profile establishes healthy defaults and valid timers unless overridden. Events with same at_ms are atomic input batch; evaluate deadlines before inputs. Unspecified fields are don't-care, fault_contains is subset not equality. tick advances injected monotonic clock. For assertions at t without event, runner ticks at t; maintain unaffected health via synthetic valid streams unless case disables them. Output labels describe logical commands, not physical measurements. Power-loss HIL outcome cannot be proven in simulation. fault_excludes means the listed bits must not be set. A reset assertion at t=0 checks initial logical safe state before boot processing unless the event explicitly completes autotests. Contract v3: no held-button interlock; reserved paddle events have no effect; legacy v2 flags rejected by codec.",
+  "description": "69 base safety oracles adapted to v4 NORMAL mode; new qualified live edits, FFB preference, degraded mode and persistence are specified in tests/fixtures/v4/behavior-v1.json. No native firmware execution.",
   "initial_profiles": {
-    "BOOT_HEALTHY": "Power-on, no session, valid local configuration and autotests available; station link initially not ready.",
+    "BOOT_HEALTHY": "Power-on, no session, valid local configuration and autotests available; station link initially not ready. Factory preference OFF, no session authorization.",
     "BOOT_UNCALIBRATED": "Power-on, vehicle calibration invalid, no safe PWM known.",
-    "DISARMED_READY": "Fresh session, health true, valid config, station page Conduite, no edit, raw calibrated axes zero >=500 ms, START released after boot; FFB enabled unless stated.",
+    "DISARMED_READY": "Fresh session, health true, valid config, station page Conduite, no edit, raw calibrated axes zero >=500 ms, START released after boot; NORMAL, preference OFF unless stated; no FFB authorization before confirmed ARM.",
     "ARM_PENDING_AT_0": "Station sent one ARM at time 0, deadline 150, all health and neutral maintained unless event overrides.",
-    "ARMED_HEALTHY": "Current session, ARM completed, RUN active, healthy input/IMU/UI, confirmed config, FFB enabled on station; calibrated safe PWM on car, non-qualified brake.",
+    "ARMED_HEALTHY": "Current session, ARM completed, RUN active, healthy input/IMU/UI, confirmed config, FFB enabled on station; calibrated safe PWM on car, non-qualified brake. NORMAL mode; no live-edit qualification unless stated.",
     "ARMED_FFB_50_GAIN_100": "ARMED_HEALTHY with FFB cap 50 and gain 100.",
     "ARMED_TELEMETRY_LAST_0": "ARMED_HEALTHY except last valid telemetry at 0, independently other timers healthy.",
     "ARMED_ACK_LAST_0": "ARMED_HEALTHY except last ACK progress at 0, others healthy.",
@@ -689,7 +689,8 @@
           "state": "ARMED",
           "run_allowed": true,
           "ffb_command_permille": 0,
-          "ffb_locked": true
+          "ffb_locked": true,
+          "ffb_preference": 0
         }
       ],
       "notes": ""
@@ -742,7 +743,7 @@
           "nvs_writes": 0
         }
       ],
-      "notes": ""
+      "notes": "Live gain/profile qualification absent, hence both requests rejected; qualified cases in v4 behavior fixtures."
     },
     {
       "id": "S18",
@@ -940,7 +941,7 @@
           ]
         }
       ],
-      "notes": ""
+      "notes": "NORMAL, first CYD fault requires STOP; no automatic degraded mode."
     },
     {
       "id": "S25",
@@ -963,7 +964,7 @@
           ]
         }
       ],
-      "notes": ""
+      "notes": "NORMAL integrated CYD; epoch change remains blocking."
     },
     {
       "id": "S26",

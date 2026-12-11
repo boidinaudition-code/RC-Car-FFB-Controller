@@ -1,5 +1,5 @@
 {
-  "status": "draft_owner_review_not_runtime_config",
+  "status": "owner_approved_design_v4",
   "base_contract": 3,
   "proposed_contract": 4,
   "answers": [
@@ -329,5 +329,6 @@
         ]
       }
     ]
-  }
+  },
+  "approval_date": "2026-12-11"
 }

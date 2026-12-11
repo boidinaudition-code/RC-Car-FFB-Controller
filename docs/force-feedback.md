@@ -1,6 +1,6 @@
 # Modèle de retour de force FFB v1.0 — MVP
 
-Spécification de conception compatible [contrats v3](contracts.md), [matrice de sécurité](safety-matrix.md) et [registre](../config/parameters.json), section ffb_model. Paramètres techniques non éditables depuis le CYD. Le modèle synthétise une sensation, pas une mesure de couple, vitesse, adhérence ou sous-virage. Aucun effet ne pilote le servo. Les résultats synthétiques ci-dessous ne prouvent ni stabilité mécanique du DFGT, ni latence physique, ni qualité du ressenti. DEV-02/09/10/22 revoient la référence, DEV-08/21 qualifient le matériel avant roulage.
+Spécification de conception compatible [contrats v4](contracts.md), [matrice de sécurité](safety-matrix.md) et [registre](../config/parameters.json), section ffb_model. Paramètres techniques non éditables depuis le CYD. Le modèle synthétise une sensation, pas une mesure de couple, vitesse, adhérence ou sous-virage. Aucun effet ne pilote le servo. Les résultats synthétiques ci-dessous ne prouvent ni stabilité mécanique du DFGT, ni latence physique, ni qualité du ressenti. DEV-02/09/10/22 revoient la référence, DEV-08/21 qualifient le matériel avant roulage.
 
 ## 1. Chaîne et cadences
 
@@ -54,7 +54,7 @@ z1=b1*x-a1*y+z2
 z2=b2*x-a2*y
 ```
 
-Réponse calculée du filtre seul : -0,158 dB à 8 Hz, -3,010 dB à 12 Hz, -26,835 dB à 25 Hz, -46,076 dB à 40 Hz, -67,434 dB à 60 Hz. Atténuation finie, pas suppression totale des alias ; texture haute fréquence volontairement limitée par radio 50 Hz. Le filtre introduit un retard (à mesurer avec le système complet). Éviter les filtres supplémentaires non spécifiés au véhicule. Sérialiser SI selon contrat v3 (centi-m/s², dixièmes °/s), arrondi au plus proche ties away from zero, bornes vérifiées avant conversion ; si saturation représentable impossible, IMU invalide, pas de clamp silencieux. imu_age_ms >=30 ou invalide -> défaut ; station ne peut pas extrapoler une donnée absente. Maintenir délais radio existants.
+Réponse calculée du filtre seul : -0,158 dB à 8 Hz, -3,010 dB à 12 Hz, -26,835 dB à 25 Hz, -46,076 dB à 40 Hz, -67,434 dB à 60 Hz. Atténuation finie, pas suppression totale des alias ; texture haute fréquence volontairement limitée par radio 50 Hz. Le filtre introduit un retard (à mesurer avec le système complet). Éviter les filtres supplémentaires non spécifiés au véhicule. Sérialiser SI selon contrat v4 (centi-m/s², dixièmes °/s), arrondi au plus proche ties away from zero, bornes vérifiées avant conversion ; si saturation représentable impossible, IMU invalide, pas de clamp silencieux. imu_age_ms >=30 ou invalide -> défaut ; station ne peut pas extrapoler une donnée absente. Maintenir délais radio existants.
 
 ## 3. Station — algorithme déterministe
 
@@ -131,3 +131,6 @@ Le [registre figé de référence](../tests/fixtures/ffb/reference-config-v1.jso
 ## 6. Backend et limites futures
 
 Seul backend embarqué : HID natif S3 et encodeur DFGT spécifique, writer unique. [Veille](prior-art.md) : DFGT Control générateurs MIT et pilote Linux références documentaires, vérifier report ID nul et séparation par transport, pas de copie GPL ni portage Windows. Capture PC facultative, aucun ordinateur requis en exploitation. Ne pas supposer expiration d'effet matériel, arrêt physique indispensable. V3 éventuel : vitesse roue/ESC mesurée et géométrie calibrée pour r_ref=v*tan(delta)/empattement ; un résidu ne prouve pas une perte d'adhérence. Marche arrière, vitesse estimée, contrôle servo par FFB et modification vidéo hors MVP.
+
+## Extension v4 — transition qualifiée
+Modèle mathématique v1 et fixtures figées inchangés. Pour hausse gain armé NORMAL, 1 pas/250 ms maximum ; switch armé qualifié, interpolation linéaire des cinq coefficients sur 500 ms en conservant filtre/dérivée/activité. Plafond du gain cible, baisse de plafond immédiate ; limiter hausse de magnitude à 0,05/s avant quantification avec accumulateur fractionnaire, passage par zéro en inversion, clamp final, STOP/OFF bypass. Pas de second switch pendant transition. Édition effet désarmée invalide qualification live. Préférence persistée distincte de l'autorisation, marqueur de session avant ARM, FFB OFF en mode dégradé et après défaut/coupure jusqu'à acquittement. Voir [driving-v4.md](driving-v4.md). Les tests en boucle ouverte ne qualifient pas la stabilité mécanique.

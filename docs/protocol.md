@@ -1,6 +1,6 @@
-# Protocole radio et logiciel — v3
+# Protocole radio et logiciel — v4
 
-**Normatif : [contrats communs v3](contracts.md), sections 1–3 et 5–6.** Les formats v1/v2 de conception sont supplantés ; seul v3 est accepté. Les [vecteurs de référence](../tests/fixtures/contracts/v3.json) permettent de tester le codec indépendamment. Ne pas implémenter l'ancien header 24 octets.
+**Normatif : [contrats communs v3](contracts.md), sections 1–3 et 5–6.** Les formats v1/v2/v3 de conception sont supplantés ; seul v4 est accepté. Les [vecteurs de référence](../tests/fixtures/contracts/v4.json) permettent de tester le codec indépendamment. Ne pas implémenter l'ancien header 24 octets.
 
 ## Transport et sécurité
 
@@ -27,3 +27,5 @@ MVP sans marche arrière : station et véhicule limitent indépendamment l'accé
 
 ## Tâches/logs
 Véhicule : IMU, contrôle PWM matériel, radio RX/TX, sécurité timer/watchdog, logs. Poste : lecture USB non bloquante, commande périodique, modèle FFB, télémetrie RX, journal. Format CSV monotone à figer DEV-19 : station_nonce, car_epoch, seq, ack, dt, rssi, ax/ay/az, gx/gy/gz, wheel, pedals, pwm, state, fault, u. Enregistrer pertes, latences et clipping. Ne pas retarder la boucle pour écrire un log. Les versions et paramètres calibrés doivent être enregistrés dans le journal.
+
+V4 : radio 42/68 octets inchangée hors version. La station envoie direction exponentielle et accélération progressive selon driving-v4.md, neutralité pré-courbe ; aucune commande reverse ou mode dégradé radio. Voiture applique limites locales et frein prioritaire qualifié.

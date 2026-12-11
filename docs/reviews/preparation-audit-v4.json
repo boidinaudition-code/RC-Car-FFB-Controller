@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "status": "owner_approved_design_v4_preflight_required",
+  "date": "2026-12-11",
+  "base_commit": "d13b159dcb2d0cc725c9e2d4afc778e2e9ff1695",
+  "approved_spec": "docs/driving-v4.md",
+  "counts": {
+    "tickets": 24,
+    "edges": 49,
+    "waves": 10,
+    "max_front": 8,
+    "parameters": 14,
+    "parameter_oracles": 116,
+    "numeric_parameter_oracles": 89,
+    "base_safety_oracles": 69,
+    "wire_vectors": 41,
+    "wire_positive": 17,
+    "wire_negative": 24,
+    "v4_abstract_cases": 50,
+    "v4_native_hil_oracles": 24
+  },
+  "human_gates": [
+    "DEV-08",
+    "DEV-21",
+    "DEV-23"
+  ],
+  "verification": "Run actual GitHub Actions preflight and retain run URL. No firmware, hardware, native or Hermes dispatch performed. Historical v3 simulation is unchanged; v4 abstract tests do not prove production safety. Qualification of independent indicator, live FFB, ESC brake, wheel range pending."
+}

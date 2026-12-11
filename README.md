@@ -1,5 +1,3 @@
-> **Branche de revue QCM :** proposition non normative, ne pas lancer Hermes ni fusionner avant arbitrage et propagation complète. Voir [révision finale](docs/reviews/qcm-final-v4.md).
-
 # RC-Car-FFB-Controller
 
 Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
@@ -36,18 +34,19 @@ flowchart LR
 | [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
 | [Lancement Hermes](docs/launch-hermes.md) | Prompt final, 10 vagues, décisions ouvertes et procédure idempotente |
 | [Plan de dispatch](docs/dispatch-plan.json) | Responsabilités, fichiers, preuves et lectures pour les 24 cartes |
-| [Audit de préparation](docs/reviews/preparation-audit-v3.json) | Reproductibilité et contrôles du dépôt, pas validation firmware |
+| [Audit de préparation](docs/reviews/preparation-audit-v4.json) | Reproductibilité et contrôles du dépôt, pas validation firmware |
 | [Architecture et choix techniques](docs/architecture.md) | Comparatif, dépendances, trajectoire de développement |
 | [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
-| [Contrats logiciels v3](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v3.json) |
+| [Contrats logiciels v4](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v4.json) |
 | [Diagnostic et maintenance](docs/diagnostics.md) | Console locale, procédures par carte, [journaux JSONL](docs/log-format.md) et [fixtures](tests/fixtures/diagnostics/v1.json) |
 | [Simulation système](docs/simulation.md) | Banc virtuel, 25 scénarios exécutés sur référence abstraite ; [résultats](tests/fixtures/system/v1.json) |
 | [Assistant de calibration](docs/calibration.md) | Volant, pédales, servo, ESC, IMU, stockage et [oracles](tests/fixtures/calibration/v1.json) |
-| [Profils et courbes](docs/driving-profiles.md) | SOFT, ROUTE, TERRE ajustés sur 42 replays ; [comparaison](tests/fixtures/profiles/comparison-v1.json), courbes linéaires MVP |
+| [Arbitrages de conduite v4](docs/driving-v4.md) | Gain/profils live qualifiés, courbes, mode dégradé, préférence et autosave |
+| [Profils et courbes](docs/driving-profiles.md) | SOFT, ROUTE, TERRE ajustés sur 42 replays ; [comparaison](tests/fixtures/profiles/comparison-v1.json), courbes expo/progressivité v4 |
 | [Modèle FFB v1](docs/force-feedback.md) | Chaîne IMU, effets, protections et [traces synthétiques](tests/fixtures/ffb/model-v1.json) |
-| [Registre des paramètres](config/parameters.json) | 12 paramètres v3, calibration et constantes ; [sémantique](docs/parameters.md), [98 oracles](tests/fixtures/parameters/scenarios-v1.json) |
+| [Registre des paramètres](config/parameters.json) | 14 paramètres v4, calibration et constantes ; [sémantique](docs/parameters.md), [116 oracles](tests/fixtures/parameters/scenarios-v1.json) |
 | [Matrice de sécurité](docs/safety-matrix.md) | Transitions, 16 défauts, priorités et [69 scénarios de test](tests/fixtures/safety/scenarios-v1.json) |
 | [Protocole et firmware](docs/protocol.md) | Synthèse radio, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
@@ -84,7 +83,7 @@ Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'a
 Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
 ## Développement
-Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets et dépendances Hermes sont conservés ; les spécifications matérielles des tickets sont actualisées. Commencer par DEV-01 (trois builds minimaux), puis DEV-02 (gel contrats et arbitrages), avant développement parallèle et preuve USB/FFB sur banc sans voiture. Préparation 11/11 ; aucun firmware validé. Trois liens proposés attendent accord propriétaire ; voir lancement Hermes. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
+Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets Hermes sont conservés ; 49 dépendances approuvées ; les spécifications matérielles des tickets sont actualisées. Commencer par DEV-01 (trois builds minimaux), puis DEV-02 (gel contrats et arbitrages), avant développement parallèle et preuve USB/FFB sur banc sans voiture. Préparation 11/11 ; aucun firmware validé. Les trois liens supplémentaires sont approuvés et intégrés ; voir lancement Hermes. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
 
 ## CAO mécanique — V0.7
 
@@ -96,4 +95,6 @@ Modèle du DFGT approximatif, enveloppes électroniques nominales. Les contrôle
 
 [Ouvrir le dossier CAO](hardware/enclosure/v0.7/) · [Roadmap mécanique](hardware/enclosure/ROADMAP.md).
 
-**Conduite v3 :** START maintenu 1 s pour armer après neutralité et santé confirmées ; aucun bouton maintenu en conduite, palettes réservées. SELECT désarme, GT STOP, NC et failsafes automatiques conservés. Le lâcher des mains seul n'arrête plus la voiture. Les trois firmwares doivent partager le contrat v3.
+**Conduite v4 :** START maintenu 1 s pour armer après neutralité et santé confirmées ; aucun bouton maintenu en conduite, palettes réservées. SELECT désarme, GT STOP, NC et failsafes automatiques conservés. Le lâcher des mains seul n'arrête plus la voiture. Les trois firmwares doivent partager le contrat v4.
+
+Licence [MIT](LICENSE) pour le projet original ; conserver licences et notices tierces. V4 approuvée : plage 270° à qualifier, expo35/progress50, frein proportionnel sans reverse qualifié, FFB et réglages live qualifiés, CYD seul dégradé avec indication indépendante. Aucune reprise automatique. Préflight Node avant dispatch, agents non lancés. Revue DEV-02 et portes humaines obligatoires.

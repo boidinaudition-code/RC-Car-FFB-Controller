@@ -1,0 +1,1704 @@
+{
+  "schema_version": 1,
+  "contract_version": 4,
+  "status": "abstract_policy_reference_and_unexecuted_native_hil_oracles",
+  "description": "Independent expected values for abstract policy; not the production safety state machine; inputs fresh/healthy/qualified are injected propositions. Native/HIL oracles remain mandatory.",
+  "cases": [
+    {
+      "id": "V4-01",
+      "domain": "gain",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "gain": 30,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-02",
+      "domain": "gain",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "gain": 35,
+        "accepted": true,
+        "dirty": true,
+        "writes": 0
+      }
+    },
+    {
+      "id": "V4-03",
+      "domain": "gain",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "gain",
+          "value": 40,
+          "t": 249
+        }
+      ],
+      "expected": {
+        "gain": 35,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-04",
+      "domain": "gain",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "gain",
+          "value": 40,
+          "t": 250
+        }
+      ],
+      "expected": {
+        "gain": 40,
+        "accepted": true
+      }
+    },
+    {
+      "id": "V4-05",
+      "domain": "gain",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 25,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "gain": 25,
+        "accepted": true,
+        "writes": 0
+      }
+    },
+    {
+      "id": "V4-06",
+      "domain": "profile",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "profile",
+          "value": 1,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "profile": 0,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-07",
+      "domain": "profile",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "profile_qualified": true
+      },
+      "events": [
+        {
+          "type": "profile",
+          "value": 1,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "profile": 1,
+        "transition": true,
+        "writes": 0
+      }
+    },
+    {
+      "id": "V4-08",
+      "domain": "profile",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "profile_qualified": true
+      },
+      "events": [
+        {
+          "type": "profile",
+          "value": 1,
+          "t": 0
+        },
+        {
+          "type": "profile",
+          "value": 2,
+          "t": 499
+        }
+      ],
+      "expected": {
+        "profile": 1,
+        "transition": true,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-09",
+      "domain": "profile",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "profile_qualified": true
+      },
+      "events": [
+        {
+          "type": "profile",
+          "value": 1,
+          "t": 0
+        },
+        {
+          "type": "tick",
+          "t": 500
+        }
+      ],
+      "expected": {
+        "transition": false,
+        "profile": 1
+      }
+    },
+    {
+      "id": "V4-10",
+      "domain": "profile",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "profile_qualified": true
+      },
+      "events": [
+        {
+          "type": "profile",
+          "value": 1,
+          "t": 0
+        },
+        {
+          "type": "stop",
+          "t": 50
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "transition": false,
+        "ffb_authorized": false,
+        "locked": true
+      }
+    },
+    {
+      "id": "V4-11",
+      "domain": "brightness",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "brightness",
+          "value": 90,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "accepted": false,
+        "brightness": 80
+      }
+    },
+    {
+      "id": "V4-12",
+      "domain": "brightness",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "brightness_qualified": true
+      },
+      "events": [
+        {
+          "type": "brightness",
+          "value": 90,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "accepted": true,
+        "brightness": 90,
+        "writes": 0,
+        "dirty": true
+      }
+    },
+    {
+      "id": "V4-13",
+      "domain": "settings",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "effect",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-14",
+      "domain": "settings",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "curve",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-15",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "cyd_fault",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL",
+        "ffb_authorized": false,
+        "cy_fault": true
+      }
+    },
+    {
+      "id": "V4-16",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 1999
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-17",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "tick",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-18",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "mode": "DEGRADED_CYD",
+        "cy_fault": true,
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-19",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": false,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-20",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": false,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-21",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-22",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "other_fault",
+          "t": 500
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-23",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "cyd_return",
+          "t": 500
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        }
+      ],
+      "expected": {
+        "mode": "NORMAL"
+      }
+    },
+    {
+      "id": "V4-24",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        },
+        {
+          "type": "arm",
+          "fresh": false,
+          "t": 2100
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "mode": "DEGRADED_CYD",
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-25",
+      "domain": "degraded",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "FAILSAFE",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "ps_press",
+          "t": 0
+        },
+        {
+          "type": "ps_release",
+          "t": 2000
+        },
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 3100
+        },
+        {
+          "type": "confirm",
+          "t": 3120
+        }
+      ],
+      "expected": {
+        "state": "ARMED",
+        "mode": "DEGRADED_CYD",
+        "ffb_authorized": false,
+        "cy_fault": true
+      }
+    },
+    {
+      "id": "V4-26",
+      "domain": "degraded",
+      "initial": {
+        "mode": "DEGRADED_CYD",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": false,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "indicator_lost",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL",
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-27",
+      "domain": "degraded",
+      "initial": {
+        "mode": "DEGRADED_CYD",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": false,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "other_fault",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL",
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-28",
+      "domain": "degraded",
+      "initial": {
+        "mode": "DEGRADED_CYD",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": false,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "cyd_return",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "ARMED",
+        "mode": "DEGRADED_CYD",
+        "ffb_authorized": false,
+        "cy_fault": false
+      }
+    },
+    {
+      "id": "V4-29",
+      "domain": "degraded",
+      "initial": {
+        "mode": "DEGRADED_CYD",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": false,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "cyd_return",
+          "t": 0
+        },
+        {
+          "type": "select",
+          "t": 10
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 100
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "mode": "NORMAL",
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-30",
+      "domain": "degraded",
+      "initial": {
+        "mode": "DEGRADED_CYD",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": false,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "select",
+          "t": 0
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 100
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "mode": "NORMAL",
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-31",
+      "domain": "degraded",
+      "initial": {
+        "mode": "DEGRADED_CYD",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": true,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": false,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 25,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "accepted": false,
+        "gain": 30
+      }
+    },
+    {
+      "id": "V4-32",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true
+      },
+      "events": [
+        {
+          "type": "boot",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "ffb_authorized": false,
+        "ffb_preference": true
+      }
+    },
+    {
+      "id": "V4-33",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true
+      },
+      "events": [
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "ffb_authorized": false,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-34",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true
+      },
+      "events": [
+        {
+          "type": "marker_prepare",
+          "t": 0
+        },
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 1000
+        }
+      ],
+      "expected": {
+        "state": "ARM_PENDING",
+        "ffb_authorized": false,
+        "marker": true
+      }
+    },
+    {
+      "id": "V4-35",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true
+      },
+      "events": [
+        {
+          "type": "marker_prepare",
+          "t": 0
+        },
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 1000
+        },
+        {
+          "type": "confirm",
+          "t": 1020
+        }
+      ],
+      "expected": {
+        "state": "ARMED",
+        "ffb_authorized": true
+      }
+    },
+    {
+      "id": "V4-36",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "square",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "ARMED",
+        "ffb_authorized": false,
+        "ffb_preference": false,
+        "locked": true,
+        "marker": true,
+        "writes": 0
+      }
+    },
+    {
+      "id": "V4-37",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "stop",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "FAILSAFE",
+        "ffb_authorized": false,
+        "locked": true,
+        "marker": true
+      }
+    },
+    {
+      "id": "V4-38",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true,
+        "marker": true
+      },
+      "events": [
+        {
+          "type": "boot",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "ffb_authorized": false,
+        "locked": true
+      }
+    },
+    {
+      "id": "V4-39",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true,
+        "marker_ambiguous": true
+      },
+      "events": [
+        {
+          "type": "boot",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "ffb_authorized": false,
+        "locked": true
+      }
+    },
+    {
+      "id": "V4-40",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true,
+        "marker": true,
+        "locked": true
+      },
+      "events": [
+        {
+          "type": "acknowledge",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "locked": false,
+        "marker": false,
+        "ffb_authorized": false,
+        "writes": 1
+      }
+    },
+    {
+      "id": "V4-41",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "edit_commit",
+          "t": 0
+        }
+      ],
+      "expected": {
+        "busy": true,
+        "writes": 1
+      }
+    },
+    {
+      "id": "V4-42",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "edit_commit",
+          "t": 0
+        },
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 1000
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "accepted": false,
+        "busy": true
+      }
+    },
+    {
+      "id": "V4-43",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "tick",
+          "t": 749
+        }
+      ],
+      "expected": {
+        "writes": 0,
+        "dirty": true
+      }
+    },
+    {
+      "id": "V4-44",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "tick",
+          "t": 750
+        }
+      ],
+      "expected": {
+        "writes": 1,
+        "busy": true
+      }
+    },
+    {
+      "id": "V4-45",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "select",
+          "t": 10
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 100
+        }
+      ],
+      "expected": {
+        "dirty": true,
+        "confirm_save": true,
+        "writes": 0
+      }
+    },
+    {
+      "id": "V4-46",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "select",
+          "t": 10
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 100
+        },
+        {
+          "type": "edit_commit",
+          "t": 101
+        }
+      ],
+      "expected": {
+        "writes": 1,
+        "busy": true
+      }
+    },
+    {
+      "id": "V4-47",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "gain": 30,
+        "profile": 0,
+        "ffb_authorized": true,
+        "marker": true,
+        "gain_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "value": 35,
+          "t": 0
+        },
+        {
+          "type": "stop",
+          "t": 10
+        },
+        {
+          "type": "tick",
+          "t": 1000
+        }
+      ],
+      "expected": {
+        "writes": 0,
+        "dirty": true,
+        "locked": true
+      }
+    },
+    {
+      "id": "V4-48",
+      "domain": "persist",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false,
+        "dirty": true
+      },
+      "events": [
+        {
+          "type": "edit_commit",
+          "t": 0
+        },
+        {
+          "type": "commit_failed",
+          "t": 10
+        }
+      ],
+      "expected": {
+        "busy": false,
+        "dirty": true,
+        "save_failed": true
+      }
+    },
+    {
+      "id": "V4-49",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": true,
+        "locked": true
+      },
+      "events": [
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 0
+        },
+        {
+          "type": "confirm",
+          "t": 20
+        }
+      ],
+      "expected": {
+        "state": "ARMED",
+        "ffb_authorized": false
+      }
+    },
+    {
+      "id": "V4-50",
+      "domain": "preference",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true,
+        "qualified": false
+      },
+      "events": [
+        {
+          "type": "arm",
+          "fresh": true,
+          "t": 0
+        },
+        {
+          "type": "confirm",
+          "t": 20
+        }
+      ],
+      "expected": {
+        "state": "ARMED",
+        "ffb_authorized": false
+      }
+    }
+  ],
+  "integration": [
+    {
+      "id": "V4-I01",
+      "level": "native",
+      "description": "Simultaneous GT or SELECT and PS release / START / gain rise: STOP priority; no arm or gain increase.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I02",
+      "level": "native",
+      "description": "PS already pressed at reboot/reconnect cannot enter mode; require fresh release and press.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I03",
+      "level": "native",
+      "description": "PS release at 2000 ms with physical axis non-neutral or indicator lost cancels entry.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I04",
+      "level": "native",
+      "description": "Degraded active, CYD healthy render returns with new epoch; no normal mode or FFB until SELECT, fresh arm.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I05",
+      "level": "native",
+      "description": "PS held then second fault expires exactly at release; no exception to fault priority.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I06",
+      "level": "native",
+      "description": "FFB marker write/read failure before ARM with preference ON: no deferred ARM; config fault if critical.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I07",
+      "level": "native",
+      "description": "Power cut before/after marker write, before/after preference OFF commit and before/after clear; unclean/ambiguous never restores FFB.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I08",
+      "level": "native",
+      "description": "Profile transition qualified source/target, coefficients interpolation at 0/250/500 ms, preserve filter state, output cap and fractional slew; repeated request BUSY.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I09",
+      "level": "native",
+      "description": "Live qualification lost in transition, no old output or higher rollback; stop FFB and disarm on doubtful health.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I10",
+      "level": "native",
+      "description": "Gain burst 100 crans: at most one +5 per 250 ms, rejected crans not queued; lower cap immediate.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I11",
+      "level": "native",
+      "description": "Stop/off concurrent with transition: zero same tick, no delayed gain application.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I12",
+      "level": "native",
+      "description": "Degraded with IMU fault even FFB OFF, NC/USB/radio loss: normal stop deadlines.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I13",
+      "level": "native",
+      "description": "Physical calibrated input nonzero but expo quantized 0 or accel capped 0: ARM refused, ARM_PENDING cancels.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I14",
+      "level": "native",
+      "description": "ESC brake nonzero overrides accel for all caps and modes; default neutral, qualified proportion with either PWM polarity, clamp within measured endpoints.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I15",
+      "level": "HIL",
+      "description": "Qualify brake no reverse for maintained/released/repeated brake, neutral, reset and signal loss; motor disconnected for signal test, G4 only after gates.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I16",
+      "level": "HIL",
+      "description": "Indicator independent of CYD and visible; failure detection and stop, PS and GT/SELECT reachable; no mode if unqualified.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I17",
+      "level": "HIL",
+      "description": "Profile/gain ramps verified mechanically at low cap, no oscillation or higher limit; halt if unexpected.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I18",
+      "level": "native",
+      "description": "NVS save busy rejects ARM; after fault no autosave; previous committed record preserved on failure; repeated edits coalesce idle 750ms.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I19",
+      "level": "native",
+      "description": "Switch profile with dirty settings retains all per-profile RAM values and global curves unchanged; after SELECT confirmation writes once.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I20",
+      "level": "native",
+      "description": "FFB preference is global and persisted, never mode or ARM; ordinary reset retains cap/calibration and restores expo35/progress50/OFF.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I21",
+      "level": "native",
+      "description": "Unqualified indicator/brightness/live profiles not exposed as valid; CYD flags truthful, degraded FFB command zero.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I22",
+      "level": "native",
+      "description": "Legacy v1/v2/v3 and negative v4 trames do not refresh any timer; verify all codecs and state boundaries.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I23",
+      "level": "native",
+      "description": "Degraded mode return SELECT before CYD restored revokes mode; require fresh PS after vehicle safe, fresh START.",
+      "status": "specified_not_executed"
+    },
+    {
+      "id": "V4-I24",
+      "level": "native",
+      "description": "Disarmed marker preparation and preference commits never allow implicit ARM on completion; stale START after refusal ignored.",
+      "status": "specified_not_executed"
+    }
+  ]
+}

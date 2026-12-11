@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "dispatch_supplement_not_hermes_api",
+  "status": "owner_approved_dispatch_supplement_not_hermes_api",
   "canonical_manifest": "docs/dev-tasks.json",
   "rules": "Merge this supplement by exact DEV ID into card body. Write scopes are responsibility domains, not permission to override contracts or modify a concurrent branch. No hardware actuation by agents. All tickets start pending unless verified evidence exists.",
   "tasks": [
@@ -8,13 +8,14 @@
       "id": "DEV-01",
       "owner_domain": "build et CI",
       "write_scope": "firmware/*/CMakeLists.txt; sdkconfig.defaults initiaux; tests/native/CMakeLists.txt; docs/toolchain.md; .github/workflows/",
-      "required_evidence": "3 builds et CTest réels, environnement épinglé, commandes reproductibles",
+      "required_evidence": "3 builds et CTest réels, environnement épinglé, commandes reproductibles ; Vérifier préflight Node réel à partir du SHA de main (verify_preparation.mjs, qcm_curves_reference.mjs, v4_policy_reference.mjs), conserver résultats ; MIT pour code original, inventorier droits/notices des tiers. Identification matérielle en parallèle, pas de preuve fictive.",
       "handoff": "DEV-02",
       "read_first": [
         "AGENTS.md",
         "hardware/BOARD_PROFILE.md",
         "AGENTS.md",
-        "docs/architecture.md"
+        "docs/architecture.md",
+        "LICENSE"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -23,7 +24,7 @@
       "id": "DEV-02",
       "owner_domain": "architecture et types",
       "write_scope": "components/contracts/; docs/contracts.md; config/parameters.json (schéma et constantes coordonnés)",
-      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés",
+      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler v4 selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés.",
       "handoff": "DEV-03/04/05/06/09/10/14/16",
       "read_first": [
         "AGENTS.md",
@@ -34,7 +35,8 @@
         "docs/calibration.md",
         "docs/diagnostics.md",
         "docs/log-format.md",
-        "tests/fixtures/contracts/v3.json"
+        "tests/fixtures/contracts/v4.json",
+        "docs/driving-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -43,13 +45,13 @@
       "id": "DEV-03",
       "owner_domain": "codec binaire pur",
       "write_scope": "components/wire/; tests/native/wire/",
-      "required_evidence": "28 vecteurs, CRC/COBS et fuzz déterministe; aucune dépendance driver ; rejet v1/v2 et bits/motif réservés",
+      "required_evidence": "41 vecteurs, CRC/COBS et fuzz déterministe; aucune dépendance driver ; rejet v1/v2/v3 et bits/motif réservés ; Comparer 41 vecteurs v4 (17 valides, 24 négatifs), rejeter v1/v2/v3, extension snapshot, valeurs/grilles/flags et cohérence mode, sans rafraîchir timers.",
       "handoff": "DEV-12/17",
       "read_first": [
         "AGENTS.md",
         "docs/contracts.md",
         "docs/protocol.md",
-        "tests/fixtures/contracts/v3.json"
+        "tests/fixtures/contracts/v4.json"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -58,7 +60,7 @@
       "id": "DEV-04",
       "owner_domain": "sécurité pure et service",
       "write_scope": "components/safety/; tests/native/safety/; module pur console/lease (chemin à geler DEV-02)",
-      "required_evidence": "69 oracles répartis par niveau, transitions et priorité; 66 cas diagnostic abstraits selon périmètre; revue distincte ; ARM/RUN sans palette et arrêts inchangés",
+      "required_evidence": "69 oracles répartis par niveau, transitions et priorité; 66 cas diagnostic abstraits selon périmètre; revue distincte ; ARM/RUN sans palette et arrêts inchangés ; Implémenter séparation active/latched/blocking masks, STOP NORMAL puis PS 2 s + relâchement et START neuf, CYD seule exception avec indicateur qualifié, retour normal après SELECT, perte indication/autre défaut STOP. Préférence/marker/locks, FFB OFF dégradé et priorité STOP ; exécuter oracles v4.",
       "handoff": "DEV-11/13/18",
       "read_first": [
         "AGENTS.md",
@@ -67,7 +69,9 @@
         "docs/calibration.md",
         "docs/diagnostics.md",
         "tests/fixtures/safety/scenarios-v1.json",
-        "tests/fixtures/diagnostics/v1.json"
+        "tests/fixtures/diagnostics/v1.json",
+        "docs/driving-v4.md",
+        "tests/fixtures/v4/behavior-v1.json"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -91,7 +95,7 @@
       "id": "DEV-06",
       "owner_domain": "décodage HID et axes",
       "write_scope": "firmware/station-s3/components/dfgt_input/; tests/native/dfgt_input/",
-      "required_evidence": "fixtures provenance, mapping provisoire, axes i64 et événements critiques",
+      "required_evidence": "fixtures provenance, mapping provisoire, axes i64 et événements critiques ; Capturer PS et START frais, relâchements et simultanéité ; aucun remappage implicite si PS indisponible.",
       "handoff": "DEV-07/15/08",
       "read_first": [
         "AGENTS.md",
@@ -99,7 +103,8 @@
         "docs/ui-preview.md",
         "docs/calibration.md",
         "tests/fixtures/calibration/v1.json",
-        "docs/prior-art.md"
+        "docs/prior-art.md",
+        "docs/driving-v4.md"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -108,14 +113,15 @@
       "id": "DEV-07",
       "owner_domain": "backend HID FFB",
       "write_scope": "firmware/station-s3/components/dfgt_ffb/; tests/native/dfgt_ffb/",
-      "required_evidence": "writer unique, arrêt/erreurs, cap et signe; aucun effet auto",
+      "required_evidence": "writer unique, arrêt/erreurs, cap et signe; aucun effet auto ; Vérifier plage 270° initiale si supportée, et montée bornée de force selon enveloppe v4 ; preuve backend qualification, zéro prioritaire.",
       "handoff": "DEV-08/18",
       "read_first": [
         "AGENTS.md",
         "docs/force-feedback.md",
         "docs/calibration.md",
         "docs/diagnostics.md",
-        "docs/prior-art.md"
+        "docs/prior-art.md",
+        "docs/driving-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -124,7 +130,7 @@
       "id": "DEV-08",
       "owner_domain": "porte humaine G1",
       "write_scope": "tests/hil/usb/; docs/evidence/DEV-08.md",
-      "required_evidence": "preuve propriétaire VBUS, identité, axes, boutons et arrêt réel; qualification du lease avant effet ; GT/SELECT accessibles, palettes sans effet en conduite",
+      "required_evidence": "preuve propriétaire VBUS, identité, axes, boutons et arrêt réel; qualification du lease avant effet ; GT/SELECT accessibles, palettes sans effet en conduite ; Qualifier PS, START/GT/SELECT, plage 270° réelle, transitions de force et limites live ; aucune qualification issue de simulation.",
       "handoff": "DEV-21",
       "read_first": [
         "AGENTS.md",
@@ -132,7 +138,8 @@
         "docs/calibration.md",
         "docs/diagnostics.md",
         "docs/test-plan.md",
-        "docs/evidence/diagnostic-template.md"
+        "docs/evidence/diagnostic-template.md",
+        "docs/driving-v4.md"
       ],
       "review": "owner_evidence_and_independent_review",
       "hardware_allowed": false
@@ -141,7 +148,7 @@
       "id": "DEV-09",
       "owner_domain": "modèle FFB pur",
       "write_scope": "components/ffb_model/; tests/native/ffb_model/",
-      "required_evidence": "14 traces/18 assertions et 42 replays/34 assertions; régression de limites",
+      "required_evidence": "14 traces/18 assertions et 42 replays/34 assertions; régression de limites ; Appliquer 500 ms de blend coefficients avec filtres conservés, limite de hausse magnitude 0,05/s avant quantification et cap final ; baisse/STOP immédiats ; passage par zéro en inversion ; reproduire référence v4.",
       "handoff": "DEV-18/19",
       "read_first": [
         "AGENTS.md",
@@ -151,7 +158,9 @@
         "tests/fixtures/ffb/model-v1.json",
         "tests/fixtures/ffb/reference-config-v1.json",
         "tests/fixtures/profiles/comparison-v1.json",
-        "tests/fixtures/profiles/reference-config-v1.json"
+        "tests/fixtures/profiles/reference-config-v1.json",
+        "docs/driving-v4.md",
+        "tests/fixtures/v4/behavior-v1.json"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -176,14 +185,15 @@
       "id": "DEV-11",
       "owner_domain": "sorties et NC",
       "write_scope": "firmware/car/components/actuators/; tests/native/actuators/",
-      "required_evidence": "mapping/calibration, safe/inhibition, frein prioritaire, cap local et lease; scope ultérieur",
+      "required_evidence": "mapping/calibration, safe/inhibition, frein prioritaire, cap local et lease; scope ultérieur ; Frein proportionnel local uniquement après qualification toutes séquences sans reverse, fallback NEUTRAL_ONLY, bornes mesurées ; aucun reverse actif.",
       "handoff": "DEV-13",
       "read_first": [
         "AGENTS.md",
         "docs/calibration.md",
         "docs/safety-matrix.md",
         "hardware/BOARD_PROFILE.md",
-        "tests/fixtures/calibration/v1.json"
+        "tests/fixtures/calibration/v1.json",
+        "docs/driving-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -207,7 +217,7 @@
       "id": "DEV-13",
       "owner_domain": "composition véhicule",
       "write_scope": "firmware/car/main/; sdkconfig.defaults car; tests/integration/car/",
-      "required_evidence": "build, adaptateurs, persistance véhicule via contrat et codec commun, console et sûreté intégrée",
+      "required_evidence": "build, adaptateurs, persistance véhicule via contrat et codec commun, console et sûreté intégrée ; Consommer frein proportionnel qualifié et cap local indépendant ; sécurité autonome identique en mode station dégradé, aucun nouveau flag radio.",
       "handoff": "DEV-20/21",
       "read_first": [
         "AGENTS.md",
@@ -215,7 +225,8 @@
         "docs/safety-matrix.md",
         "docs/calibration.md",
         "docs/diagnostics.md",
-        "docs/simulation.md"
+        "docs/simulation.md",
+        "docs/driving-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -224,7 +235,7 @@
       "id": "DEV-14",
       "owner_domain": "registre et persistance",
       "write_scope": "firmware/station-s3/components/settings/; tests/native/settings/; codec calibration commun (chemin DEV-02)",
-      "required_evidence": "98 oracles, cinq kinds, invalidation durable, A/B; pas d'accès au backend PWM",
+      "required_evidence": "116 oracles, cinq kinds, invalidation durable, A/B; pas d'accès au backend PWM ; 14 paramètres, courbes globales 35/50, préférence FFB persistée ID11, schéma ordinaire 2, marqueur non clôturé durable relu avant ARM, autosave Enter/750 ms désarmé et confirmation post-SELECT, invalidation qualifications ; tests coupures et rollback sans force.",
       "handoff": "DEV-15/18",
       "read_first": [
         "AGENTS.md",
@@ -233,7 +244,9 @@
         "docs/calibration.md",
         "docs/driving-profiles.md",
         "tests/fixtures/parameters/scenarios-v1.json",
-        "tests/fixtures/calibration/v1.json"
+        "tests/fixtures/calibration/v1.json",
+        "docs/driving-v4.md",
+        "tests/fixtures/v4/behavior-v1.json"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -242,7 +255,7 @@
       "id": "DEV-15",
       "owner_domain": "navigation et calibration UI",
       "write_scope": "firmware/station-s3/components/menu/; tests/native/menu/",
-      "required_evidence": "intentions UI, 5+5 étapes, no ARM depuis Enter, DIRTY, états verrouillés",
+      "required_evidence": "intentions UI, 5+5 étapes, no ARM depuis Enter, DIRTY, états verrouillés ; Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé.",
       "handoff": "DEV-18",
       "read_first": [
         "AGENTS.md",
@@ -250,7 +263,9 @@
         "docs/contracts.md",
         "docs/calibration.md",
         "docs/parameters.md",
-        "docs/driving-profiles.md"
+        "docs/driving-profiles.md",
+        "docs/driving-v4.md",
+        "tests/fixtures/v4/behavior-v1.json"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -259,7 +274,7 @@
       "id": "DEV-16",
       "owner_domain": "rendu écran",
       "write_scope": "firmware/dashboard-cyd/components/display/; tests/fixtures/ui/; docs/ui-preview.md",
-      "required_evidence": "5 pages, états, maquettes 320×240, mires, pas de calcul sécurité",
+      "required_evidence": "5 pages, états, maquettes 320×240, mires, pas de calcul sécurité ; Rendre 6 lignes Rapides avec scroll 4 visibles, droits qualifiés, préférence distincte d'autorisation, dégradé/FFB OFF/SELECT et vérité des faults ; maquette docs/ui/cyd-rapides-v4.svg.",
       "handoff": "DEV-17",
       "read_first": [
         "AGENTS.md",
@@ -267,7 +282,9 @@
         "docs/ui/cyd-wireframes.svg",
         "docs/dashboard.md",
         "docs/contracts.md",
-        "docs/calibration.md"
+        "docs/calibration.md",
+        "docs/driving-v4.md",
+        "docs/ui/cyd-rapides-v4.svg"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -276,14 +293,15 @@
       "id": "DEV-17",
       "owner_domain": "composition CYD",
       "write_scope": "firmware/dashboard-cyd/main/; tests/integration/dashboard/",
-      "required_evidence": "COBS, boot/epoch, fraîcheur et rendu progressant, console locale; build CYD",
+      "required_evidence": "COBS, boot/epoch, fraîcheur et rendu progressant, console locale; build CYD ; SNAPSHOT 109 octets décodés, extension v4 ; retour CYD ne restaure pas FFB ni NORMAL avant SELECT, aucun CYD_OK fictif.",
       "handoff": "DEV-18",
       "read_first": [
         "AGENTS.md",
         "docs/contracts.md",
         "docs/dashboard.md",
         "docs/diagnostics.md",
-        "hardware/BOARD_PROFILE.md"
+        "hardware/BOARD_PROFILE.md",
+        "docs/driving-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -292,14 +310,15 @@
       "id": "DEV-18",
       "owner_domain": "composition station",
       "write_scope": "firmware/station-s3/main/; sdkconfig.defaults station; tests/integration/station/",
-      "required_evidence": "build, adaptateurs factices, temps de boucle et STOP, intégration UI/USB/radio",
+      "required_evidence": "build, adaptateurs factices, temps de boucle et STOP, intégration UI/USB/radio ; Calculer courbes i64 station, vérifier axes pré-courbe pour neutralité et FFB ; intégrer marker, qualification, transition, indicateur indépendant après choix matériel approuvé et tests, mode dégradé, journaux v4.",
       "handoff": "DEV-20/21",
       "read_first": [
         "AGENTS.md",
         "docs/safety-matrix.md",
         "docs/architecture.md",
         "docs/diagnostics.md",
-        "docs/simulation.md"
+        "docs/simulation.md",
+        "docs/driving-v4.md"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -308,14 +327,15 @@
       "id": "DEV-19",
       "owner_domain": "format log et replay",
       "write_scope": "tools/replay/; tests/fixtures/traces/; docs/log-format.md",
-      "required_evidence": "rejeu natif, JSONL/CSV, provenance, quantiles et comparaison figée",
+      "required_evidence": "rejeu natif, JSONL/CSV, provenance, quantiles et comparaison figée ; Rejouer référence v4 et traces de transition/qualification/mode/marker ; conserver provenance contract_version et distinguer historique v3.",
       "handoff": "DEV-20",
       "read_first": [
         "AGENTS.md",
         "docs/log-format.md",
         "docs/simulation.md",
         "tests/fixtures/ffb/model-v1.json",
-        "tests/fixtures/profiles/comparison-v1.json"
+        "tests/fixtures/profiles/comparison-v1.json",
+        "docs/driving-v4.md"
       ],
       "review": "peer_review",
       "hardware_allowed": false
@@ -324,7 +344,7 @@
       "id": "DEV-20",
       "owner_domain": "QA système et CI",
       "write_scope": "tests/system/; CI coordonnée DEV-01",
-      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL",
+      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter tous les 50 cas de politique abstraite et 24 oracles natifs/HIL v4 aux niveaux appropriés ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP.",
       "handoff": "DEV-21/22",
       "read_first": [
         "AGENTS.md",
@@ -333,7 +353,9 @@
         "tests/fixtures/system/v1.json",
         "tests/fixtures/safety/scenarios-v1.json",
         "tests/fixtures/diagnostics/v1.json",
-        "tests/fixtures/calibration/v1.json"
+        "tests/fixtures/calibration/v1.json",
+        "docs/driving-v4.md",
+        "tests/fixtures/v4/behavior-v1.json"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -342,7 +364,7 @@
       "id": "DEV-21",
       "owner_domain": "porte humaine G2",
       "write_scope": "tests/hil/bench/; docs/evidence/DEV-21.md",
-      "required_evidence": "preuves propriétaire, moteur déconnecté, mesures rails, PWM, NC, radio, IMU, CYD, mécanique",
+      "required_evidence": "preuves propriétaire, moteur déconnecté, mesures rails, PWM, NC, radio, IMU, CYD, mécanique ; Qualifier indicateur indépendant et perte, retour CYD, frein sans reverse toutes séquences, FFB live et lisibilité ; aucune fonctionnalité non qualifiée accessible ; nouveau matériel soumis au propriétaire.",
       "handoff": "DEV-22",
       "read_first": [
         "AGENTS.md",
@@ -352,7 +374,8 @@
         "docs/calibration.md",
         "docs/diagnostics.md",
         "docs/evidence/diagnostic-template.md",
-        "hardware/enclosure/ROADMAP.md"
+        "hardware/enclosure/ROADMAP.md",
+        "docs/driving-v4.md"
       ],
       "review": "owner_evidence_and_independent_review",
       "hardware_allowed": false
@@ -361,16 +384,17 @@
       "id": "DEV-22",
       "owner_domain": "audit indépendant G3",
       "write_scope": "docs/reviews/DEV-22.md",
-      "required_evidence": "go/no-go avec preuves G1/G2 et corrections; reviewer distinct de l'auteur",
+      "required_evidence": "go/no-go avec preuves G1/G2 et corrections; reviewer distinct de l'auteur ; Auditer CYD seule exemption, preuve indication indépendante, NVS/FFB après coupure, transitions/caps, frein proportionnel et absence de reverse, contrats v4 et gates ; aucune qualification par simple trace.",
       "handoff": "DEV-23",
       "read_first": [
-        "AGENTS.md",
         "AGENTS.md",
         "docs/safety-matrix.md",
         "docs/contracts.md",
         "docs/diagnostics.md",
         "docs/simulation.md",
-        "docs/test-plan.md"
+        "docs/test-plan.md",
+        "docs/driving-v4.md",
+        "tests/fixtures/v4/behavior-v1.json"
       ],
       "review": "independent_critical",
       "hardware_allowed": false
@@ -379,13 +403,14 @@
       "id": "DEV-23",
       "owner_domain": "porte humaine G4",
       "write_scope": "tests/hil/rolling/; docs/evidence/DEV-23.md",
-      "required_evidence": "essais à vue, faible vitesse, autorisation propriétaire; pas de reprise automatique",
+      "required_evidence": "essais à vue, faible vitesse, autorisation propriétaire; pas de reprise automatique ; Tester uniquement fonctionnalités qualifiées, mode dégradé/FFB OFF après G2/G3 et avec arrêt accessible ; pas de hausse des plafonds.",
       "handoff": "DEV-24",
       "read_first": [
         "AGENTS.md",
         "docs/test-plan.md",
         "docs/safety-matrix.md",
-        "docs/evidence/diagnostic-template.md"
+        "docs/evidence/diagnostic-template.md",
+        "docs/driving-v4.md"
       ],
       "review": "owner_evidence_and_independent_review",
       "hardware_allowed": false
@@ -394,7 +419,7 @@
       "id": "DEV-24",
       "owner_domain": "release",
       "write_scope": "docs/user-guide.md; docs/release-checklist.md; workflow release coordonné DEV-01",
-      "required_evidence": "3 artefacts reproductibles, checksums et rollback, publication autorisée séparément",
+      "required_evidence": "3 artefacts reproductibles, checksums et rollback, publication autorisée séparément ; Inclure LICENSE MIT et notices des dépendances tierces, versions wire v4 et preuves qualifiées ; publication seulement sur accord.",
       "handoff": "propriétaire",
       "read_first": [
         "AGENTS.md",
@@ -402,13 +427,16 @@
         "docs/ROADMAP.md",
         "hardware/BOARD_PROFILE.md",
         "docs/calibration.md",
-        "docs/test-plan.md"
+        "docs/test-plan.md",
+        "LICENSE"
       ],
       "review": "peer_review",
       "hardware_allowed": false
     }
   ],
-  "pending_dependency_proposals": [
+  "pending_dependency_proposals": [],
+  "proposal_status": "owner_approved_applied_in_manifest",
+  "applied_dependency_additions": [
     {
       "parent": "DEV-04",
       "child": "DEV-08",
@@ -425,5 +453,5 @@
       "reason": "CYD local diagnostic console consumes common parser/authorization; no duplicate implementation."
     }
   ],
-  "proposal_status": "owner_approval_required_before_DAG_change; affected acceptance blocked until resolved; DEV-01 may start"
+  "contract_version": 4
 }

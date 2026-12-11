@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "contract_version": 3,
+  "contract_version": 4,
   "status": "specified_not_executed",
-  "description": "Oracles synthétiques ; prerequisites=true signifie toutes conditions de santé, capacité, confirmation et validation locale remplies. validate teste type/grille/bornes sous conditions satisfaites, pas l'autorisation physique. Champs non spécifiés indifférents. ARMED-DOWN utilise cap initial 50. Pour PROFILE-ISOLATION seed provisoire, valeurs effets raffinées au point 7.",
+  "description": "v4 active parameter oracles. Historical linear acceleration checks explicitly set progressivity=0; defaults 35/50. Numerical checks executed by preflight, behavior requires native implementation.",
   "cases": [
     {
       "id": "P1-LOW",
@@ -858,7 +858,8 @@
       "input": {
         "pedal_permille": 1000,
         "station_limit_pct": 20,
-        "local_cap_pct": 20
+        "local_cap_pct": 20,
+        "accel_progress_pct": 0
       },
       "expected": {
         "station_permille": 200,
@@ -871,7 +872,8 @@
       "input": {
         "pedal_permille": 1000,
         "station_limit_pct": 20,
-        "local_cap_pct": 10
+        "local_cap_pct": 10,
+        "accel_progress_pct": 0
       },
       "expected": {
         "station_permille": 200,
@@ -884,7 +886,8 @@
       "input": {
         "pedal_permille": 999,
         "station_limit_pct": 15,
-        "local_cap_pct": 20
+        "local_cap_pct": 20,
+        "accel_progress_pct": 0
       },
       "expected": {
         "station_permille": 149,
@@ -897,7 +900,8 @@
       "input": {
         "pedal_permille": 1000,
         "station_limit_pct": 0,
-        "local_cap_pct": 20
+        "local_cap_pct": 20,
+        "accel_progress_pct": 0
       },
       "expected": {
         "station_permille": 0,
@@ -910,7 +914,8 @@
       "input": {
         "pedal_permille": 500,
         "station_limit_pct": 20,
-        "local_cap_pct": 5
+        "local_cap_pct": 5,
+        "accel_progress_pct": 0
       },
       "expected": {
         "station_permille": 100,
@@ -923,7 +928,8 @@
       "input": {
         "pedal_permille": 0,
         "station_limit_pct": 20,
-        "local_cap_pct": 20
+        "local_cap_pct": 20,
+        "accel_progress_pct": 0
       },
       "expected": {
         "station_permille": 0,
@@ -997,7 +1003,8 @@
         "previous": 30,
         "candidate": 35,
         "state": "ARMED",
-        "page": 1
+        "page": 1,
+        "live_gain_qualified": false
       },
       "expected": {
         "accepted": false,
@@ -1087,7 +1094,8 @@
       "expected": {
         "output_permille": 0,
         "locked": true,
-        "nvs_writes": 0
+        "nvs_writes": 0,
+        "ffb_preference": 0
       }
     },
     {
@@ -1096,12 +1104,13 @@
       "input": {
         "saved_gain": 100,
         "saved_cap": 50,
-        "record_valid": true
+        "record_valid": true,
+        "saved_ffb_preference": 1
       },
       "expected": {
-        "ffb_enable": 0,
         "run_allowed": false,
-        "output_permille": 0
+        "output_permille": 0,
+        "ffb_authorized": false
       }
     },
     {
@@ -1116,9 +1125,10 @@
       },
       "expected": {
         "accepted": true,
+        "ffb_preference": 1,
         "output_permille": 0,
         "run_allowed": false,
-        "nvs_writes": 0
+        "commit_requested": true
       }
     },
     {
@@ -1167,7 +1177,8 @@
       "expected": {
         "accepted": false,
         "profile_id": 0
-      }
+      },
+      "notes": "Disarmed unresolved DIRTY after fault or pending confirmation blocks switch until resolution."
     },
     {
       "id": "EDIT-CANCEL",
@@ -1209,7 +1220,7 @@
       "expected": {
         "restore": "old_valid",
         "run_allowed": false,
-        "ffb_enable": 0
+        "ffb_authorized": false
       }
     },
     {
@@ -1221,7 +1232,7 @@
       "expected": {
         "config_valid": false,
         "arm_allowed": false,
-        "ffb_enable": 0
+        "ffb_authorized": false
       }
     },
     {
@@ -1316,8 +1327,252 @@
         "calibration_valid": true,
         "ffb_cap_permille": 50,
         "wheel_range_deg": 540,
-        "ffb_enable": 0,
-        "run_allowed": false
+        "run_allowed": false,
+        "ffb_authorized": false,
+        "ffb_preference": 0,
+        "steering_expo_pct": 35,
+        "accel_progress_pct": 50
+      }
+    },
+    {
+      "id": "P13-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 13,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P13-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 13,
+        "value": 70,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P13-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 13,
+        "value": 71,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P13-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 13,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P14-LOW",
+      "kind": "validate",
+      "input": {
+        "id": 14,
+        "value": 0,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P14-HIGH",
+      "kind": "validate",
+      "input": {
+        "id": 14,
+        "value": 100,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "P14-OUT",
+      "kind": "validate",
+      "input": {
+        "id": 14,
+        "value": 101,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "P14-GRID",
+      "kind": "validate",
+      "input": {
+        "id": 14,
+        "value": 1,
+        "state": "DISARMED",
+        "prerequisites": true,
+        "source": "ui"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "OUT_OF_RANGE"
+      }
+    },
+    {
+      "id": "ACC-V4-HALF",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 500,
+        "station_limit_pct": 20,
+        "local_cap_pct": 20,
+        "accel_progress_pct": 50
+      },
+      "expected": {
+        "station_permille": 75,
+        "car_max_permille": 75
+      }
+    },
+    {
+      "id": "ACC-V4-QUARTER",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 250,
+        "station_limit_pct": 20,
+        "local_cap_pct": 20,
+        "accel_progress_pct": 50
+      },
+      "expected": {
+        "station_permille": 31,
+        "car_max_permille": 31
+      }
+    },
+    {
+      "id": "ACC-V4-DOUBLE-CAP",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 500,
+        "station_limit_pct": 20,
+        "local_cap_pct": 5,
+        "accel_progress_pct": 50
+      },
+      "expected": {
+        "station_permille": 75,
+        "car_max_permille": 50
+      }
+    },
+    {
+      "id": "ACC-V4-FULL",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 1000,
+        "station_limit_pct": 20,
+        "local_cap_pct": 10,
+        "accel_progress_pct": 100
+      },
+      "expected": {
+        "station_permille": 200,
+        "car_max_permille": 100
+      }
+    },
+    {
+      "id": "ACC-V4-ZERO-CAP",
+      "kind": "acceleration",
+      "input": {
+        "pedal_permille": 500,
+        "station_limit_pct": 0,
+        "local_cap_pct": 20,
+        "accel_progress_pct": 100
+      },
+      "expected": {
+        "station_permille": 0,
+        "car_max_permille": 0
+      }
+    },
+    {
+      "id": "STEER-V4-HALF",
+      "kind": "steering",
+      "input": {
+        "steering_permille": 500,
+        "steering_expo_pct": 35
+      },
+      "expected": {
+        "steering_permille": 368
+      }
+    },
+    {
+      "id": "STEER-V4-NEG",
+      "kind": "steering",
+      "input": {
+        "steering_permille": -500,
+        "steering_expo_pct": 35
+      },
+      "expected": {
+        "steering_permille": -368
+      }
+    },
+    {
+      "id": "STEER-V4-FULL",
+      "kind": "steering",
+      "input": {
+        "steering_permille": 1000,
+        "steering_expo_pct": 70
+      },
+      "expected": {
+        "steering_permille": 1000
+      }
+    },
+    {
+      "id": "STEER-V4-ZERO",
+      "kind": "steering",
+      "input": {
+        "steering_permille": 0,
+        "steering_expo_pct": 70
+      },
+      "expected": {
+        "steering_permille": 0
+      }
+    },
+    {
+      "id": "STEER-V4-LINEAR",
+      "kind": "steering",
+      "input": {
+        "steering_permille": 751,
+        "steering_expo_pct": 0
+      },
+      "expected": {
+        "steering_permille": 751
       }
     }
   ]

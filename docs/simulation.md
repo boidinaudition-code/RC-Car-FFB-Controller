@@ -16,7 +16,7 @@ Une horloge injectée monotone par nœud, un scheduler déterministe commun en �
 | Clock/Entropy | ticks injectés, nonces déterministes uniques pour test seulement |
 | Wheel/HID | rapports bruts fixtures DEV-06/08, axes/edges, epoch USB, santé transport distincte de l'activité ; sink FFB capture commande et arrêt, pas de moteur |
 | IMU | samples bruts ou corrigés selon niveau de test explicite, FIFO, saturation, erreurs I2C, âge |
-| Radio | datagrammes binaires v3, pair et validation simulés ; files bornées, latence, pertes, duplication, réordonnancement, corruption, rejeu, absence ACK |
+| Radio | datagrammes binaires v4, pair et validation simulés ; files bornées, latence, pertes, duplication, réordonnancement, corruption, rejeu, absence ACK |
 | PWM/NC | sink consignes µs et validités, NC ouvert/coupé, reset/rail ; état physique inconnu si perte logique |
 | UART/CYD | bytes COBS, fragmentation, CRC, overflow, rendu et statut progressant, boot/epoch, écran périmé ; framebuffer 320×240 optionnel |
 | NVS | slots A/B, commit atomique, corruption, échec et coupure aux frontières ; aucune écriture de calibration réelle |
@@ -26,7 +26,7 @@ Cibles de cadence : IMU 208 Hz (période rationnelle, pas 5 ms approximé), radi
 
 ## Scénarios et niveaux de preuve
 
-- Rejouer les 28 vecteurs de codecs, les 69 oracles sécurité, les 98 oracles paramètres, les 14 traces FFB et contrôles IMU, les 42 replays profils, les 38 oracles calibration et les nouveaux scénarios système. Ne pas compter deux fois une preuve.
+- Rejouer les 41 vecteurs de codecs, les 69 oracles historiques adaptés + oracles v4 sécurité, les oracles paramètres v4 paramètres, les 14 traces FFB et contrôles IMU, les 42 replays profils, les 38 oracles calibration et les nouveaux scénarios système. Ne pas compter deux fois une preuve.
 - Scénario complet : boot désarmé, handshake, neutralité, START maintenu, ARM one-shot, confirmation et RUN, axes et IMU synthétiques, SELECT/STOP et reprise uniquement sur geste neuf.
 - Fautes : perte sens commande, télémétrie, STOP perdu, ACK figé, corruption, duplication, ancien tuple, ARM perdu, confirmation perdue, reboot S/V/C, NC, USB, IMU, rendu CYD bloqué, NVS invalide, saturation file, wrap et simultanéité. Tester limites t-1/t/t+1 sur horloge injectée.
 - Tests de stress : graines publiées, distributions de délai/perte/burst explicites, aucun accès réseau ; conservation des traces d'échec. Pas d'affirmation statistique de fiabilité réelle.
@@ -68,3 +68,6 @@ node --input-type=module -e 'import fs from "node:fs"; import {buildSystem} from
 [Configuration figée](../tests/fixtures/system/reference-config-v1.json), [résultats et scripts de scénario](../tests/fixtures/system/v1.json), [source](../tools/reference/system_reference.mjs). Les traces échantillonnent les états à 20 ms et aux instants de sondage, les événements sont horodatés à 1 ms et les invariants instrumentés à chaque tick. Les temps de neutralisation désignent le retrait logique RUN, pas des PWM mesurés. FFB réutilise la fonction de référence du point 6 et les seeds SOFT du point 7 ; les données IMU synthétiques sont générées au moment de la télémétrie côté V et transportées jusqu'à S, pas une simulation d'IMU 208 Hz ni des forces réelles.
 
 **Limites de la référence :** sessions et ACK simplifiés, nonces de test, séquences sans wrap, horloge commune (pas dérive ni offset), télémétrie synthétique, santé HID/IMU injectée, pas de codec binaire/chiffrement, UI réduite au rendu/status sans UART COBS/epoch complet, pas de stockage NVS, pas de framebuffer, pas de file bornée ni saturation mémoire, pas d'énumération des fautes simultanées, pas de dynamique mécanique. Le modèle ne couvre pas exhaustivement les règles des contrats (notamment récupération et validation de chaque ACK) et ne doit pas servir de référence normative de sécurité. Les invariants instrumentés ne constituent pas une preuve formelle. DEV-20 doit implémenter les adaptateurs natifs et exécuter les oracles complets, y compris les frontières d'horloge, NVS/calibration, CRC, rendu et défauts multiples non testés ici. Aucun test firmware ni HIL effectué.
+
+## Complément v4
+Les 25 scénarios/56 assertions système v1 restent un socle historique de référence (config v3 figée), pas simulation de la nouvelle politique. DEV-20 doit ajouter et exécuter les oracles v4 (tests/fixtures/v4/behavior-v1.json) avec composants de production : transition, courbes, gain et profil qualifiés, préférence/marker/coupure/autosave, PS et indication, défaut combiné/retour CYD. Le modèle abstrait ne valide pas les mécanismes physiques. Référence mathématique v4 et transitions/permissions séparées dans tools/reference ; aucune affirmation de couverture complète de firmware.

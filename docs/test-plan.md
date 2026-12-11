@@ -1,6 +1,6 @@
 # Plan de validation / feuille de route
 
-Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [69 oracles synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
+Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [69 oracles historiques adaptés + oracles v4 synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
 
 ## M0 — inventaire
 - [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie NiMH 6 cellules confirmée, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
@@ -40,7 +40,7 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 - [ ] Identifier révision CYD, driver et rotation ; tester affichage 320x240, couleurs, lisibilité, mémoire, 10–20 Hz sans saccade, luminosité.
 - [ ] Vérifier UART remappé et broches (USB-UART réservé flash/diagnostic), alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
 - [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, GT STOP, SELECT, START et palettes réservées). Contrôler que STOP/SELECT restent prioritaires sur toutes les pages.
-- [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse interdite armé, baisse immédiate, profil persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
+- [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse armée uniquement qualifiée, baisse immédiate, transition profil qualifiée, persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
 - [ ] Boîtier : gabarit puis coupon puis intégration ; avant tout FFB avec boîtier monté, valider fixation positive, jeu couronne/mains/palettes hors tension, accès câbles et coupure électrique. Puis chauffe, radio et FFB sur banc selon M9. G1 peut être réalisé sans boîtier monté. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
 
 ## M0bis — preuve USB autonome prioritaire (en parallèle de M1)
@@ -68,7 +68,7 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 
 ## Complément profils de conduite v1
 - [ ] Reproduire les 42 replays comparatifs, 34 assertions et stress 9000 ticks de tests/fixtures/profiles ; conserver références du point 6.
-- [ ] Vérifier changements de profil désarmé, résolution DIRTY, limites globales et calibration indépendantes ; courbes linéaires uniquement, aucun reverse.
+- [ ] Vérifier changement profil désarmé et transition armée qualifiée, résolution DIRTY, courbes globales et calibration indépendantes, aucun reverse.
 - [ ] Qualifier sur banc les trois profils à faible force, puis roulage propriétaire après portes validées. Documenter saturation, réponse et résolution HID, arrêter sur oscillation ; ne pas relever le cap pour corriger. Voir driving-profiles.md.
 
 ## Complément calibration v1
@@ -87,4 +87,10 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] Vérifier aucun ARM/RUN, PWM brut, secret ou commande distante ; mesurer débit et latence avec logs/capture, absence de blocage critique.
 - [ ] DEV-08/21 : procédures docs/diagnostics.md et modèle evidence/diagnostic-template.md ; qualifier matériel et arrêt, moteur déconnecté, avant essais actifs. Aucun test matériel exécuté.
 
-- [ ] Régression v3 : armer puis conduire sans palette tenue, appuyer/relâcher les deux palettes sans modifier l'autorisation ; GT/SELECT et NC toujours prioritaires, perte USB/radio/IMU/CYD et reset toujours sûrs ; rejet des anciennes trames v1/v2 et bits/motif réservés. Aucun essai roulant sans G1/G2/G3.
+- [ ] Régression v4 : armer puis conduire sans palette tenue, appuyer/relâcher les deux palettes sans modifier l'autorisation ; GT/SELECT et NC toujours prioritaires, perte USB/radio/IMU/CYD et reset toujours sûrs ; rejet des anciennes trames v1/v2/v3 et bits/motif réservés. Aucun essai roulant sans G1/G2/G3.
+
+## Validation v4 (non exécutée sur firmware)
+- [ ] DEV-02/03 : 41 vecteurs v4 (17 valides, 24 négatifs), CRC/COBS, tailles et champs, ancienne version rejetée.
+- [ ] DEV-04/20 : tous oracles v4, mode CYD seul avec PS 1999/2000 ms et relâchement, retour écran, défaut combiné, indicateur perdu, START neuf, marqueur FFB et coupures, priorité STOP.
+- [ ] DEV-09/14/15/20 : qualifier transition 500 ms, hausse gain 250 ms, slew 0,05/s et baisse immédiate, pas d'écriture armée, autosave 750 ms, profil/courbes globales et pré-neutralité ; comparer référence mathématique.
+- [ ] DEV-08/21/22 : vérifier PS et GT/SELECT, indicateur indépendant, transition FFB stable et arrêt réel, frein proportionnel sans reverse sur toutes séquences et perte PWM ; aucun mode/augmentation non qualifiés.

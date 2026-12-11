@@ -1,6 +1,6 @@
 # Calibration — spécification v1.0
 
-Préparation point 8, 11/12/2026. Normatif avec contracts.md, safety-matrix.md, parameters.md et force-feedback.md. Valeurs et seuils proposés pour validation, aucune mesure matérielle effectuée. Les 12 IDs, formats radio/UART v3 et portes humaines restent inchangés. Aucun ARM, RUN ni force automatique pendant calibration.
+Préparation point 8, 11/12/2026. Normatif avec contracts.md, safety-matrix.md, parameters.md et force-feedback.md. Valeurs et seuils proposés pour validation, aucune mesure matérielle effectuée. 14 IDs et contrat v4 ; formats binaires des cinq records de calibration v1 et portes humaines inchangés. Aucun ARM, RUN ni force automatique pendant calibration.
 
 ## 1. Parcours de première mise en service
 
@@ -88,3 +88,5 @@ Changement de plage : **avant** commande HID, écrire et relire un marqueur d'in
 ## 6. Preuves et tests
 
 Fixtures numériques et records synthétiques dans tests/fixtures/calibration/v1.json ; scénarios UI/service attendus, pas exécution firmware. DEV-06/14 : normalisation, inversion, asymétrie, borne i32, bruit, captures et records CRC ; DEV-15/16 : assistant et rendus, annulation et refus ; DEV-04/20 : interverrouillage service/ARM et lease, panne/coupure ; DEV-08/21 : preuves réelles identité/plage, sens, butées, ESC, IMU, arrêt et sécurité. Journaliser date, matériel, SHA, instrument, données brutes, valeurs, statut et approbation sans clé. Fichier docs/evidence/DEV-08.md ou DEV-21.md lors de vraie mesure. Aucun critère matériel marqué réussi sur la base de fixtures.
+
+V4 : plage initiale 270° à qualifier, aucun repli implicite ; neutralité et FFB avant courbes. Frein proportionnel uniquement selon record local QUALIFIED_NO_REVERSE, limites mesurées et validation toutes séquences ; sinon neutre. Voir driving-v4.md. Aucun diagnostic/qualification d'indicateur assimilé à preuve sans mesure.

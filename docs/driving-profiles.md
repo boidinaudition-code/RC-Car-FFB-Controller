@@ -52,36 +52,14 @@ node --input-type=module -e 'import fs from "node:fs"; import {buildProfiles} fr
 ```
 Ne pas modifier les fixtures historiques du point 6. Toute évolution des coefficients implique nouvelle version de référence.
 
-## 3. Courbes de commande véhicule : linéaire en MVP
+## 3. Courbes de commande véhicule — v4
 
-Les profils modifient seulement le FFB. Les calibrations et limites de direction/accélération sont globales, jamais remplacées par un profil. On conserve les courbes linéaires pour faciliter le premier diagnostic et isoler les effets FFB. Aucun ID/menu supplémentaire, aucune courbe spécifique à un profil.
-
-- Direction : après normalisation et zone morte calibrée (point 8), steering_permille = x_permille, de -1000 à +1000 ; véhicule mappe vers ses butées réellement mesurées. FFB utilise la position calibrée du volant, pas l'angle servo estimé. Aucune correction IMU de la direction.
-- Accélérateur : après normalisation/zone morte, station = floor(pedal_permille * accel_limit_pct /100), véhicule = min(station, local_accel_cap_pct*10). Cap station et voiture indépendants <=20 %, aucune vitesse estimée. Neutre physique vérifié avant limitation.
-- Frein prioritaire dès valeur non nulle après zone morte ; ESC au neutre tant qu'un frein actif sans marche arrière n'est pas qualifié. Aucun mélange accélérateur/frein, aucun reverse. Les courbes ne sont jamais une autorisation de traction.
-
-### Étude de courbes futures — offline uniquement
-
-Les deux propositions suivantes sont calculées dans les fixtures mais **non implémentées dans le firmware MVP**. Elles pourront être évaluées après calibration et roulage de référence, avec accord propriétaire. Aucun changement de bornes/neutralité, aucune modification dynamique en conduite.
-
-Direction : x ∈ [-1,1], expo e=0,35 ; y=sign(x)*((1-e)*abs(x)+e*abs(x)^3). Plus douce près du centre, extrémités conservées. Symétrique, monotone, bornée. FFB doit continuer à utiliser x avant transformation éventuelle.
-
-Accélération : p ∈ [0,1], mélange quadratique b=0,5 ; y=(1-b)*p+b*p². Puis appliquer le plafond station et celui de la voiture (arrondi inférieur). Plus progressive au début de la course, même maximum. Frein et interverrouillages inchangés.
-
-| Entrée après zone morte | Direction linéaire | Direction expo 35 % | Accélération linéaire (cap20) | Accélération progressive (cap20) |
-|---:|---:|---:|---:|---:|
-| 0 % | 0 % | 0 % | 0 % | 0 % |
-| 20 % | 20 % | 13,3 % | 4 % | 2,4 % |
-| 50 % | 50 % | 36,9 % | 10 % | 7,5 % |
-| 80 % | 80 % | 69,9 % | 16 % | 14,4 % |
-| 100 % | 100 % | 100 % | 20 % | 20 % |
-
-Valeurs direction arrondies au millième de course ; accélération arrondie par défaut au millième. Les pourcentages accélérateur sont des fractions de course ESC calibrée, pas de vitesse ni puissance mesurée. Monotonie et symétrie vérifiées sur grille de 100 millièmes ; pas une qualification du comportement réel.
+Les profils modifient seulement le FFB. Les calibrations et limites de direction/accélération restent globales ; les deux courbes autrefois expérimentales sont désormais MVP approuvé. Expo ID13 0..70, défaut 35 ; progressivité ID14 0..100, défaut 50, pas 5, désarmé. Formules entières exactes, double plafond et neutralité pré-courbe dans [driving-v4.md](driving-v4.md). Le FFB utilise la position du volant calibrée avant expo. Frein prioritaire : NEUTRAL_ONLY initial, proportionnel uniquement après qualification locale sans reverse ; aucune marche arrière MVP. Les comparaisons historiques sont figées sur leurs entrées/paramètres, pas de changement des seeds ni du modèle de base.
 
 ## 4. Ergonomie et persistance
 
-Les trois profils gardent leurs propres six réglages personnalisables. La station possède l'ensemble, le CYD rend le snapshot complet confirmé ; aucun calcul concurrent de FFB. Dans Rapides sélectionner SOFT/ROUTE/TERRE, Enter valide uniquement désarmé. Si DIRTY, résolution explicite sauvegarder/abandonner/annuler ; aucun changement silencieux ni retour vers un gain supérieur après défaut. Le switch est atomique (profil + six valeurs), n'autorise ni force ni traction désarmée, réinitialise état du modèle FFB, ne change pas FFB_ENABLE. Carré OFF, boot et FAILSAFE restent verrouillés. Ne pas recharger un profil usine à chaque boot si un record valide personnalisé existe. Restauration explicite désarmée seulement ; FFB OFF, calibration et cap autorisé préservés, pas de hausse après défaut sans confirmation.
+Les trois profils gardent leurs propres six réglages personnalisables. La station possède l'ensemble, CYD rend le snapshot confirmé. Désarmé : Enter applique atomiquement profil et six valeurs, commit automatique, reset modèle lorsque sortie nulle ; armé NORMAL : transition 500 ms qualifiée, filtres conservés, hausse de magnitude limitée 0,05/s, baisse du plafond et Carré/STOP immédiats. Aucune seconde transition concurrente. Qualification source/cible et cap/backend/range/révision obligatoire ; toute édition individuelle invalide qualification live correspondante. Conserver changements RAM par profil, confirmation de sauvegarde après SELECT sûr ; aucune écriture armée. Préférence FFB globale inchangée par switch. Voir driving-v4.md.
 
 ## 5. Critères pour agents
 
-DEV-02/09 : préserver modèle v1, reproduire fixtures historiques puis comparatives en natif, vérifier limites et quantification. DEV-14/15 : seeds du registre, personnalisation indépendante, switch atomique, résolution DIRTY et absence de modification des paramètres globaux. DEV-19/20 : replays, stress et invariants d'intégration, courbes linéaires seules dans firmware. DEV-08/21 : mesurer résolution et signe FFB, délai, arrêt, puis ajuster gains à faible force ; DEV-23 : roulage propriétaire après portes validées. Si oscillation ou sensation imprévisible, interrompre et réduire les effets, pas de relèvement du plafond. Aucun test matériel effectué ici.
+DEV-02/09 : préserver modèle v1, reproduire fixtures historiques puis comparatives en natif, vérifier limites et quantification. DEV-14/15 : seeds du registre, personnalisation indépendante, switch atomique désarmé ou transition armée qualifiée, résolution DIRTY et absence de modification des paramètres globaux. DEV-19/20 : replays, stress et invariants d'intégration, courbes v4 et transitions qualifiées, nouveaux oracles et référence de courbes. DEV-08/21 : mesurer résolution et signe FFB, délai, arrêt, puis ajuster gains à faible force ; DEV-23 : roulage propriétaire après portes validées. Si oscillation ou sensation imprévisible, interrompre et réduire les effets, pas de relèvement du plafond. Aucun test matériel effectué ici.

@@ -1,7 +1,7 @@
 name: QCM review preflight
 on:
   push:
-    branches: ['review/qcm-final']
+    branches: ['review/qcm-final', 'main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,9 +18,14 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
-      - name: Verify unchanged v3 preparation
+      - name: Verify v4 preparation and historical references
         run: |
           node --version
           node tools/reference/verify_preparation.mjs
-      - name: Verify candidate v4 curves
+      - name: Verify v4 curves
         run: node tools/reference/qcm_curves_reference.mjs
+
+      - name: Verify v4 policy reference
+        run: node tools/reference/v4_policy_reference.mjs
+      - name: Verify v4 codec reference
+        run: node tools/reference/wire_v4_reference.mjs
