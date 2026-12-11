@@ -32,6 +32,9 @@ flowchart LR
 | [Feuille de route software](docs/ROADMAP.md) | 24 tickets, dépendances, difficulté, livrables, critères d'acceptation |
 | [Manifeste tâches](docs/dev-tasks.json) | JSON pour orchestrateur Hermes |
 | [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
+| [Lancement Hermes](docs/launch-hermes.md) | Prompt final, 10 vagues, décisions ouvertes et procédure idempotente |
+| [Plan de dispatch](docs/dispatch-plan.json) | Responsabilités, fichiers, preuves et lectures pour les 24 cartes |
+| [Audit de préparation](docs/reviews/preparation-audit-v1.json) | Reproductibilité et contrôles du dépôt, pas validation firmware |
 | [Architecture et choix techniques](docs/architecture.md) | Comparatif, dépendances, trajectoire de développement |
 | [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
@@ -79,7 +82,7 @@ Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'a
 Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
 ## Développement
-Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets et dépendances Hermes sont conservés ; les spécifications matérielles des tickets sont actualisées. Commencer par preuve USB/FFB sur banc, sans voiture. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
+Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets et dépendances Hermes sont conservés ; les spécifications matérielles des tickets sont actualisées. Commencer par DEV-01 (trois builds minimaux), puis DEV-02 (gel contrats et arbitrages), avant développement parallèle et preuve USB/FFB sur banc sans voiture. Préparation 11/11 ; aucun firmware validé. Trois liens proposés attendent accord propriétaire ; voir lancement Hermes. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
 
 ## CAO mécanique — V0.7
 
