@@ -10,11 +10,11 @@
 | 2 | Profil | SOFT | SOFT/ROUTE/TERRE | 1 | Rapides, désarmé |
 | 3 | Limite accélération | 20 % | 0–20 % | 5 | Rapides, désarmé, calibration voiture valide |
 | 4 | Luminosité | 80 % | 0–100 % | 10 | Rapides, désarmé |
-| 5 | Recentrage | 50 % | 0–100 % | 5 | FFB avancé, désarmé |
-| 6 | Amortissement | 30 % | 0–100 % | 5 | FFB avancé, désarmé |
-| 7 | Effort en virage | 40 % | 0–100 % | 5 | FFB avancé, désarmé |
-| 8 | Lacet | 30 % | 0–100 % | 5 | FFB avancé, désarmé |
-| 9 | Bosses | 20 % | 0–100 % | 5 | FFB avancé, désarmé |
+| 5 | Recentrage | 25 % | 0–100 % | 5 | FFB avancé, désarmé |
+| 6 | Amortissement | 20 % | 0–100 % | 5 | FFB avancé, désarmé |
+| 7 | Effort en virage | 15 % | 0–100 % | 5 | FFB avancé, désarmé |
+| 8 | Lacet | 10 % | 0–100 % | 5 | FFB avancé, désarmé |
+| 9 | Bosses | 30 % | 0–100 % | 5 | FFB avancé, désarmé |
 | 10 | Plage volant | 360° proposée | 180–900° | 30° | Système, calibration désarmée |
 | 11 | Activer FFB | OFF au boot | OFF/ON | choix | Système, confirmation désarmée pour ON ; Carré OFF partout |
 | 12 | Plafond FFB | 50 millièmes | 0–150 | 5 | service local uniquement ; >50 après validation documentée |
@@ -23,21 +23,21 @@ Les valeurs en pourcentage sont des points entiers (pas des fractions). Gain 100
 
 ## Conversion du retour de force
 
-Les anciens coefficients du modèle deviennent **pleines échelles provisoires de chaque effet**, et non valeurs appliquées automatiquement à chaque profil. Choix prudent : les réglages initiaux sont inférieurs à ces pleines échelles ; sensations et bornes à confirmer point 6/7 et banc DEV-08/21. Conversion déterministe : coefficient normalisé = full_scale_millionths * pct / 100 / 1000000. Les coefficients sont des fractions d'échelle de commande, pas des N·m.
+Les anciens coefficients du modèle deviennent **pleines échelles provisoires de chaque effet**, et non valeurs appliquées automatiquement à chaque profil. Choix prudent : les réglages initiaux sont inférieurs à ces pleines échelles ; seeds ajustés par simulation au point 7, sensations et bornes à confirmer sur banc DEV-08/21. Conversion déterministe : coefficient normalisé = full_scale_millionths * pct / 100 / 1000000. Les coefficients sont des fractions d'échelle de commande, pas des N·m.
 
 | Effet | Pleine échelle | Initial SOFT |
 |---|---:|---:|
-| Kc | 0,080 | 0,040 |
-| Kd | 0,040 | 0,012 |
-| Ka | 0,060 | 0,024 |
-| Kr | 0,030 | 0,009 |
-| Kb | 0,015 | 0,003 |
+| Kc | 0,080 | 0,020 |
+| Kd | 0,040 | 0,008 |
+| Ka | 0,060 | 0,009 |
+| Kr | 0,030 | 0,003 |
+| Kb | 0,015 | 0,0045 |
 
 L = floor(cap_permille * gain_pct / 100) en millièmes. À 50 et 30 %, L=15 ; à 150 validé et 30 %, L=45. Appliquer le clamp final à la sortie quantifiée, après slew ; réduction de limite immédiate. Arrêt et OFF imposent zéro même si slew voudrait maintenir une force. Effet à zéro -> contribution exactement nulle. Cap absent/non valide -> interdire autorisation FFB et ARM si configuration critique invalide ; ne pas convertir un défaut en valeur usine valide.
 
 ## Profils
 
-Trois enregistrements (0 SOFT,1 ROUTE,2 TERRE), chacun contient gain et cinq effets. Profil actif global, SOFT par défaut. Les seeds provisoires ROUTE 50 % et TERRE 40 % reprennent les gains déjà illustrés ; les cinq effets sont provisoirement identiques au SOFT, différenciation point 7. Aucune valeur n'est présentée comme testée. Modifier un effet ou gain modifie le profil actif uniquement. Changement profil désarmé transactionnel, confirme le profil et ses six valeurs en un seul snapshot ; si DIRTY, demander explicitement sauvegarder ou abandonner avant changement (pas de sauvegarde implicite, pas de hausse après défaut). Un abandon vers des valeurs plus élevées nécessite confirmation désarmée saine, jamais déclenché par STOP. Limite accélération, luminosité, plage, cap FFB, calibration, clés et FFB_ENABLE restent hors profil. Pas de CUSTOM MVP.
+Trois enregistrements (0 SOFT,1 ROUTE,2 TERRE), chacun contient gain et cinq effets. Profil actif global, SOFT par défaut. Les trois seeds différenciés (SOFT 30/25/20/15/10/30, ROUTE 50/40/35/30/15/15, TERRE 40/25/30/20/20/70 : gain puis cinq effets) sont définis dans [driving-profiles.md](driving-profiles.md) et le registre JSON ; 42 replays comparatifs et stress numérique exécutés. La direction et l'accélération restent linéaires et globales. Aucune valeur n'est présentée comme testée. Modifier un effet ou gain modifie le profil actif uniquement. Changement profil désarmé transactionnel, confirme le profil et ses six valeurs en un seul snapshot ; si DIRTY, demander explicitement sauvegarder ou abandonner avant changement (pas de sauvegarde implicite, pas de hausse après défaut). Un abandon vers des valeurs plus élevées nécessite confirmation désarmée saine, jamais déclenché par STOP. Limite accélération, luminosité, plage, cap FFB, calibration, clés et FFB_ENABLE restent hors profil. Pas de CUSTOM MVP.
 
 ## Règles d'édition et persistance
 
@@ -57,4 +57,4 @@ Les délais de sécurité (120/150/500/1000 ms, maintien START 1000 ms, neutre 5
 
 ## Tests et intégration
 
-[Oracles de paramètres](../tests/fixtures/parameters/scenarios-v1.json) : calculs de référence et transitions attendues non exécutées sur firmware. DEV-02 vérifie IDs et types ; DEV-14 centralise validation et stockage ; DEV-09 calcule effets et clamp ; DEV-11/13 applique cap local ; DEV-15 contrôle édition ; DEV-16/17 affiche valeurs confirmées, DIRTY et motifs sans logique de sécurité concurrente. Le registre ne doit pas être chargé dynamiquement en exploitation : génération/validation au build ou tables C++ déterministes vérifiées contre JSON. Aucun nouvel ID de fil, aucune nouvelle tâche. Point 7 différencie les profils, point 8 détaille calibration et représentation persistée exacte. Revue indépendante et essais physiques restent requis.
+[Oracles de paramètres](../tests/fixtures/parameters/scenarios-v1.json) : calculs de référence et transitions attendues non exécutées sur firmware. DEV-02 vérifie IDs et types ; DEV-14 centralise validation et stockage ; DEV-09 calcule effets et clamp ; DEV-11/13 applique cap local ; DEV-15 contrôle édition ; DEV-16/17 affiche valeurs confirmées, DIRTY et motifs sans logique de sécurité concurrente. Le registre ne doit pas être chargé dynamiquement en exploitation : génération/validation au build ou tables C++ déterministes vérifiées contre JSON. Aucun nouvel ID de fil, aucune nouvelle tâche. Les profils sont différenciés dans driving-profiles.md ; le point 8 détaille calibration et représentation persistée exacte. Revue indépendante et essais physiques restent requis.
