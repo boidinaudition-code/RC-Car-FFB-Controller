@@ -16,7 +16,7 @@ Une horloge injectée monotone par nœud, un scheduler déterministe commun en �
 | Clock/Entropy | ticks injectés, nonces déterministes uniques pour test seulement |
 | Wheel/HID | rapports bruts fixtures DEV-06/08, axes/edges, epoch USB, santé transport distincte de l'activité ; sink FFB capture commande et arrêt, pas de moteur |
 | IMU | samples bruts ou corrigés selon niveau de test explicite, FIFO, saturation, erreurs I2C, âge |
-| Radio | datagrammes binaires v2, pair et validation simulés ; files bornées, latence, pertes, duplication, réordonnancement, corruption, rejeu, absence ACK |
+| Radio | datagrammes binaires v3, pair et validation simulés ; files bornées, latence, pertes, duplication, réordonnancement, corruption, rejeu, absence ACK |
 | PWM/NC | sink consignes µs et validités, NC ouvert/coupé, reset/rail ; état physique inconnu si perte logique |
 | UART/CYD | bytes COBS, fragmentation, CRC, overflow, rendu et statut progressant, boot/epoch, écran périmé ; framebuffer 320×240 optionnel |
 | NVS | slots A/B, commit atomique, corruption, échec et coupure aux frontières ; aucune écriture de calibration réelle |
