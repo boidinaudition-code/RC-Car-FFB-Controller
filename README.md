@@ -27,6 +27,7 @@ flowchart LR
 
 | Fichier | Objet |
 |---|---|
+| [Instructions des agents](AGENTS.md) | Règles communes obligatoires, architecture, Git, tests et sécurité |
 | [Feuille de route software](docs/ROADMAP.md) | 24 tickets, dépendances, difficulté, livrables, critères d'acceptation |
 | [Manifeste tâches](docs/dev-tasks.json) | JSON pour orchestrateur Hermes |
 | [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
