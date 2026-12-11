@@ -10,3 +10,5 @@ Lire hardware/BOARD_PROFILE.md avant dispatch. Station et voiture sont toutes de
 Révision v0.6 : MP1584EN LYMISPIYA remplace le Hobbywing. DEV-21 doit valider réglage, charge, marge Vin/Vout, ondulation, température et fusible. Aucun changement de cible, GPIO, contrat radio ou dépendance ; mettre à jour le ticket existant, pas de doublon.
 
 Révision contrats v2 : formats v1 supplantés, DEV-02 revoit et gèle docs/contracts.md, vérifie tests/fixtures/contracts/v2.json et publie types communs avant S1. Aucun changement de DAG ni porte humaine.
+
+Matrice de sécurité v1.0 : lire [safety-matrix.md](safety-matrix.md) et [69 oracles](../tests/fixtures/safety/scenarios-v1.json) avant DEV-02/04 ; DEV-20 vérifie interactions, DEV-22 revue indépendante. Oracles spécifiés, non exécutés ; pas de modification des portes humaines ou du DAG.
