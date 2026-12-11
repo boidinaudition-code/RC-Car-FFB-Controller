@@ -94,7 +94,7 @@ flowchart TD
 
 **Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/.
 
-**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes.
+**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1. Vérifier IDs, types, bornes et constantes de config/parameters.json, sémantique docs/parameters.md et oracles associés ; coordonner les tables communes. Revoir les extensions natives (âge RX, âge IMU, validités et stop_requested) du modèle v1, sans changer les formats wire.
 
 ### DEV-03 — Codec radio et UART
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
@@ -171,7 +171,7 @@ flowchart TD
 
 **Livrables :** components/ffb_model/, tests/native/ffb_model/.
 
-**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification.
+**Acceptation :** Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport. Utiliser les conversions d'effets et plafond entier définis dans config/parameters.json et docs/parameters.md ; vérifier les oracles numériques, clamp après quantification. Reproduire le modèle v1 de docs/force-feedback.md et les 14 traces/18 assertions tests/fixtures/ffb/model-v1.json en C++17, utiliser référence figée, tester les bornes, garde dynamique, hystérésis, vieillissement, dt et arrêt ; documenter saturation sans relever cap.
 
 ### DEV-10 — Acquisition IMU et calibration
 **Difficulté : 4/5** · Profil : embedded-sensors · Phase : S1 · Dépendances : DEV-02
@@ -182,7 +182,7 @@ flowchart TD
 
 **Livrables :** firmware/car/components/imu/, tests/native/imu/.
 
-**Acceptation :** Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide.
+**Acceptation :** Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide. Appliquer repère droit, compensation gravité et anti-alias ordre 4 à 12 Hz avant 50 Hz selon force-feedback.md ; reproduire 11 contrôles imu-gravity-v1.json, tester FIFO/gap/saturation et âge IMU, qualifier cadence réelle et warm-up avant armement.
 
 ### DEV-11 — Sorties véhicule et abstraction ESC
 **Difficulté : 4/5** · Profil : embedded · Phase : S2 · Dépendances : DEV-02, DEV-04
@@ -281,7 +281,7 @@ flowchart TD
 
 **Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md.
 
-**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire.
+**Acceptation :** Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire. Rejouer les traces FFB v1 à partir du registre figé tests/fixtures/ffb/reference-config-v1.json, journaliser chaque contribution, activité, fraîcheur, saturation et sortie ; comparer référence offline au modèle natif.
 
 ### DEV-20 — Tests système virtuels
 **Difficulté : 4/5** · Profil : qa · Phase : S4 · Dépendances : DEV-13, DEV-18, DEV-19
@@ -292,7 +292,7 @@ flowchart TD
 
 **Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01).
 
-**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique.
+**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique. Injecter perte IMU locale >=15 ms, âge IMU transmis >=30 ms, dt modèle invalide et vieillissement 40–100 ms ; vérifier STOP latched, absence de reprise et invariants même FFB OFF ; ne pas assimiler simulation en boucle ouverte à stabilité mécanique.
 
 ### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
 **Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
@@ -303,7 +303,7 @@ flowchart TD
 
 **Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
 
-**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté.
+**Acceptation :** Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté. Qualifier résolution/signe et arrêt FFB réel, cadence IMU, délai capteur->FFB p95 et effets à faible plafond selon docs/force-feedback.md ; documenter oscillations/saturation et arrêt physique, pas de hausse du cap pour masquer les défauts.
 
 ### DEV-22 — Audit indépendant de sécurité et intégration
 **Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21
