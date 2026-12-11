@@ -1,4 +1,4 @@
-# Tableau de bord CYD — conception v0.2
+# Tableau de bord CYD — conception v0.5
 
 ## Objectif
 Combiné d'instrumentation 2,8 pouces fixé à la base immobile du Driving Force GT. ESP32-2432S028 déjà possédé. Le poste final reste autonome : volant, pédales, alimentation d'origine, boîtier CYD + ESP32-S3, alimentation 5 V indépendante. La vidéo Caddx est hors périmètre.
@@ -20,8 +20,8 @@ flowchart LR
 ```
 
 ## Liaison locale S3 - CYD
-UART 115200 8N1, fils courts (<30 cm cible), TX/RX croisés et masse. Sur S3-USB-OTG, GPIO26 (FREE_4) TX et GPIO47 (FREE_5) RX, à confirmer physiquement sur la révision. Sur CYD, CN1 GPIO22 RX et GPIO27 TX (si GPIO22 non routé sur CN1, utiliser P3 GPIO22 après mesure de continuité). Vérifier que les deux broches sont libres sur la variante. Ne pas utiliser GPIO21 rétroéclairage ni GPIO35 en sortie. Résistances série 220–330 ohms facultatives, aucune tension 5 V sur GPIO. Ne pas connecter le 3V3 entre cartes. UART1 ou UART2 remappé, pas UART0 de debug/flash.
-Alimentation : source 5 V régulée 2–3 A partagée via distribution USB protégée, chaque branche dédiée. S3-USB-OTG : alimentation via USB_DEV (Type-A mâle, adaptateur/rallonge conforme), DEV_VBUS_EN=1, BOOST_EN=0, LIMIT_EN=1, USB_SEL=1 (host), batterie OFF, vérifier 5 V et limite 500 mA au port HOST, et courant réel DFGT. Le micro-USB debug seul n'alimente pas VBUS host. Respecter guide de la révision, pas de double alimentation. CYD 5 V via son connecteur USB ou VIN 5 V confirmé, jamais via CN1 3V3. Pas de 24 V dans le boîtier, alimentation originale intacte. Tester brownouts avec volant actif et écran à pleine luminosité. Sur le banc, programmer avec source unique.
+UART 115200 8N1, fils courts (<30 cm cible), TX/RX croisés et masse. Sur S3 N16R8 double USB-C : GPIO17 TX et GPIO18 RX, à confirmer physiquement sur la carte reçue. Croiser vers GPIO22 RX et GPIO27 TX du CYD, masse commune. Sur CYD, CN1 GPIO22 RX et GPIO27 TX (si GPIO22 non routé sur CN1, utiliser P3 GPIO22 après mesure de continuité). Vérifier que les deux broches sont libres sur la variante. Ne pas utiliser GPIO21 rétroéclairage ni GPIO35 en sortie. Résistances série 220–330 ohms facultatives, aucune tension 5 V sur GPIO. Ne pas connecter le 3V3 entre cartes. UART1 ou UART2 remappé, pas UART0 de debug/flash.
+Alimentation : source 5 V régulée 2–3 A partagée via distribution USB protégée, chaque branche dédiée. S3 N16R8 : alimentation par USB-UART, adaptateur OTG sur USB natif. Vérifier VBUS, courant disponible, protection et absence de retour de tension avant DFGT ; si nécessaire interface host externe protégée. Ne pas appliquer les commandes de sélection VBUS de l'ancienne carte USB-OTG. Voir ../hardware/BOARD_PROFILE.md. Pas de double alimentation. CYD 5 V via son connecteur USB ou VIN 5 V confirmé, jamais via CN1 3V3. Pas de 24 V dans le boîtier, alimentation originale intacte. Tester brownouts avec volant actif et écran à pleine luminosité. Sur le banc, programmer avec source unique.
 
 ## UX 320x240 paysage
 Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquement état prêt/actif, rouge défaut/stop, ambre avertissement. Pas d'animation bloquante ni de texte minuscule. Écran non tactile en conduite ; tactile optionnel uniquement désarmé. Afficher des valeurs réellement mesurées, pas de fausse vitesse.
@@ -64,7 +64,7 @@ firmware/dashboard-cyd (ESP-IDF, esp_lcd et rendu partiel ou LVGL avec buffers p
 - https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/PINS.md (broches et variantes)
 - https://randomnerdtutorials.com/esp32-cheap-yellow-display-cyd-pinout-esp32-2432s028r/
 - https://www.tinytronics.nl/en/development-boards/microcontroller-boards/with-wi-fi/jingcai-esp32-2432s028r-2.8-inch-tft-lcd-display-320-240-pixels-with-resistive-touchscreen-esp32 (dimensions nominales)
-- https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-usb-otg/user_guide.html (extended pins, VBUS)
+- https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html (référence DevKitC-1, clone à vérifier)
 - https://docs.librecorsa.org/porting/wheel-hardware/ (indices de mappage DFGT, à confirmer localement)
 
 ## Mappage HID de référence v0.3

@@ -64,3 +64,5 @@ Aucun nouvel achat imposé par cette veille. Les références d'achat existantes
 Pour chaque dépendance, consigner version/commit, licence, modifications et tests. MIT : conserver la notice et le texte de licence en cas de copie. GPL : ne pas importer de code sans décision explicite de licence et respect des obligations de redistribution. Projet sans licence claire : inspiration et observations uniquement. Les liens ne constituent pas une validation. Notre dépôt ne prétend pas disposer d'un firmware fonctionnel à ce stade.
 
 Décision v0.4 : les références Linux restent documentaires, aucun Raspberry Pi dans le MVP. Voir ROADMAP.md.
+
+Mise à jour v0.5 : mêmes références USB/FFB et radio, carte N16R8 double USB-C aux deux extrémités, voir ../hardware/BOARD_PROFILE.md. La BOM évolue suite aux achats, aucun changement de protocole.

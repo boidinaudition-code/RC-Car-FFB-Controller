@@ -2,11 +2,11 @@
 
 Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
 
-**Statut : conception v0.4 — aucun montage ni firmware encore validé sur le matériel réel.**
+**Statut : conception v0.5 — aucun montage ni firmware encore validé sur le matériel réel.**
 
 ## Architecture retenue
 
-- Architecture unique : ESP32-S3-USB-OTG au volant, ESP32 DevKitC embarqué et CYD. LogiWheelHost/EspUsbHost et DFGT Control restent des références ; pilote natif DFGT à valider.
+- Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et DFGT Control restent des références ; pilote natif DFGT à valider.
 - Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du DFGT, dans un boîtier imprimé 3D fixé sur la base immobile. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
 - Liaison locale bidirectionnelle ESP-NOW, avec arrêt sur perte de liaison. Vidéo indépendante, pas de flux vidéo sur ESP-NOW.
 - Volant et pédales conservés intacts, alimentation Logitech d'origine. Le gyro ne commande pas automatiquement le servo : il mesure le mouvement du châssis pour synthétiser le couple du volant.
@@ -14,9 +14,9 @@ Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédal
 ```mermaid
 flowchart LR
   P[Pédales] --> W[Logitech DFGT]
-  W <-->|USB HID et FFB| H[ESP32-S3 USB Host]
+  W <-->|USB HID et FFB| H[ESP32-S3 N16R8 USB Host]
   H <-->|UART 3,3 V| D[CYD tableau de bord]
-  H <-->|ESP-NOW commandes et télémétrie| C[ESP32 Rustler]
+  H <-->|ESP-NOW commandes et télémétrie| C[ESP32-S3 N16R8 Rustler]
   C --> S[Servo direction]
   C --> E[ESC et moteur existants]
   I[IMU 6 axes] --> C
@@ -31,6 +31,7 @@ flowchart LR
 | [Manifeste tâches](docs/dev-tasks.json) | JSON pour orchestrateur Hermes |
 | [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
 | [Architecture et choix techniques](docs/architecture.md) | Comparatif, dépendances, trajectoire de développement |
+| [Profil matériel v0.5](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
 | [Protocole et firmware](docs/protocol.md) | Contrats de messages, états, fréquence, sécurité |
@@ -43,26 +44,26 @@ flowchart LR
 | [Veille technique et projets comparables](docs/prior-art.md) | Audit des références USB/FFB, projets RC, idées et priorités |
 | [Sources](docs/references.md) | Références techniques et points non confirmés |
 
-## Approvisionnement
+## Approvisionnement — v0.5
 
-**[Liste d'achat détaillée avec liens cliquables](hardware/SHOPPING.md)** — mise à jour le 11 décembre 2026.
+**[BOM](hardware/BOM.csv) · [Guide d'achat](hardware/SHOPPING.md) · [Profil matériel](hardware/BOARD_PROFILE.md)**
 
-| Composant | Achat |
+| Composant | Statut |
 |---|---|
-| ESP32-DEVKITC-32E (1 exemplaire) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-DEVKITC-32E/12091810) |
-| Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm) |
-| Pololu D24V10F5 #2831 | [TME](https://www.tme.eu/fr/details/pololu-2831/onduleurs/pololu/5v-1a-step-down-d24v10f5/) |
-| ESP32-S3-USB-OTG (1 exemplaire) | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-S3-USB-OTG?qs=TCDPyi3sCW2REilQUpYpuw%3D%3D) |
+| ESP32-S3 N16R8 double USB-C, type DevKitC-1 | Lot commandé, 2 cartes affectées au projet |
+| CYD ESP32-2432S028 et adaptateur USB-C OTG vers USB-A femelle | Possédés |
+| Traxxas Rustler et DFGT | Possédés |
+| Batterie traction NiMH 6 cellules 7,2 V | Confirmée |
+| Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm), achat non confirmé |
+| Hobbywing UBEC 3A 86010010, réglé sur 5 V | [EvocRC](https://www.evocrc.com/connectique-prise/161311-regulateur-de-tension-ubec-3a-2-6s-v2-hobbywing-86010010-6938994400107.html), retenu, achat non confirmé |
+| Fusible logique 1 A DC | À valider après mesures |
+| Interface VBUS protégée additionnelle | Conditionnelle au contrôle du port OTG |
 
-Le guide regroupe également les alternatives, passifs, câbles et fournitures 3D. Ne pas racheter le CYD ni le volant. Disponibilité des cartes à contrôler ; le budget reste indicatif. Faisceau batterie et arrêt traction à définir avant commande.
+Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'applique plus. Les montants unitaires connus ou estimés restent dans la BOM ; total complet à recalculer sur factures. Ne pas racheter les cartes, le CYD ou l'adaptateur OTG.
 
-## Avant d'acheter
+## Avant de brancher
 
-Identifier la variante du Rustler (2WD/4WD, XL-5/VXL/autre), référence ESC, servo, batterie, BEC, connecteur, tension logique et mode de freinage. Vérifier la disponibilité du bloc 24 V d'origine du volant. Ne jamais brancher la batterie de traction directement sur un ESP32. Tester le volant et le failsafe roues levées avant tout roulage. Utiliser uniquement sur un espace privé dégagé, à faible vitesse, avec arrêt accessible.
-
-Budget autonome : 70–124 € hors alimentation station et tableau de bord. Avec CYD déjà possédé : 75–137 € hors alimentation et options ; 80–149 € avec alimentation station si nécessaire. Prix indicatifs hors livraison.
-
-Le tableau de bord ajoute 5–13 € (faisceau, visserie, PETG). Pas d'écran à acheter.
+Identifier ESC, servo, prise de batterie et BEC. Mesurer UBEC 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
 ## Développement
-Architecture ESP32 autonome uniquement. Commencer par preuve USB/FFB sur banc, sans voiture. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
+Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets et dépendances Hermes sont conservés ; les spécifications matérielles des tickets sont actualisées. Commencer par preuve USB/FFB sur banc, sans voiture. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).

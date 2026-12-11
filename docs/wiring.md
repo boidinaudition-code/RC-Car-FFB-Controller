@@ -1,4 +1,4 @@
-# Schémas de montage — révision A
+# Schémas de montage — révision B — v0.5
 
 Schémas de principe et liste de connexions, pas PCB validé. Toutes les tensions sont à mesurer avant connexion. Débrancher l'accu et retirer le pignon moteur ou déconnecter le moteur durant le montage. Ne pas ouvrir les blocs secteur.
 
@@ -9,58 +9,59 @@ Les pédales restent raccordées au DFGT, bloc secteur d'origine accessible.
 flowchart LR
   A[Bloc Logitech 24 V origine] --> W[DFGT]
   P[Pédales] --> W
-  B[Alim 5 V USB stable] --> H[S3 USB OTG carte host]
+  B[Alim 5 V USB stable] --> H[S3 N16R8 USB natif]
   H <-->|D+ D- GND| W
   H -->|VBUS 5 V protégé| W
-  H <-->|ESP-NOW| R[ESP32 véhicule]
+  H <-->|ESP-NOW| R[ESP32-S3 N16R8 véhicule]
 ```
 
-Sur ESP32-S3-USB-OTG, suivre le guide Espressif : sélectionner source 5 V et USB HOST, commutateur USB/mux en mode host, activer VBUS selon révision, contrôler 5 V au port USB-A avant insertion du volant. Avec DevKitC-1 ordinaire, utiliser adaptateur host avec injection VBUS, sans retour vers le port de programmation. Ne pas relier les 24 V Logitech à VBUS. Ne pas brancher un câble USB A-A.
+Station : alimenter par USB-UART ; utiliser l'adaptateur USB-C mâle vers USB-A femelle possédé sur le port USB natif. D- GPIO19, D+ GPIO20 ; ne pas doubler les lignes sur les headers. Vérifier 5 V VBUS sous charge, protection, rôle USB-C et absence de retour de tension avant de connecter le DFGT. Si nécessaire interface host externe protégée et isolée contre le retour. Voir [BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md). Ne pas relier les 24 V Logitech à VBUS. Pas de câble USB A-A.
 
 ## Véhicule — alimentation / câblage réversible
 
-Hypothèse : ESC avec BEC et prise servo 3 fils. Sur modèle différent adapter avant alimentation. Connecteur batterie en Y de même famille que l'original, sans couper les fils d'origine. Le buck doit accepter la tension maximale chargée et minimale en fonctionnement (2S 8,4 V max / 3S 12,6 V max si ces batteries sont autorisées par l'ESC ; NiMH possible selon modèle). Vérifier dropout du buck à la tension basse ; conserver protection décharge LiPo ESC active.
+Hypothèse : ESC avec BEC et prise servo 3 fils. Sur modèle différent adapter avant alimentation. Connecteur batterie en Y de même famille que l'original, sans couper les fils d'origine. Batterie confirmée NiMH 6 cellules 7,2 V nominal. Hobbywing UBEC 86010010 3 A sélectionné sur 5 V, entrée 5,5–26 V selon constructeur. Mesurer 5 V sous charge et tension accu lors des appels moteur, ne pas utiliser hors plage. Fusible logique 1 A DC près de la dérivation positive, avant interrupteur et UBEC, calibre à confirmer sur mesures. Ne protège pas la traction. Voir calcul et conditions dans BOARD_PROFILE.md.
 
 ```mermaid
 flowchart TD
-  BAT[Accu traction] --> Y[Adaptateur Y]
+  BAT[NiMH 6 cellules 7,2 V] --> Y[Adaptateur Y]
   Y --> ESC[ESC original]
   ESC --> M[Moteur original]
   Y --> F[Fusible branche électronique 1 A à adapter]
   F --> SW[Interrupteur électronique]
-  SW --> BUCK[Buck 5 V 1 A]
-  BUCK -->|5 V et GND| ESP[ESP32 DevKitC V4]
+  SW --> BUCK[Hobbywing UBEC 3 A réglé 5 V]
+  BUCK -->|5 V et GND| ESP[ESP32-S3 N16R8]
   BUCK --> CAP[470 uF et 100 nF sur 5 V]
   ESP -->|3V3 GND SDA SCL| IMU[LSM6DSOX]
-  ESP -->|GPIO25 signal PWM| SERVO[Servo original]
-  ESP -->|GPIO26 signal PWM| ESC
+  ESP -->|GPIO4 signal PWM| SERVO[Servo original]
+  ESP -->|GPIO5 signal PWM| ESC
   ESC -->|BEC positif et GND via faisceau| SERVO
   ESC ---|GND commun uniquement côté ESP| ESP
-  STOP[Interrupteur NC arrêt local] -->|GPIO27 et GND| ESP
+  STOP[Interrupteur NC arrêt local] -->|GPIO6 et GND| ESP
 ```
 
 Le positif BEC du câble ESC est **isolé du 5 V ESP32**. Il alimente le servo via une petite distribution dédiée. Les masses ESC, servo, buck, IMU et ESP32 sont communes ; éviter de faire circuler le courant moteur/servo dans les pistes ESP32. Aucun fil BEC positif ne va sur l'ESP32. Couper la branche logique et l'ESC à la fin ; couper seulement l'ESP32 n'est pas un arrêt traction garanti. Conserver un moyen physique de couper la traction (connecteur accessible, ESC selon manuel ; pour arrêt indépendant ajouter dispositif homologué dimensionné au courant moteur, pas le petit interrupteur logique). Ne jamais alimenter simultanément le DevKitC par USB et broche 5 V sans isolation de sources ; programmer avec accu débranché.
 
-### Netlist (ESP32 DevKitC V4 WROOM-32E)
+### Netlist véhicule (ESP32-S3 N16R8)
 
 | Broche | Destination | Détail |
 |---|---|---|
-| 5V | OUT+ buck | mesurer 5 V avant branchement |
-| GND | OUT− buck, GND IMU, GND ESC/servo | masse commune |
+| 5V | OUT+ UBEC | mesurer 5 V avant branchement |
+| GND | OUT− UBEC, GND IMU, GND ESC/servo | masse commune |
 | 3V3 | VIN du breakout Adafruit #4438 | alimentation logique 3,3 V |
-| GPIO21 | SDA | I2C, câble court |
-| GPIO22 | SCL | I2C, 100 kHz au départ, 400 kHz après validation |
-| GPIO25 | Signal servo | résistance série 220 Ω |
-| GPIO26 | Signal ESC | résistance série 220 Ω |
-| GPIO27 | Stop local NC | résistance pull-up 10 kΩ à 3V3 ; fermé vers GND = autorisation |
-| GPIO33 | LED d'état externe | résistance 330 Ω vers LED puis GND |
+| GPIO8 | SDA | I2C, câble court |
+| GPIO9 | SCL | I2C, 100 kHz au départ, 400 kHz après validation |
+| GPIO4 | Signal servo | résistance série 220 Ω |
+| GPIO5 | Signal ESC | résistance série 220 Ω |
+| GPIO6 | Stop local NC | résistance pull-up 10 kΩ à 3V3 ; fermé vers GND = autorisation |
+| GPIO7 | LED d'état externe | résistance 330 Ω vers LED puis GND |
+| GPIO10 | Activation buffer optionnel | via NPN, défaut désactivé |
 | GND | connecteurs de signaux | ne jamais omettre |
 
-GPIO25/26 : pull-down 10 kΩ au niveau de chaque sortie pour limiter les états flottants au boot ; n'empêche pas tout transitoire, vérifier à l'oscilloscope. Le PWM 3,3 V peut être accepté, mais n'est pas garanti sur chaque ESC/servo. Si besoin, buffer SN74AHCT125 alimenté en 5 V (100 nF local, entrées compatibles 3,3 V, sorties 5 V ; vérifier que le périphérique accepte 5 V). Pour un buffer à activation maîtrisée, /OE tiré au +5 V via 10 kΩ, NPN 2N3904 collecteur /OE, émetteur GND, base GPIO32 via 4,7 kΩ + 10 kΩ base-GND ; /OE bas autorise les sorties seulement après initialisation. Entrées inutilisées à GND, /OE inutilisés à +5 V, sorties inutilisées libres. Pull-down 10 kΩ après buffer. Ce circuit n'est pas un arrêt traction indépendant ; valider comportement ESC sans PWM.
+GPIO4/5 : pull-down 10 kΩ au niveau de chaque sortie pour limiter les états flottants au boot ; n'empêche pas tout transitoire, vérifier à l'oscilloscope. Le PWM 3,3 V peut être accepté, mais n'est pas garanti sur chaque ESC/servo. Si besoin, buffer SN74AHCT125 alimenté en 5 V (100 nF local, entrées compatibles 3,3 V, sorties 5 V ; vérifier que le périphérique accepte 5 V). Pour un buffer à activation maîtrisée, /OE tiré au +5 V via 10 kΩ, NPN 2N3904 collecteur /OE, émetteur GND, base GPIO10 via 4,7 kΩ + 10 kΩ base-GND ; /OE bas autorise les sorties seulement après initialisation. Entrées inutilisées à GND, /OE inutilisés à +5 V, sorties inutilisées libres. Pull-down 10 kΩ après buffer. Ce circuit n'est pas un arrêt traction indépendant ; valider comportement ESC sans PWM.
 Sur Adafruit #4438 adresse 0x6A par défaut ; tester WHO_AM_I et données, éviter d'ajouter des pull-ups si le breakout en dispose. Vérifier couleur/ordre des fils (servo généralement rouge +, brun/noir GND, blanc/orange signal, mais ne pas s'y fier).
 
 ## Montage mécanique / EMI
 Boîtier imprimé PETG avec passage de fils, entretoises, vis M2/M3, retenue de câble. IMU fixée rigidement sur support plan près du centre du châssis, mousse mince seulement si nécessaire pour vibration, repérer X avant, Y gauche, Z haut (repère droit). Pas près du moteur ou sur carrosserie souple. Antenne ESP32 dégagée, éloignée ESC, moteur, câbles puissance, batterie et VTX. Ne pas enfermer antenne sous métal. Vérifier température et humidité ; prototype non étanche. Ne jamais bloquer la ventilation ESC.
 
-## Extension tableau de bord v0.2
-Voir [dashboard.md](dashboard.md) pour le raccordement CYD. En particulier, S3-USB-OTG : alimentation USB_DEV pour alimenter VBUS host, USB_SEL=1, DEV_VBUS_EN=1, BOOST_EN=0, LIMIT_EN=1, batterie OFF ; le micro-USB de debug seul ne fournit pas VBUS host. Vérifier révision et tension avant branchement. GPIO26 et GPIO47 sont les broches étendues proposées, pas GPIO17/18 réservées au contrôle USB. Le CYD est alimenté en 5 V séparément et relié par UART 3,3 V croisé avec masse commune ; aucun 5 V sur GPIO. Voir schéma complet dans dashboard.md.
+## Tableau de bord v0.5
+UART 115200 8N1 : S3 GPIO17 TX → CYD GPIO22 RX, S3 GPIO18 RX ← CYD GPIO27 TX, GND commun. Vérifier CN1/P3 selon révision CYD. Alimentation 5 V séparée, aucun 5 V sur GPIO. Ne pas relier les rails 3V3. Pas de GPIO35/36/37 ni lignes mémoire internes GPIO26–34. Réserver GPIO19/20 à l'USB natif, éviter strapping. Voir [dashboard.md](dashboard.md) et [profil matériel](../hardware/BOARD_PROFILE.md).

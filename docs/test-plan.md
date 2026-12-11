@@ -3,7 +3,7 @@
 Aucun test matériel exécuté. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
 
 ## M0 — inventaire
-- [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
+- [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie NiMH 6 cellules confirmée, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
 - [ ] Vérifier volant/pédales avec alimentation d'origine et S3. Identifier les axes, boutons et capacité FF_CONSTANT. Établir plage souhaitée.
 - [ ] Relever courant ESP32/IMU, marge buck et protection accu ; vérifier possibilité de déconnecter traction facilement.
 
@@ -19,7 +19,7 @@ Aucun test matériel exécuté. Cocher uniquement après preuve et consigner ver
 
 ## M3 — alimentation et PWM sans moteur
 - [ ] Accu débranché, vérifier continuité, polarité, absence court-circuit, BEC séparé du 5 V. Mesurer buck 5 V et 3V3 sous charge, vérifier reset ESP sans à-coups.
-- [ ] Mesurer GPIO25/26 sur scope : période, largeur, sortie au boot et arrêt ; tester compatibilité niveau logique. Ne connecter d'abord qu'un servo sans charge, puis servo direction roues levées ; arrêter avant butée.
+- [ ] Mesurer GPIO4/5 sur scope : période, largeur, sortie au boot et arrêt ; tester compatibilité niveau logique. Ne connecter d'abord qu'un servo sans charge, puis servo direction roues levées ; arrêter avant butée.
 - [ ] Moteur déconnecté : connecter ESC, vérifier neutral et armer selon manuel exact. Stop local ouvert, câble débranché, radio coupée, hôte tué, USB unplug, ESP reset, batterie logique coupée, IMU unplug. Chaque cas doit désarmer ; mesurer neutral/absence PWM suivant cas et réponse réelle ESC. Cible timeout radio <=120 ms + un cycle PWM <=140 ms, hors temps mécanique de freinage ; tester avec un chronomètre instrumenté, pas à l'œil.
 
 ## M4 — moteur / roulage très lent
@@ -29,7 +29,7 @@ Aucun test matériel exécuté. Cocher uniquement après preuve et consigner ver
 - [ ] Vérifier frein à basse vitesse, perte radio et coupure hôte en zone sécurisée. Ne pas faire d'essai de perte de contrôle en pleine vitesse.
 
 ## M5 — station autonome
-- [ ] ESP32-S3 USB Host : VBUS, énumération, mode natif, axes, compatibilité réelle bibliothèque.
+- [ ] ESP32-S3 N16R8 USB Host : VBUS, énumération, mode natif, axes, compatibilité réelle bibliothèque.
 - [ ] Capture usbmon sous Linux, reproduire force constante et stop à faible niveau. Test blocage firmware / watchdog, expiration réelle d'effet, reprise USB désarmée.
 - [ ] Valider le S3 seul, puis refaire les tests intégrés avant toute augmentation du couple.
 
@@ -50,3 +50,10 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 
 ## Ordre normatif v0.4
 Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnecté), G3 (audit), G4 (roulage propriétaire). La numérotation M historique est une checklist technique, pas un ordre de dispatch.
+
+## Complément matériel v0.5 (portes DEV-08 / DEV-21)
+- [ ] Identifier les deux cartes N16R8 reçues, connecteurs USB natif/UART, révision, flash et PSRAM ; flash et logs via pont USB-UART, pas USB natif station en mode host.
+- [ ] Avant DFGT : vérifier adaptateur OTG, rôle USB-C, VBUS 5 V sous charge appropriée, limitation/protection et absence de réinjection. Interface externe protégée si échec ; aucun branchement DFGT tant que non validé.
+- [ ] Vérifier UART S3 17/18 vers CYD 22/27 sur révision réelle, I2C véhicule 8/9 et PWM 4/5 ; STOP NC GPIO6, LED GPIO7, buffer GPIO10. Mesurer état au boot, reset et perte alimentation, moteur déconnecté.
+- [ ] NiMH 6 cellules : mesurer tension accu basse et en charge, UBEC réglé 5 V et rails stables, courant logique continu/appel, fusible 1 A DC adapté et courbe ; ne pas dépasser limites, pas de 2 A sans justification. Vérifier séparation positif BEC et UBEC et débranchement accu avant USB.
+- [ ] Reporter toutes mesures dans les preuves des tickets ; ne pas transformer une hypothèse en validation.

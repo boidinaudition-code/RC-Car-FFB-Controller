@@ -1,0 +1,40 @@
+# Profil matériel de référence v0.5 — S3 N16R8 x2
+
+Décision du 11 décembre 2026 : lot de cartes ESP32-S3 N16R8 à deux ports USB-C commandé par le propriétaire. Deux exemplaires utilisés, quantité totale du lot et prix non communiqués. Carte générique de type DevKitC-1, identification du vendeur et révision non établies ; la photo de brochage fournie ne constitue pas un schéma électrique. Les deux cartes ont le même profil MCU et des firmwares différents. Le CYD ESP32-2432S028 reste inchangé. Batterie Rustler confirmée : NiMH 6 cellules, 7,2 V nominal.
+
+## Cibles de compilation
+| Firmware | IDF_TARGET | Mémoire attendue |
+|---|---|---|
+| station-s3 | esp32s3 | 16 MiB flash, 8 MiB PSRAM octale |
+| car | esp32s3 | 16 MiB flash, 8 MiB PSRAM octale |
+| dashboard-cyd | esp32 | selon la révision réelle du CYD |
+
+DEV-01 doit vérifier le marquage, mode flash et PSRAM (boot logs / esptool, test mémoire), partitionnement et tailles, construire deux applications S3 indépendantes et une application ESP32 classique. Utiliser UART0 via pont USB-UART pour flash/logs des S3 ; ne pas dépendre de l'USB Serial/JTAG natif du poste pendant USB Host. Ne pas coder en dur une fréquence flash non vérifiée. Aucune allocation PSRAM pour ISR, buffers USB DMA ou données devant rester accessibles cache désactivé sans preuve de compatibilité IDF ; respecter les capacités mémoire de chaque périphérique, garder chemins critiques en RAM interne. Aucun code n'est livré ici.
+
+## Netlist de référence (voir aussi docs/wiring.md)
+| Signal | Station S3 | Véhicule S3 | CYD |
+|---|---|---|---|
+| USB D- / D+ | GPIO19 / GPIO20, port natif | réservés USB, non utilisés par application | — |
+| UART TX / RX | GPIO17 / GPIO18 | — | GPIO27 / GPIO22 proposés (révision à confirmer) |
+| IMU SDA / SCL | — | GPIO8 / GPIO9 | — |
+| PWM servo / ESC | — | GPIO4 / GPIO5 | — |
+| Arrêt NC | — | GPIO6 | — |
+| LED externe | — | GPIO7 | — |
+| Activation buffer optionnel | — | GPIO10 | — |
+| Alimentation | 5 V USB-UART | 5 V UBEC, pas simultanément USB | 5 V USB |
+| Masse | GND commun UART et USB | GND commun IMU, ESC et servo | GND commun UART |
+
+Ne pas utiliser GPIO35/36/37 (PSRAM octale R8), ni les lignes internes de mémoire GPIO26–34. Éviter les broches de strapping GPIO0/3/45/46 et les GPIO43/44 UART0. Ne pas se fier aux labels LED RGB intégrés de la photo : utiliser LED externe véhicule. Tous les GPIO de signaux sont en 3,3 V. Confirmer le brochage et l'absence de conflits sur les cartes reçues.
+
+## Porte USB Host avant branchement du DFGT
+Le propriétaire possède un adaptateur USB-C mâle vers USB-A femelle OTG. C'est l'option prioritaire, pas une preuve de VBUS disponible. USB natif GPIO19/20, second connecteur USB-UART pour alimentation/diagnostic. Aucun réglage de mux/BOOST/DEV_VBUS_EN spécifique à l'ancienne carte Espressif USB-OTG n'est applicable.
+1. Identifier les deux connecteurs d'après sérigraphie, continuité et énumération ; inspecter schéma réel si disponible.
+2. Alimenter par USB-UART avec source 5 V stable. Sans volant, mesurer VBUS/GND côté USB-A via testeur/breakout, vérifier polarité, tension sous charge d'essai appropriée et circuit de protection/limite de courant. Un 5 V à vide ne suffit pas.
+3. Vérifier rôle USB-C/CC et l'absence de retour vers alimentation/PC ; ne pas relier plusieurs sources VBUS. Ne pas utiliser d'adaptateur Y passif d'injection non vérifié. Si VBUS absent ou protection non démontrée, utiliser une interface host dédiée avec source 5 V protégée, limitation de courant et isolation anti-retour adaptée à la carte, puis revalider. Pas d'achat imposé avant diagnostic.
+4. Seulement après validation, connecter DFGT (bloc 24 V d'origine séparé), vérifier descripteurs/énumération, puis suivre DEV-08. Aucun mouvement de force par défaut.
+
+## Alimentation véhicule
+Hobbywing UBEC 3A 86010010 retenu en remplacement du Pololu, achat non confirmé. Entrée constructeur 5,5–26 V, NiMH 5–18 cellules ; sortie à sélectionner sur 5 V, mesurer avant connexion. La tension de batterie sous charge doit rester dans la plage constructeur : vérifier marge à la décharge, appels moteur, ondulation et brownout. Si insuffisante, arrêter l'essai et revoir alimentation ; aucun maintien 5 V garanti hors plage. Le servo reste alimenté par BEC ESC, positifs séparés, masses communes.
+Fusible de branche logique 1 A DC (32 V DC typique, pouvoir de coupure adapté à l'accu), placé près de la dérivation positive avant UBEC et interrupteur, fil 0,5 mm² proposé. Calibre initial, pas validation physique : à 5 V, charge estimée 0,575 A, Vin 6 V, rendement supposé 85 %, courant d'entrée estimé 0,56 A. Mesurer courant réel et courant d'appel, courbe de fusion, température et marge. Ne passer à 2 A que si mesures et capacité des fils/connecteurs/protection le justifient. Ne protège pas la traction. Condensateurs 470 µF/16 V + 100 nF sur 5 V, polarité et compatibilité avec UBEC à vérifier. Programmer accu débranché.
+
+Sources : [DevKitC-1 officiel (référence, pas schéma du clone)](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html), [Hobbywing UBEC](https://www.hobbywing.com/en/products/ubec-3a-2-6s99). Voir [BOM](BOM.csv), [câblage](../docs/wiring.md), [roadmap](../docs/ROADMAP.md). Aucun test matériel réalisé.

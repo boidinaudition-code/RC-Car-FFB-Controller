@@ -27,9 +27,9 @@
       "role": "build",
       "depends_on": [],
       "phase": "S0",
-      "goal": "Rendre les trois cibles reproductibles avec ESP-IDF, C++17 et tests natifs CMake/CTest. Vérifier support USB host HID S3, esp_lcd/driver CYD et LSM6DSOX, puis épingler versions et dépendances. Aucun code GPL importé ; conserver notices MIT si réutilisation autorisée.",
+      "goal": "Rendre les trois firmwares reproductibles avec ESP-IDF, C++17 et tests natifs CMake/CTest : station-s3 et car IDF_TARGET=esp32s3 (N16R8 16 MiB flash, 8 MiB PSRAM octale), dashboard-cyd IDF_TARGET=esp32. Vérifier support USB host HID S3, esp_lcd/driver CYD et LSM6DSOX, puis épingler versions et dépendances. Centraliser les paramètres de carte selon hardware/BOARD_PROFILE.md ; vérifier flash/PSRAM et ne pas imposer de fréquence non validée. Garder chemins critiques et buffers DMA en RAM interne selon contraintes IDF. Aucun code GPL importé ; conserver notices MIT si réutilisation autorisée.",
       "deliverables": "firmware/*/CMakeLists.txt, sdkconfig.defaults, components/, tests/native/, .github/workflows/ci.yml, docs/toolchain.md",
-      "acceptance": "Trois builds minimaux réussis en CI ; test natif exécuté ; versions verrouillées ; aucune sortie motrice dans les builds initiaux.",
+      "acceptance": "Trois builds minimaux réussis en CI (2 S3, 1 ESP32) ; test natif exécuté ; versions verrouillées ; configurations indépendantes et GPIO cohérents ; aucune sortie motrice dans les builds initiaux. Vérification réelle mémoire reportée à DEV-08/21.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Trois cibles et gestion de versions/CI."
@@ -91,7 +91,7 @@
         "DEV-02"
       ],
       "phase": "S1",
-      "goal": "Adapter l'exemple Espressif HID au S3-USB-OTG ; transport asynchrone, identification stricte VID/PID/interface, logs des descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif.",
+      "goal": "Adapter l'exemple Espressif HID au S3 N16R8 double USB-C, port natif GPIO19/20 ; ne pas intégrer de contrôle VBUS/mux de l'ancienne carte USB-OTG. Transport asynchrone, identification stricte VID/PID/interface, logs via USB-UART, descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif. Préparer procédure de validation VBUS avec adaptateur OTG.",
       "deliverables": "firmware/station-s3/components/usb_transport/, docs/usb-capture.md",
       "acceptance": "Build S3 ; mock d'attachement/retrait et erreurs ; file bornée ; commandes de force interdites par défaut ; procédure de capture reproductible.",
       "human_gate": false,
@@ -142,9 +142,9 @@
         "DEV-07"
       ],
       "phase": "G1",
-      "goal": "Banc volant seul sans véhicule, inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.",
+      "goal": "Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.",
       "deliverables": "tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées",
-      "acceptance": "Preuves physiques consignées, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi.",
+      "acceptance": "Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi.",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Manipulation réelle du volant et preuves physiques indispensables."
@@ -174,7 +174,7 @@
         "DEV-02"
       ],
       "phase": "S1",
-      "goal": "Driver LSM6DSOX I2C, identité, unités, repère configurable, biais immobile, filtre gravité et indicateur de validité. Logs de diagnostic sans traction.",
+      "goal": "Driver LSM6DSOX I2C sur S3 véhicule GPIO8 SDA et GPIO9 SCL, identité, unités, repère configurable, biais immobile, filtre gravité et indicateur de validité. Logs de diagnostic sans traction.",
       "deliverables": "firmware/car/components/imu/, tests/native/imu/",
       "acceptance": "Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide.",
       "human_gate": false,
@@ -191,7 +191,7 @@
         "DEV-04"
       ],
       "phase": "S2",
-      "goal": "Interface de sortie testable avec backend factice par défaut ; backend PWM matériel et profil ESC/servo conditionnés à calibration réelle. Frein prioritaire ; pas de marche arrière MVP ; aucun armement en configuration usine.",
+      "goal": "Interface de sortie testable avec backend factice par défaut ; backend PWM S3 GPIO4 servo, GPIO5 ESC, GPIO6 arrêt NC, GPIO7 LED et GPIO10 activation buffer optionnel. Profil ESC/servo conditionné à calibration réelle. Frein prioritaire ; pas de marche arrière MVP ; aucun armement en configuration usine.",
       "deliverables": "firmware/car/components/actuators/, tests/native/actuators/",
       "acceptance": "Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté.",
       "human_gate": false,
@@ -229,7 +229,7 @@
       "phase": "S3",
       "goal": "Assembler IMU, radio, état de sécurité et sorties ; tâches FreeRTOS et watchdog ; config initiale diagnostic sans moteur. Le FFB ne commande jamais la direction.",
       "deliverables": "firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/",
-      "acceptance": "Build ESP32 ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire.",
+      "acceptance": "Build ESP32-S3 N16R8 (esp32s3) ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Intégration concurrente de modules critiques."
@@ -293,7 +293,7 @@
         "DEV-16"
       ],
       "phase": "S2",
-      "goal": "Assembler UART, parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.",
+      "goal": "Assembler UART CYD (GPIO27 TX, GPIO22 RX, à confirmer sur révision) vers station S3 (GPIO17 TX, GPIO18 RX), parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.",
       "deliverables": "firmware/dashboard-cyd/main/, tests/integration/dashboard/",
       "acceptance": "Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu.",
       "human_gate": false,
@@ -315,7 +315,7 @@
         "DEV-17"
       ],
       "phase": "S3",
-      "goal": "Assembler USB, FFB, radio, UI et sécurité avec tâches non bloquantes, writer unique et traces. États diagnostic et exploitation séparés ; défaut USB/UI/radio neutralise.",
+      "goal": "Assembler USB Host natif GPIO19/20, FFB, radio, UI UART GPIO17/18 et sécurité avec tâches non bloquantes, writer unique et traces. Logs USB-UART. États diagnostic et exploitation séparés ; défaut USB/UI/radio neutralise. Ne pas dépendre d'un mux USB-OTG absent sur la carte N16R8.",
       "deliverables": "firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/",
       "acceptance": "Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés.",
       "human_gate": false,
@@ -369,9 +369,9 @@
         "DEV-20"
       ],
       "phase": "G2",
-      "goal": "Propriétaire réalise essais sur banc, moteur déconnecté : identification ESC/batterie, mesure alimentation, calibration IMU, UART, radio, niveaux et neutralisation ; agent fournit fiche et analyse logs.",
+      "goal": "Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, UBEC Hobbywing 5 V, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.",
       "deliverables": "tests/hil/bench/, docs/evidence/DEV-21.md",
-      "acceptance": "Mesures scope/chronos, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.",
+      "acceptance": "Mesures scope/chronos, alimentation stable dans plage constructeur, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Mesures physiques et calibration réelle."
@@ -425,5 +425,7 @@
       "priority": "mvp",
       "difficulty_reason": "Reproductibilité des builds et documentation de livraison."
     }
-  ]
+  ],
+  "hardware_profile": "hardware/BOARD_PROFILE.md",
+  "hardware_revision": "v0.5"
 }

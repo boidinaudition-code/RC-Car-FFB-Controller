@@ -1,24 +1,24 @@
 # Guide d'achat — BOM
 
-Recherche du 11 décembre 2026. Liens vers des distributeurs français ou proposant une boutique France. Les prix de BOM.csv restent des enveloppes indicatives par unité/quantité utilisée, pas un panier TTC actualisé. Vérifier stock, TVA, frais de port, minimum de commande et disponibilité au moment de commander. Aucun achat effectué. Les liens de catégories sont signalés et ne représentent pas une référence validée.
+Recherche du 11 décembre 2026. Liens vers des distributeurs français ou proposant une boutique France. Les prix de BOM.csv restent des enveloppes indicatives par unité/quantité utilisée, pas un panier TTC actualisé. Vérifier stock, TVA, frais de port, minimum de commande et disponibilité au moment de commander. Lot ESP32-S3 N16R8 commandé par le propriétaire ; autres achats non confirmés. Les liens de catégories sont signalés et ne représentent pas une référence validée.
 
 ## 1. Composants principaux
 
 | ID | Qté MVP | Désignation | Achat principal | Alternative |
 |---|---:|---|---|---|
-| 05 | 1 | ESP32-DEVKITC-32E (WROOM-32E) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-DEVKITC-32E/12091810) | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-DevKitC-32E?qs=GedFDFLaBXFpgD0kAZWDrQ%3D%3D) |
+| 05 | 1 | ESP32-S3 N16R8 double USB-C | Commandé (lot) | URL vendeur non fournie |
 | 06 | 1 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm) | [DigiKey](https://www.digikey.fr/fr/products/detail/adafruit-industries-llc/4438/11497501) |
-| 07 | 1 | Pololu D24V10F5 #2831 | [TME](https://www.tme.eu/fr/details/pololu-2831/onduleurs/pololu/5v-1a-step-down-d24v10f5/) | [Opencircuit](https://opencircuit.fr/produit/pololu-5v-1a-step-down-voltage-regulator) |
-| 14 | 1 | ESP32-S3-USB-OTG Espressif | [Mouser](https://www.mouser.fr/fr/ProductDetail/Espressif-Systems/ESP32-S3-USB-OTG?qs=TCDPyi3sCW2REilQUpYpuw%3D%3D) | [DigiKey](https://www.digikey.fr/fr/products/detail/espressif-systems/ESP32-S3-USB-OTG/15822449) |
+| 07 | 1 | Hobbywing UBEC 3A 86010010 réglé 5 V | [EvocRC](https://www.evocrc.com/connectique-prise/161311-regulateur-de-tension-ubec-3a-2-6s-v2-hobbywing-86010010-6938994400107.html) | [Recherche Amazon](https://www.amazon.fr/s?k=Hobbywing+86010010) |
+| 14 | 1 | ESP32-S3 N16R8 double USB-C | Commandé (même lot) | URL vendeur non fournie |
 
-Architecture autonome uniquement : un ESP32 classique embarqué, un ESP32-S3 USB-OTG, CYD possédé. Vérifier stock et ne pas substituer une carte S3 sans circuit USB Host approprié.
+Architecture autonome avec deux cartes N16R8 identiques et CYD possédé. Adaptateur OTG possédé (ID 23). Interface VBUS protégée supplémentaire ID 24 uniquement si mesure/protection insuffisante. Voir BOARD_PROFILE.md.
 
 ## 2. Petits composants et câbles
 
 | ID BOM | Élément | Lien | Précaution |
 |---|---|---|---|
 | 08 | Porte-fusible | [GoTronic – catégorie](https://www.gotronic.fr/cat-porte-fusibles-216.htm) | Choisir modèle avec caractéristiques DC adaptées à la batterie |
-| 08 | Fusible logique 1 A indicatif | [GoTronic – microfusibles](https://www.gotronic.fr/cat-fusibles-microfuses-1259.htm) | Vérifier tension DC, courant d'appel, porte-fusible et pouvoir de coupure |
+| 08 | Fusible logique 1 A DC initial (32 V DC typique) | [GoTronic – microfusibles](https://www.gotronic.fr/cat-fusibles-microfuses-1259.htm) | Vérifier tension DC, courant continu et d'appel, courbe, porte-fusible et pouvoir de coupure. 2 A seulement si justifié. |
 | 08 | Interrupteur logique | [GoTronic – inverseurs](https://www.gotronic.fr/cat-inverseurs-subminiatures-1284.htm) | ON/OFF, calibre DC suffisant |
 | 08 | Connectique batterie | [TRA Shop – catalogue Traxxas](https://www.trashop.eu/adaptateur-traxxas-fr-6485/) | Ne pas acheter un Y pour deux batteries : sens des fiches et dérivation à vérifier |
 | 09 | Rallonges servo | [GoTronic – catalogue](https://www.gotronic.fr/cat-rallonges-pour-servos-1965.htm) | JR/Futaba selon connecteur, conserver positif BEC séparé |
@@ -27,7 +27,7 @@ Architecture autonome uniquement : un ESP32 classique embarqué, un ESP32-S3 USB
 | 10 | 220 Ω ×2, 330 Ω ×1, 10 kΩ ×3 minimum | [GoTronic – résistances 1/4 W](https://www.gotronic.fr/cat-resistances-carbone-1-4-w-266.htm) | Lots, prendre valeurs exactes ; autres résistances selon options |
 | 10 | LED et fils | [GoTronic – fils](https://www.gotronic.fr/cat-fil-de-cablage-950.htm) | LED standard 3/5 mm de récupération ou à ajouter au panier, section adaptée au courant |
 | 11 | Stop NC logique | [GoTronic – bouton arrêt](https://www.gotronic.fr/art-bouton-arret-urgence-40369.htm) | Exemple à confirmer selon encombrement et fonctionnement du contact à faible courant, aucun pouvoir de coupure traction présumé |
-| 13 | Câble USB data | [GoTronic](https://www.gotronic.fr/art-cordon-micro-usb-32141.htm) | Réemploi préférable |
+| 13 | Câble USB-C data | [Recherche Amazon](https://www.amazon.fr/s?k=cable+USB+A+vers+USB+C+data) | Réemploi préférable, port USB-UART |
 | 15 | SN74AHCT125N | [TME](https://www.tme.eu/fr/details/sn74ahct125n/tampons-transmetteurs-controleurs/texas-instruments/) | Option, pas de 74HC125 en substitution automatique |
 | 15 | 2N3904 | [GoTronic](https://www.gotronic.fr/art-transistor-2n3904-1561.htm) | Option, ajouter 4,7 kΩ, 10 kΩ et 100 nF selon schéma |
 | 17 | Capteur Hall et aimant | [GoTronic – ST054](https://www.gotronic.fr/art-capteur-a-effet-hall-st054-26119.htm) · [aimants, catégorie](https://www.gotronic.fr/cat-effet-hall-et-ils-1478.htm) | V3 uniquement ; valider niveau logique 3,3 V, montage et équilibrage |
@@ -49,20 +49,13 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 ## 4. Ordre de commande
 
 1. Vérifier matériel possédé : DFGT et bloc d'origine, Rustler, CYD, filament, câbles et passifs.
-2. Commander un ESP32-S3 USB-OTG, un ESP32 classique et l'IMU ; commencer par le banc volant seul.
-3. Acheter le buck et le faisceau véhicule après identification batterie/ESC et vérification de la marge d'entrée 5 V. Le buck abaisseur ne peut pas maintenir 5 V si la tension d'entrée devient trop faible.
+2. Lot N16R8 commandé : vérifier cartes à réception, commencer par banc volant seul et contrôle VBUS ; ne pas racheter. Commander IMU si absente.
+3. Batterie NiMH 6 cellules confirmée : UBEC Hobbywing retenu, à régler sur 5 V ; vérifier prise ESC/accu et tension sous charge ≥ limite constructeur, fusible logique 1 A initial. Ne pas commander un faisceau Y non compatible.
 4. Commander l'alimentation station si nécessaire et le faisceau CYD après vérification de sa révision.
 5. Reporter Hall, buffer et arrêt traction indépendant à la validation de leurs caractéristiques. L'arrêt indépendant ID 18 n'est pas dimensionné : pas de lien d'achat générique ni d'interrupteur logique en substitution. Aucun ajout de prix fictif.
 
 ## 5. Budget indicatif
 
-| Configuration | Fourchette |
-|---|---:|
-| ESP32 autonome hors alimentation station et tableau de bord | 70–124 € |
-| CYD déjà possédé : faisceau et matière/visserie | +5–13 € |
-| Autonome avec tableau de bord | 75–137 € |
-| Avec alimentation station si nécessaire | 80–149 € |
-
-Hors options, port, TVA éventuelle non incluse par le vendeur et achat de lots complets. Les prix sont des estimations historiques de conception, non des offres vérifiées. Les URL commerciales sont séparées des liens techniques dans le CSV ; les articles possédés ou non dimensionnés n'ont volontairement pas de lien d'achat obligatoire.
+Ancienne fourchette obsolète après changement des cartes et du régulateur. Prix du lot et prix UBEC non communiqués/non vérifiés : pas de total fictif. La BOM conserve estimations unitaires historiques pour le reste, hors livraison et lots complets. Le CYD et l'adaptateur OTG sont possédés. Les liens Amazon de recherche ne garantissent pas stock/prix. Mettre à jour à réception des factures.
 
 [Retour au README](../README.md) · [BOM CSV](BOM.csv) · [Schémas](../docs/wiring.md)
