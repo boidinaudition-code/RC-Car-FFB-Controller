@@ -31,7 +31,8 @@
       "deliverables": "firmware/*/CMakeLists.txt, sdkconfig.defaults, components/, tests/native/, .github/workflows/ci.yml, docs/toolchain.md",
       "acceptance": "Trois builds minimaux réussis en CI ; test natif exécuté ; versions verrouillées ; aucune sortie motrice dans les builds initiaux.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Trois cibles et gestion de versions/CI."
     },
     {
       "id": "DEV-02",
@@ -46,7 +47,8 @@
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
       "acceptance": "Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
     },
     {
       "id": "DEV-03",
@@ -61,7 +63,8 @@
       "deliverables": "components/wire/, tests/native/wire/",
       "acceptance": "Vecteurs exacts, CRC 123456789=0x29b1 ; longueurs, flags réservés, corruption, troncature, wrap, entrées aléatoires testés.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Formats binaires, corruption et validation."
     },
     {
       "id": "DEV-04",
@@ -76,7 +79,8 @@
       "deliverables": "components/safety/, tests/native/safety/",
       "acceptance": "Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "États concurrents et conséquences de défauts."
     },
     {
       "id": "DEV-05",
@@ -91,7 +95,8 @@
       "deliverables": "firmware/station-s3/components/usb_transport/, docs/usb-capture.md",
       "acceptance": "Build S3 ; mock d'attachement/retrait et erreurs ; file bornée ; commandes de force interdites par défaut ; procédure de capture reproductible.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "USB Host, descripteurs propriétaires et déconnexion."
     },
     {
       "id": "DEV-06",
@@ -106,7 +111,8 @@
       "deliverables": "firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/",
       "acceptance": "Rapports incomplets/inconnus invalidés ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Format HID spécifique et ambiguïtés de représentation."
     },
     {
       "id": "DEV-07",
@@ -122,7 +128,8 @@
       "deliverables": "firmware/station-s3/components/dfgt_ffb/, tests/native/dfgt_ffb/",
       "acceptance": "Vecteurs de référence comparés ; limites et signe testés ; arrêt prioritaire même si file pleine ; reconnexion désarmée ; aucun couple activé dans build de diagnostic.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Sorties propriétaires, asynchronisme et arrêt fiable."
     },
     {
       "id": "DEV-08",
@@ -139,7 +146,8 @@
       "deliverables": "tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées",
       "acceptance": "Preuves physiques consignées, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi.",
       "human_gate": true,
-      "priority": "blocking"
+      "priority": "blocking",
+      "difficulty_reason": "Manipulation réelle du volant et preuves physiques indispensables."
     },
     {
       "id": "DEV-09",
@@ -154,7 +162,8 @@
       "deliverables": "components/ffb_model/, tests/native/ffb_model/",
       "acceptance": "Traces fictives immobile/gauche/droite/bosse, NaN, dt anormal, perte données ; couple borné, arrêt immédiat, signes contrôlés ; modèle indépendant du transport.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Filtrage, unités, signe, dynamique et stabilité."
     },
     {
       "id": "DEV-10",
@@ -169,7 +178,8 @@
       "deliverables": "firmware/car/components/imu/, tests/native/imu/",
       "acceptance": "Mocks I2C erreur/timeout/saturation ; fixtures six orientations ; taux et qualité mesurés ultérieurement ; aucune donnée périmée considérée valide.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Capteur physique, biais, repère et erreurs I2C."
     },
     {
       "id": "DEV-11",
@@ -185,7 +195,8 @@
       "deliverables": "firmware/car/components/actuators/, tests/native/actuators/",
       "acceptance": "Mocks limites, neutral, frein, sortie au boot/stop ; profil non calibré interdit ; validation physique séparée moteur déconnecté.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Compatibilité ESC inconnue, limites et sorties sûres."
     },
     {
       "id": "DEV-12",
@@ -201,7 +212,8 @@
       "deliverables": "components/radio/, tests/native/radio/",
       "acceptance": "Mocks rejet pair inconnu, doublons, réordonnancement, perte et reset ; pas de secret dans Git ; cadence nominale documentée sans promesse de portée.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Réseau temps réel, ordre des paquets et sécurité."
     },
     {
       "id": "DEV-13",
@@ -219,7 +231,8 @@
       "deliverables": "firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/",
       "acceptance": "Build ESP32 ; simulation défauts multiples, délais instrumentés, watchdog et état sûr au reboot ; sorties réelles bloquées avant validation propriétaire.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Intégration concurrente de modules critiques."
     },
     {
       "id": "DEV-14",
@@ -234,7 +247,8 @@
       "deliverables": "firmware/station-s3/components/settings/, tests/native/settings/",
       "acceptance": "Corruption, version inconnue, reset et valeurs hors plage ; gain et plafond non contournables ; aucun armement au boot.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Persistance transactionnelle et bornes."
     },
     {
       "id": "DEV-15",
@@ -250,7 +264,8 @@
       "deliverables": "firmware/station-s3/components/menu/, tests/native/menu/",
       "acceptance": "Séquences d'événements simulées, répétition, appui simultané, verrouillage des hausses armé, aucun conflit STOP/deadman.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Événements HID et priorité des commandes de sécurité."
     },
     {
       "id": "DEV-16",
@@ -265,7 +280,8 @@
       "deliverables": "firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md",
       "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Mémoire limitée, pilote écran et lisibilité."
     },
     {
       "id": "DEV-17",
@@ -281,7 +297,8 @@
       "deliverables": "firmware/dashboard-cyd/main/, tests/integration/dashboard/",
       "acceptance": "Build CYD ; trames corrompues/reboot/timeout donnent état indisponible ; aucune fausse confirmation ; heartbeat lié à santé de rendu.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "UART asynchrone, rendu et santé de l'interface."
     },
     {
       "id": "DEV-18",
@@ -302,7 +319,8 @@
       "deliverables": "firmware/station-s3/main/, firmware/station-s3/sdkconfig.defaults, tests/integration/station/",
       "acceptance": "Build S3 ; simulation périphérique absent, pertes et erreurs ; aucun couple/commande actif sans validation ; temps de boucle et saturation journalisés.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "USB, radio, FFB et affichage en concurrence."
     },
     {
       "id": "DEV-19",
@@ -318,7 +336,8 @@
       "deliverables": "tools/replay/, tests/fixtures/traces/, docs/log-format.md",
       "acceptance": "Rejeu déterministe de quatre scénarios et trace périmée ; rapport par effet, bornes et saturation ; aucune connexion au véhicule nécessaire.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Reproductibilité du modèle et format des traces."
     },
     {
       "id": "DEV-20",
@@ -335,7 +354,8 @@
       "deliverables": "tests/system/, .github/workflows/ (modification coordonnée DEV-01)",
       "acceptance": "Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Injection de défauts multi-composants."
     },
     {
       "id": "DEV-21",
@@ -353,7 +373,8 @@
       "deliverables": "tests/hil/bench/, docs/evidence/DEV-21.md",
       "acceptance": "Mesures scope/chronos, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée.",
       "human_gate": true,
-      "priority": "blocking"
+      "priority": "blocking",
+      "difficulty_reason": "Mesures physiques et calibration réelle."
     },
     {
       "id": "DEV-22",
@@ -369,7 +390,8 @@
       "deliverables": "docs/reviews/DEV-22.md",
       "acceptance": "Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation.",
       "human_gate": false,
-      "priority": "blocking"
+      "priority": "blocking",
+      "difficulty_reason": "Analyse indépendante de défauts et des preuves."
     },
     {
       "id": "DEV-23",
@@ -384,7 +406,8 @@
       "deliverables": "tests/hil/rolling/, docs/evidence/DEV-23.md",
       "acceptance": "Checklist test-plan complète, logs et décision propriétaire ; échec => retour diagnostic, correctifs et nouvel audit ; aucune validation à distance inventée.",
       "human_gate": true,
-      "priority": "blocking"
+      "priority": "blocking",
+      "difficulty_reason": "Roulage réel et autorisation propriétaire."
     },
     {
       "id": "DEV-24",
@@ -399,7 +422,8 @@
       "deliverables": "docs/user-guide.md, docs/release-checklist.md, workflow release",
       "acceptance": "Builds propres reproductibles, SHA et configs identifiés, état usine désarmé, prérequis matériels explicites ; publication seulement après accord humain.",
       "human_gate": false,
-      "priority": "mvp"
+      "priority": "mvp",
+      "difficulty_reason": "Reproductibilité des builds et documentation de livraison."
     }
   ]
 }

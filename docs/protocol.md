@@ -1,6 +1,6 @@
 # Contrat radio et logiciel v1
 
-Spécification de conception, pas d'implémentation livrée. C++ encode/décode explicite little endian, pas de cast de struct. UART CYD : voir dashboard.md pour l'enveloppe locale distincte. La radio utilise également le CRC applicatif pour validation de format, pas pour authentification. ESP-NOW chiffré avec PMK/LMK uniques, pas de secrets commités.
+Spécification de conception, pas d'implémentation livrée. C++ encode/décode explicite little endian, pas de cast de struct. UART CYD : voir dashboard.md pour l'enveloppe locale distincte. CRC16-CCITT-FALSE commun : polynôme 0x1021, init 0xffff, refin/refout=false, xorout=0x0000, vecteur ASCII 123456789 = 0x29b1. La radio utilise également le CRC applicatif pour validation de format, pas pour authentification. ESP-NOW chiffré avec PMK/LMK uniques, pas de secrets commités.
 
 ## Enveloppe commune (24 octets avec CRC)
 | Octets | Champ |

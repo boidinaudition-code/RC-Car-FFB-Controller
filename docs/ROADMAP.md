@@ -65,6 +65,8 @@ flowchart TD
 ### DEV-01 — Fondations et versions
 **Difficulté : 3/5** · Profil : build · Phase : S0 · Dépendances : aucune
 
+**Justification de difficulté :** Trois cibles et gestion de versions/CI.
+
 **But et travail :** Rendre les trois cibles reproductibles avec ESP-IDF, C++17 et tests natifs CMake/CTest. Vérifier support USB host HID S3, esp_lcd/driver CYD et LSM6DSOX, puis épingler versions et dépendances. Aucun code GPL importé ; conserver notices MIT si réutilisation autorisée.
 
 **Livrables :** firmware/*/CMakeLists.txt, sdkconfig.defaults, components/, tests/native/, .github/workflows/ci.yml, docs/toolchain.md.
@@ -73,6 +75,8 @@ flowchart TD
 
 ### DEV-02 — Contrats communs et arbitrages
 **Difficulté : 4/5** · Profil : architect · Phase : S0 · Dépendances : DEV-01
+
+**Justification de difficulté :** Contrats inter-agents et cohérence de toutes les interfaces.
 
 **But et travail :** Figer schémas radio/UI, unités, états, erreurs, délais, événements et interfaces ; lever ambiguïtés session/ACK, wrap, validité USB et tailles. Publier vecteurs de référence et ownership avant parallélisation.
 
@@ -83,6 +87,8 @@ flowchart TD
 ### DEV-03 — Codec radio et UART
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
 
+**Justification de difficulté :** Formats binaires, corruption et validation.
+
 **But et travail :** Implémenter sérialisation explicite, CRC16, COBS UART, validation stricte et tests adverses. Ne jamais transmettre une struct mémoire brute.
 
 **Livrables :** components/wire/, tests/native/wire/.
@@ -91,6 +97,8 @@ flowchart TD
 
 ### DEV-04 — Machine d'états et sécurité pure
 **Difficulté : 5/5** · Profil : safety · Phase : S1 · Dépendances : DEV-02
+
+**Justification de difficulté :** États concurrents et conséquences de défauts.
 
 **But et travail :** Implémenter logique déterministe BOOT/DISARMED/ARMED/FAILSAFE, autorisation volontaire, priorité STOP, perte USB/radio/UI/IMU et neutralisation. Aucun accès GPIO dans le module.
 
@@ -101,6 +109,8 @@ flowchart TD
 ### DEV-05 — USB Host S3 et diagnostic
 **Difficulté : 5/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
 
+**Justification de difficulté :** USB Host, descripteurs propriétaires et déconnexion.
+
 **But et travail :** Adapter l'exemple Espressif HID au S3-USB-OTG ; transport asynchrone, identification stricte VID/PID/interface, logs des descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif.
 
 **Livrables :** firmware/station-s3/components/usb_transport/, docs/usb-capture.md.
@@ -109,6 +119,8 @@ flowchart TD
 
 ### DEV-06 — Parseur natif DFGT et boutons
 **Difficulté : 4/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
+
+**Justification de difficulté :** Format HID spécifique et ambiguïtés de représentation.
 
 **But et travail :** Écrire décodeur propre au modèle, fixtures de référence DFGT Control avec provenance, axes calibrés, D-pad, molette, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.
 
@@ -119,6 +131,8 @@ flowchart TD
 ### DEV-07 — Backend FFB Logitech
 **Difficulté : 5/5** · Profil : usb-ffb · Phase : S2 · Dépendances : DEV-05, DEV-06
 
+**Justification de difficulté :** Sorties propriétaires, asynchronisme et arrêt fiable.
+
 **But et travail :** Adapter le transport de sortie HID et les références MIT DFGT Control. Encoder arrêt, zéro, force constante, plage et autocenter ; writer unique, priorité absolue à l'arrêt, erreurs explicites. Pas d'activation automatique au branchement.
 
 **Livrables :** firmware/station-s3/components/dfgt_ffb/, tests/native/dfgt_ffb/.
@@ -127,6 +141,8 @@ flowchart TD
 
 ### DEV-08 — Validation physique USB/FFB
 **Difficulté : 5/5** · Profil : human-hil · Phase : G1 · Dépendances : DEV-05, DEV-06, DEV-07 · **Porte humaine bloquante**
+
+**Justification de difficulté :** Manipulation réelle du volant et preuves physiques indispensables.
 
 **But et travail :** Banc volant seul sans véhicule, inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.
 
@@ -137,6 +153,8 @@ flowchart TD
 ### DEV-09 — Modèle mathématique FFB
 **Difficulté : 4/5** · Profil : control · Phase : S1 · Dépendances : DEV-02
 
+**Justification de difficulté :** Filtrage, unités, signe, dynamique et stabilité.
+
 **But et travail :** Implémenter modèle pur de centrage, amortissement, latéral, lacet et texture, unités et filtres selon force-feedback.md. Saturation, dt réel et données non finies ; pas de correction active du servo.
 
 **Livrables :** components/ffb_model/, tests/native/ffb_model/.
@@ -145,6 +163,8 @@ flowchart TD
 
 ### DEV-10 — Acquisition IMU et calibration
 **Difficulté : 4/5** · Profil : embedded-sensors · Phase : S1 · Dépendances : DEV-02
+
+**Justification de difficulté :** Capteur physique, biais, repère et erreurs I2C.
 
 **But et travail :** Driver LSM6DSOX I2C, identité, unités, repère configurable, biais immobile, filtre gravité et indicateur de validité. Logs de diagnostic sans traction.
 
@@ -155,6 +175,8 @@ flowchart TD
 ### DEV-11 — Sorties véhicule et abstraction ESC
 **Difficulté : 4/5** · Profil : embedded · Phase : S2 · Dépendances : DEV-02, DEV-04
 
+**Justification de difficulté :** Compatibilité ESC inconnue, limites et sorties sûres.
+
 **But et travail :** Interface de sortie testable avec backend factice par défaut ; backend PWM matériel et profil ESC/servo conditionnés à calibration réelle. Frein prioritaire ; pas de marche arrière MVP ; aucun armement en configuration usine.
 
 **Livrables :** firmware/car/components/actuators/, tests/native/actuators/.
@@ -163,6 +185,8 @@ flowchart TD
 
 ### DEV-12 — Transport ESP-NOW commun
 **Difficulté : 4/5** · Profil : embedded-network · Phase : S2 · Dépendances : DEV-02, DEV-03
+
+**Justification de difficulté :** Réseau temps réel, ordre des paquets et sécurité.
 
 **But et travail :** Créer abstraction radio et callbacks non bloquants, appairage local, clés hors dépôt, état de santé et dernière donnée ; traiter erreurs et pertes sans accumuler de commandes.
 
@@ -173,6 +197,8 @@ flowchart TD
 ### DEV-13 — Firmware voiture intégré
 **Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-10, DEV-11, DEV-12
 
+**Justification de difficulté :** Intégration concurrente de modules critiques.
+
 **But et travail :** Assembler IMU, radio, état de sécurité et sorties ; tâches FreeRTOS et watchdog ; config initiale diagnostic sans moteur. Le FFB ne commande jamais la direction.
 
 **Livrables :** firmware/car/main/, firmware/car/sdkconfig.defaults, tests/integration/car/.
@@ -181,6 +207,8 @@ flowchart TD
 
 ### DEV-14 — Configuration et profils NVS
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
+
+**Justification de difficulté :** Persistance transactionnelle et bornes.
 
 **But et travail :** Calibration axes, profils bornés, version/CRC, défauts prudents, sauvegarde transactionnelle et écriture limitée. Pas de persistance d'armement.
 
@@ -191,6 +219,8 @@ flowchart TD
 ### DEV-15 — Navigation depuis le volant
 **Difficulté : 3/5** · Profil : ui-logic · Phase : S2 · Dépendances : DEV-06, DEV-14
 
+**Justification de difficulté :** Événements HID et priorité des commandes de sécurité.
+
 **But et travail :** Machine d'états menus, molette, Enter, D-pad, choix profil et calibration à l'arrêt ; priorité STOP/deadman en toutes pages. Pas de pilotage via tactile.
 
 **Livrables :** firmware/station-s3/components/menu/, tests/native/menu/.
@@ -199,6 +229,8 @@ flowchart TD
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02
+
+**Justification de difficulté :** Mémoire limitée, pilote écran et lisibilité.
 
 **But et travail :** Écran paysage 320×240, page conduite, réglages, diagnostic/calibration, télémétrie ; rendu sur snapshots synthétiques. Driver TFT exact à confirmer selon révision ; mémoire bornée.
 
@@ -209,6 +241,8 @@ flowchart TD
 ### DEV-17 — UART et firmware CYD
 **Difficulté : 3/5** · Profil : embedded-ui · Phase : S2 · Dépendances : DEV-03, DEV-16
 
+**Justification de difficulté :** UART asynchrone, rendu et santé de l'interface.
+
 **But et travail :** Assembler UART, parser, snapshots, heartbeat, rendu partiel et gestion de perte liaison. Wi-Fi/BLE désactivés ; pas de commande traction ni couple depuis CYD.
 
 **Livrables :** firmware/dashboard-cyd/main/, tests/integration/dashboard/.
@@ -217,6 +251,8 @@ flowchart TD
 
 ### DEV-18 — Intégration station S3
 **Difficulté : 5/5** · Profil : embedded-safety · Phase : S3 · Dépendances : DEV-04, DEV-07, DEV-09, DEV-12, DEV-14, DEV-15, DEV-17
+
+**Justification de difficulté :** USB, radio, FFB et affichage en concurrence.
 
 **But et travail :** Assembler USB, FFB, radio, UI et sécurité avec tâches non bloquantes, writer unique et traces. États diagnostic et exploitation séparés ; défaut USB/UI/radio neutralise.
 
@@ -227,6 +263,8 @@ flowchart TD
 ### DEV-19 — Rejeu et journaux
 **Difficulté : 3/5** · Profil : test-tools · Phase : S2 · Dépendances : DEV-02, DEV-09
 
+**Justification de difficulté :** Reproductibilité du modèle et format des traces.
+
 **But et travail :** Outil hors ligne Python ou C++ de lecture traces CSV/JSONL, relecture du même modèle FFB via exécutable natif, rapports et provenance ; PC de développement seulement.
 
 **Livrables :** tools/replay/, tests/fixtures/traces/, docs/log-format.md.
@@ -235,6 +273,8 @@ flowchart TD
 
 ### DEV-20 — Tests système virtuels
 **Difficulté : 4/5** · Profil : qa · Phase : S4 · Dépendances : DEV-13, DEV-18, DEV-19
+
+**Justification de difficulté :** Injection de défauts multi-composants.
 
 **But et travail :** Harnais simulant station, radio, voiture et CYD sans actionneur ; injection pertes, crash, reconnect, horloge, entrées invalides ; CI reproductible.
 
@@ -245,6 +285,8 @@ flowchart TD
 ### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
 **Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
 
+**Justification de difficulté :** Mesures physiques et calibration réelle.
+
 **But et travail :** Propriétaire réalise essais sur banc, moteur déconnecté : identification ESC/batterie, mesure alimentation, calibration IMU, UART, radio, niveaux et neutralisation ; agent fournit fiche et analyse logs.
 
 **Livrables :** tests/hil/bench/, docs/evidence/DEV-21.md.
@@ -253,6 +295,8 @@ flowchart TD
 
 ### DEV-22 — Audit indépendant de sécurité et intégration
 **Difficulté : 5/5** · Profil : reviewer · Phase : G3 · Dépendances : DEV-20, DEV-21
+
+**Justification de difficulté :** Analyse indépendante de défauts et des preuves.
 
 **But et travail :** Revue des PR, code et preuves, vérification interfaces et chemins de défaillance ; interdire la fusion release si anomalie critique ou preuve manquante. Auteur des modules critiques distinct du reviewer.
 
@@ -263,6 +307,8 @@ flowchart TD
 ### DEV-23 — Essai final à faible vitesse
 **Difficulté : 5/5** · Profil : human-hil · Phase : G4 · Dépendances : DEV-22 · **Porte humaine bloquante**
 
+**Justification de difficulté :** Roulage réel et autorisation propriétaire.
+
 **But et travail :** Propriétaire seul autorise essai roues levées puis espace privé dégagé à vue, faible vitesse, avec arrêt physique accessible. Vérifier ressenti, défauts, températures, arrêt, télémétrie ; pas d'optimisation vitesse/portée.
 
 **Livrables :** tests/hil/rolling/, docs/evidence/DEV-23.md.
@@ -271,6 +317,8 @@ flowchart TD
 
 ### DEV-24 — Livraison firmware v0.1
 **Difficulté : 3/5** · Profil : release · Phase : S5 · Dépendances : DEV-23
+
+**Justification de difficulté :** Reproductibilité des builds et documentation de livraison.
 
 **But et travail :** Produire artefacts des trois builds validés, checksums, versions, notes de release, guide flash/câblage/calibration et procédure de retour arrière. Aucun OTA dans MVP.
 

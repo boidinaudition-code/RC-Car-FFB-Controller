@@ -60,9 +60,9 @@ Le guide regroupe également les alternatives, passifs, câbles et fournitures 3
 
 Identifier la variante du Rustler (2WD/4WD, XL-5/VXL/autre), référence ESC, servo, batterie, BEC, connecteur, tension logique et mode de freinage. Vérifier la disponibilité du bloc 24 V d'origine du volant. Ne jamais brancher la batterie de traction directement sur un ESP32. Tester le volant et le failsafe roues levées avant tout roulage. Utiliser uniquement sur un espace privé dégagé, à faible vitesse, avec arrêt accessible.
 
-Budget indicatif prototype A : 58–99 € hors Pi, alimentation Pi, matériel possédé et options (détail dans BOM). Prototype B autonome : 70–124 € hors alimentation S3 et options. Prix indicatifs, hors livraison. Aucune commande effectuée.
+Budget autonome : 70–124 € hors alimentation station et tableau de bord. Avec CYD déjà possédé : 75–137 € hors alimentation et options ; 80–149 € avec alimentation station si nécessaire. Prix indicatifs hors livraison.
 
-Option tableau de bord avec CYD possédé : +5–13 € (faisceau, visserie, PETG ; alimentation S3 déjà en option). Budget hors livraison et validation mécanique. Pas d'écran à acheter.
+Le tableau de bord ajoute 5–13 € (faisceau, visserie, PETG). Pas d'écran à acheter.
 
 ## Développement
 Architecture ESP32 autonome uniquement. Commencer par preuve USB/FFB sur banc, sans voiture. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).

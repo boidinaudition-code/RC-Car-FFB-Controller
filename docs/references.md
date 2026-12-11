@@ -30,3 +30,6 @@ Voir [dossier photographique](../hardware/enclosure/references/README.md), inclu
 
 ## Veille v0.3
 [Analyse des projets et sources épinglées](prior-art.md) : LogiWheelHost, DFGT Control, g29emu, lgff_wheel_adapter, ESP32-S3 RC Race Car, Open RC Spotter, Sim2RC et autres. Attention : LogiWheelHost reconnaît C29A mais son décodeur et sa bascule native ne sont pas validés DFGT dans le code inspecté. Les références de rapport DFGT Control sont à reproduire sur banc ; aucun code importé.
+
+## Décision v0.4
+Les références Raspberry Pi/Linux historiques ne font plus partie de la BOM ni de l'architecture cible. Linux reste seulement une source de documentation ou un outil de capture facultatif sur PC de développement. Voir ROADMAP.md.
