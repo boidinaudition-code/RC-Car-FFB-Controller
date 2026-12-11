@@ -45,7 +45,7 @@
       "phase": "S0",
       "goal": "Figer schémas radio/UI, unités, états, erreurs, délais, événements et interfaces ; lever ambiguïtés session/ACK, wrap, validité USB et tailles. Publier vecteurs de référence et ownership avant parallélisation.",
       "deliverables": "components/contracts/, docs/contracts.md, tests/fixtures/contracts/",
-      "acceptance": "Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites. Figer aussi le contrat d'affichage, les champs/validités, édition et motifs de refus (docs/ui-preview.md).",
+      "acceptance": "Contrats revus par QA ; tous champs et bornes documentés ; aucune dépendance au matériel ; versions explicites. Figer aussi le contrat d'affichage, les champs/validités, édition et motifs de refus (docs/ui-preview.md). Figer sémantique SELECT désarmement et réactivation FFB explicite désarmée sans nouveau bit radio implicite.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Contrats inter-agents et cohérence de toutes les interfaces."
@@ -109,7 +109,7 @@
       "phase": "S1",
       "goal": "Écrire décodeur propre au modèle, fixtures de référence DFGT Control avec provenance, axes calibrés, D-pad, molette, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.",
       "deliverables": "firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/",
-      "acceptance": "Rapports incomplets/inconnus invalidés ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle.",
+      "acceptance": "Rapports incomplets/inconnus invalidés ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Décoder tous les boutons UX v0.2, notamment GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Format HID spécifique et ambiguïtés de représentation."
@@ -144,7 +144,7 @@
       "phase": "G1",
       "goal": "Banc volant seul sans véhicule : identifier carte N16R8 reçue, flash/PSRAM, ports et vérifier VBUS 5 V sous charge, protection, rôle USB-C et absence de retour avec adaptateur OTG ; interface host protégée si nécessaire. Ensuite inspecter descripteurs, format réel et crans molette ; confirmer force constante faible (5 % max initial), signe, zéro et stop. Alimentation d'origine et coupure accessible. Agent prépare protocole et analyse seulement ; propriétaire réalise l'essai.",
       "deliverables": "tests/hil/usb/, docs/evidence/DEV-08.md, fixtures réelles anonymisées",
-      "acceptance": "Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi.",
+      "acceptance": "Preuves physiques consignées, VBUS et protection validés avant volant, aucun mouvement inattendu, arrêt vérifié lors des défauts ; si échec, bloquer intégration et ouvrir ticket correctif ; pas de repli Raspberry Pi. Confirmer GT STOP, palette gauche deadman et combinaisons, maintien sur débattement autorisé, accès STOP ; bloquer si non valide et soumettre remappage au propriétaire.",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Manipulation réelle du volant et preuves physiques indispensables."
@@ -260,9 +260,9 @@
         "DEV-14"
       ],
       "phase": "S2",
-      "goal": "Machine d'états menus, molette, Enter, D-pad, choix profil et calibration à l'arrêt ; priorité STOP/deadman en toutes pages. Pas de pilotage via tactile.",
+      "goal": "Machine d'états UX v0.2 (docs/ui-preview.md) : cycle horizontal D-pad, sélection verticale, molette/Enter, Rond annule, Triangle accueil, profils/calibration désarmé. START maintenu ~1 s, SELECT désarmement, GT STOP, palette gauche deadman, Carré FFB OFF prioritaire. Pas de tactile.",
       "deliverables": "firmware/station-s3/components/menu/, tests/native/menu/",
-      "acceptance": "Séquences d'événements simulées, répétition, appui simultané, verrouillage des hausses armé, aucun conflit STOP/deadman. Tester molette/Enter/Select/D-pad, retour long, verrouillages armé, STOP/deadman sur toutes les pages et pendant édition (docs/ui-preview.md).",
+      "acceptance": "Tester cycle/rebouclage et deux pages armé, édition verrouillée, annulation et retour accueil, priorité STOP/deadman/SELECT/Carré, START maintien/relâchement et interverrouillages, appuis simultanés, aucune hausse armé et réactivation FFB uniquement désarmé selon docs/ui-preview.md.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Événements HID et priorité des commandes de sécurité."
@@ -278,7 +278,7 @@
       "phase": "S1",
       "goal": "Écran paysage 320×240, page conduite, réglages, diagnostic/calibration, télémétrie ; rendu sur snapshots synthétiques. Driver TFT exact à confirmer selon révision ; mémoire bornée.",
       "deliverables": "firmware/dashboard-cyd/components/display/, tests/fixtures/ui/, docs/ui-preview.md",
-      "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, menu, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240.",
+      "acceptance": "Maquettes/screenshots de simulation ou rendu réel identifié ; données inconnues affichées -- ; défaut visible ; build CYD ; pas de vitesse inventée. Rendre les cinq pages, pagination, édition et défaut selon docs/ui-preview.md et docs/ui/cyd-wireframes.svg ; fixtures absentes/extrêmes et texte sans débordement à 320×240.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Mémoire limitée, pilote écran et lisibilité."
@@ -371,7 +371,7 @@
       "phase": "G2",
       "goal": "Propriétaire réalise essais sur banc moteur déconnecté : identifier ESC/servo et carte S3 N16R8, flash/PSRAM, confirmer batterie NiMH 6 cellules, MP1584EN réglé 5,00 V avant connexion, test sous charge factice puis réelle et marge de régulation NiMH, ondulation et température, courant logique et d'appel, fusible 1 A DC, tension sous charge, calibration IMU, UART, radio, GPIO4/5 PWM et niveaux, arrêt NC GPIO6 et neutralisation ; agent fournit fiche et analyse logs.",
       "deliverables": "tests/hil/bench/, docs/evidence/DEV-21.md",
-      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md).",
+      "acceptance": "Mesures scope/chronos, rail 5 V stable (4,75–5,25 V, tolérance carte à vérifier), marge à basse tension et température documentées, aucun reset, justification fusible, défauts reproduits, seuils et limites réels documentés ; stop physique accessible ; aucune preuve simulée substituée. Vérifier lisibilité, ergonomie et latence visuelle sur CYD réel avec boîtier V0.7, moteur déconnecté (docs/ui-preview.md). Vérifier maintien palette et accès GT/SELECT en position réelle et comportement sécurité sur toutes les pages, moteur déconnecté.",
       "human_gate": true,
       "priority": "blocking",
       "difficulty_reason": "Mesures physiques et calibration réelle."
