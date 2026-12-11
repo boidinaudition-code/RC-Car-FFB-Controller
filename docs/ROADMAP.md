@@ -94,7 +94,7 @@ flowchart TD
 
 **Livrables :** components/contracts/, docs/contracts.md, tests/fixtures/contracts/.
 
-**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée.
+**Acceptation :** Contrat v2 revu par QA ; champs, bornes, validités, édition/refus et versions explicites ; vecteurs vérifiés indépendamment, types communs compilés sans matériel ; sémantique STOP/DISARM et ARM/RUN validée, réactivation FFB explicite désarmée. Toute divergence corrigée de façon coordonnée avant S1 ; aucune preuve physique supposée. Relire la matrice safety-matrix.md et ses oracles, arbitrer les écarts avant S1.
 
 ### DEV-03 — Codec radio et UART
 **Difficulté : 3/5** · Profil : embedded · Phase : S1 · Dépendances : DEV-02
@@ -116,7 +116,7 @@ flowchart TD
 
 **Livrables :** components/safety/, tests/native/safety/.
 
-**Acceptation :** Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise.
+**Acceptation :** Tests à horloge simulée : arrêt prioritaire, aucune reprise automatique, commandes périmées rejetées, défaut au boot, rollover, perte de heartbeat ; revue indépendante requise. Implémenter les priorités, transitions, délais inclusifs, états et causes actives/latched de docs/safety-matrix.md ; exécuter les oracles station/voiture de tests/fixtures/safety/scenarios-v1.json et les propriétés de sécurité, vérifier sorties et non-réarmement.
 
 ### DEV-05 — USB Host S3 et diagnostic
 **Difficulté : 5/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
@@ -292,7 +292,7 @@ flowchart TD
 
 **Livrables :** tests/system/, .github/workflows/ (modification coordonnée DEV-01).
 
-**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés.
+**Acceptation :** Rapport automatisé des scénarios ; aucun armement automatique ; arrêt sur défaut ; tests de charge et couverture des chemins critiques documentés. Exécuter les oracles intégrés S/V/C de tests/fixtures/safety/scenarios-v1.json, frontières temporelles, défauts simultanés et récupération ; ne pas assimiler arrêt logique à preuve physique.
 
 ### DEV-21 — Validation matérielle IMU, radio, PWM et CYD
 **Difficulté : 5/5** · Profil : human-hil · Phase : G2 · Dépendances : DEV-08, DEV-13, DEV-18, DEV-20 · **Porte humaine bloquante**
@@ -314,7 +314,7 @@ flowchart TD
 
 **Livrables :** docs/reviews/DEV-22.md.
 
-**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation.
+**Acceptation :** Liste des risques et corrections résolues, preuve G1/G2 vérifiée, décision explicite go/no-go ; aucune auto-approbation. Revoir indépendamment la conformité à docs/safety-matrix.md et les preuves de neutralisation réelle ESC/arrêt FFB ; si perte PWM/5 V non sûre, protection indépendante et revalidation obligatoires avant G4.
 
 ### DEV-23 — Essai final à faible vitesse
 **Difficulté : 5/5** · Profil : human-hil · Phase : G4 · Dépendances : DEV-22 · **Porte humaine bloquante**
