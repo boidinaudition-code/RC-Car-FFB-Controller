@@ -1,35 +1,47 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 function evaluate(initial,events){
- let s={gain:30,profile:0,brightness:80,dirty:false,writes:0,locked:false,marker:false,marker_ambiguous:false,qualified:false,ffb_authorized:false,transition:false,accepted:false,busy:false,confirm_save:false,save_failed:false,...initial},ps=null,lastRise=null,lastGain=null,transitionAt=null,awaitSafe=false;
- const stop=()=>{s.state="FAILSAFE";s.mode="NORMAL";s.ffb_authorized=false;s.locked=true;s.transition=false;s.confirm_save=false;ps=null;lastGain=null;awaitSafe=false};
+ let s={stored_preference:initial.ffb_preference??false,marker_verified:initial.marker===true,commit_kind:null,gain:30,profile:0,brightness:80,dirty:false,writes:0,locked:false,marker:false,marker_ambiguous:false,qualified:false,ffb_authorized:false,transition:false,accepted:false,busy:false,confirm_save:false,save_failed:false,...initial},ps=null,lastRise=null,lastGain=null,transitionAt=null,awaitSafe=false,armAt=null,psDown=false,psReady=true;
+ const stop=()=>{armAt=null;psReady=false;s.state="FAILSAFE";s.mode="NORMAL";s.ffb_authorized=false;s.locked=true;s.transition=false;s.confirm_save=false;ps=null;lastGain=null;awaitSafe=false};
  const okPs=()=>s.state==="FAILSAFE"&&s.cy_fault&&s.healthy&&s.vehicle_disarmed&&s.neutral&&s.indicator;
- const commit=()=>{s.writes++;s.busy=true;lastGain=null;s.confirm_save=false};
- for(let e of events){let t=e.t;s.accepted=false;if(s.transition&&t-transitionAt>=500)s.transition=false;
-  if(e.type==="tick"&&lastGain!==null&&s.state==="DISARMED"&&!s.busy&&t-lastGain>=750)commit();
+ const commit=(kind="ordinary")=>{s.writes++;s.busy=true;s.commit_kind=kind;lastGain=null;s.confirm_save=false};
+ const grid=(v,min,max,step)=>Number.isInteger(v)&&v>=min&&v<=max&&(v-min)%step===0;
+ const modeHealthy=()=>s.healthy&&s.neutral&&(s.mode==="DEGRADED_CYD"?s.indicator:!s.cy_fault);
+ // Group simultaneous events: STOP/fault/SELECT/Carré dominate all edits and ARM.
+ const priority={stop:0,other_fault:0,cyd_fault:0,indicator_lost:0,select:1,square:2,neutral_lost:0,vehicle_unknown:0,boot:0};
+ let groups=new Map();for(const e of events){if(!groups.has(e.t))groups.set(e.t,[]);groups.get(e.t).push(e)}
+ events=[...groups.entries()].sort((a,b)=>a[0]-b[0]).flatMap(([t,es])=>{let critical=es.some(e=>Object.hasOwn(priority,e.type));return es.filter(e=>!critical||Object.hasOwn(priority,e.type)).sort((a,b)=>(priority[a.type]??9)-(priority[b.type]??9))});
+ for(let e of events){let t=e.t;s.accepted=false;if(s.state==="ARM_PENDING"&&t-armAt>=150){stop();continue;}if(ps!==null&&!okPs())ps=null;if(s.transition&&t-transitionAt>=500)s.transition=false;
+  if(e.type==="tick"&&lastGain!==null&&s.state==="DISARMED"&&s.mode==="NORMAL"&&s.healthy&&!s.cy_fault&&s.vehicle_disarmed&&!awaitSafe&&!s.busy&&t-lastGain>=750)commit();
   switch(e.type){
-   case "gain": if(s.mode==="NORMAL"&&!s.busy&&(s.state==="DISARMED"||s.state==="ARMED"&&(e.value<=s.gain||s.gain_qualified&&!s.locked&&e.value===s.gain+5&&(lastRise===null||t-lastRise>=250)))){if(s.state==="ARMED"&&e.value>s.gain)lastRise=t;s.gain=e.value;s.dirty=true;s.accepted=true;if(s.state==="DISARMED")lastGain=t;}break;
-   case "profile": if(s.mode==="NORMAL"&&s.state==="ARMED"&&s.profile_qualified&&!s.transition&&!s.locked){s.profile=e.value;s.transition=true;transitionAt=t;s.dirty=true;s.accepted=true;}break;
-   case "brightness": if(s.mode==="NORMAL"&&s.state==="ARMED"&&s.brightness_qualified){s.brightness=e.value;s.dirty=true;s.accepted=true;}break;
+   case "gain": if(grid(e.value,0,100,5)&&s.healthy&&!s.cy_fault&&!awaitSafe&&s.mode==="NORMAL"&&!s.busy&&(s.state==="DISARMED"||s.state==="ARMED"&&(e.value<=s.gain||s.gain_qualified&&!s.locked&&e.value===s.gain+5&&(lastRise===null||t-lastRise>=250)))){if(s.state==="ARMED"&&e.value>s.gain)lastRise=t;s.gain=e.value;s.dirty=true;s.accepted=true;if(s.state==="DISARMED")lastGain=t;}break;
+   case "profile": if(grid(e.value,0,2,1)&&s.healthy&&!s.cy_fault&&!s.busy&&s.mode==="NORMAL"&&s.state==="ARMED"&&s.profile_qualified&&!s.transition&&!s.locked){s.profile=e.value;s.transition=true;transitionAt=t;s.dirty=true;s.accepted=true;}break;
+   case "brightness": if(grid(e.value,0,100,10)&&s.healthy&&!s.cy_fault&&!s.busy&&s.mode==="NORMAL"&&s.state==="ARMED"&&s.brightness_qualified){s.brightness=e.value;s.dirty=true;s.accepted=true;}break;
    case "effect": case "curve": break;
    case "cyd_fault":s.cy_fault=true;if(s.mode==="NORMAL")stop();break;
-   case "ps_press":if(okPs())ps=t;break;
-   case "ps_release":if(ps!==null&&t-ps>=2000&&okPs()){s.mode="DEGRADED_CYD";s.state="DISARMED";s.ffb_authorized=false;}ps=null;break;
+   case "ps_press":if(!psDown&&psReady&&okPs())ps=t;psDown=true;break;
+   case "ps_release":if(psDown&&ps!==null&&t-ps>=2000&&okPs()){s.mode="DEGRADED_CYD";s.state="DISARMED";s.ffb_authorized=false;}ps=null;psDown=false;psReady=true;break;
+   case "neutral_lost":s.neutral=false;ps=null;if(s.state==="ARM_PENDING")stop();break;
+   case "neutral_restored":s.neutral=true;break;
+   case "vehicle_unknown":s.vehicle_disarmed=false;ps=null;if(s.state==="ARM_PENDING")stop();break;
+   case "vehicle_confirmed":s.vehicle_disarmed=true;break;
    case "cyd_return":s.cy_fault=false;ps=null;break;
    case "other_fault":s.healthy=false;stop();break;
-   case "indicator_lost":s.indicator=false;if(s.mode==="DEGRADED_CYD")stop();break;
+   case "indicator_lost":s.indicator=false;ps=null;if(s.mode==="DEGRADED_CYD")stop();break;
    case "stop":stop();break;
-   case "select":s.ffb_authorized=false;s.transition=false;s.state="DISARMED";awaitSafe=true;lastGain=null;ps=null;break;
+   case "select":if(s.state==="FAILSAFE"){ps=null;break;}armAt=null;s.ffb_authorized=false;s.transition=false;s.state="DISARMED";awaitSafe=true;lastGain=null;ps=null;break;
    case "vehicle_safe":if(awaitSafe){awaitSafe=false;s.vehicle_disarmed=true;if(s.mode==="DEGRADED_CYD"){s.mode="NORMAL";if(s.cy_fault)s.state="FAILSAFE";}if(s.state==="DISARMED"&&s.healthy&&!s.cy_fault)s.confirm_save=s.dirty;}break;
-   case "boot":s.state="DISARMED";s.mode="NORMAL";s.ffb_authorized=false;s.locked=s.marker||s.marker_ambiguous;s.transition=false;break;
-   case "marker_prepare":if(s.state==="DISARMED"&&!s.locked&&!s.busy&&s.qualified&&s.ffb_preference){s.marker=true;s.writes++;}break;
-   case "arm":if(e.fresh&&s.state==="DISARMED"&&s.healthy&&s.neutral&&!s.busy&&!s.confirm_save&&(s.mode==="DEGRADED_CYD"?s.indicator:!s.cy_fault&&(!s.ffb_preference||s.locked||!s.qualified||s.marker))){s.state="ARM_PENDING";s.accepted=true;s.ffb_authorized=false;}break;
-   case "confirm":if(s.state==="ARM_PENDING"){s.state="ARMED";s.ffb_authorized=s.mode==="NORMAL"&&s.ffb_preference&&s.qualified&&!s.locked&&s.marker;}break;
+   case "boot":s.state="DISARMED";s.mode="NORMAL";s.ffb_authorized=false;s.locked=s.marker||s.marker_ambiguous||s.commit_kind==="marker";s.ffb_preference=s.stored_preference;s.marker_verified=false;s.transition=false;s.busy=false;s.commit_kind=null;s.dirty=false;s.confirm_save=false;ps=null;psReady=false;psDown=false;armAt=null;awaitSafe=false;lastGain=null;lastRise=null;break;
+   case "marker_prepare":if(s.state==="DISARMED"&&!s.locked&&!s.busy&&s.qualified&&s.ffb_preference){commit("marker");s.marker_verified=false;}break;
+   case "arm":if(e.fresh&&s.state==="DISARMED"&&modeHealthy()&&s.vehicle_disarmed&&!awaitSafe&&!s.busy&&!s.confirm_save&&(s.mode==="DEGRADED_CYD"?s.indicator:!s.cy_fault&&(!s.ffb_preference||s.locked||!s.qualified||s.marker_verified))){s.state="ARM_PENDING";armAt=t;s.accepted=true;s.ffb_authorized=false;}break;
+   case "confirm":if(s.state==="ARM_PENDING"&&e.fresh===true&&e.ack===true&&e.armed===true&&modeHealthy()){s.state="ARMED";s.ffb_authorized=s.mode==="NORMAL"&&s.ffb_preference&&s.qualified&&!s.locked&&s.marker_verified;}break;
    case "square":s.ffb_authorized=false;s.ffb_preference=false;s.locked=true;s.dirty=true;s.transition=false;break;
-   case "acknowledge":if(s.state==="DISARMED"&&s.healthy){s.locked=false;s.marker=false;s.marker_ambiguous=false;s.writes++;}break;
-   case "edit_commit":if(s.state==="DISARMED"&&s.mode==="NORMAL"&&!s.busy&&s.healthy&&!s.cy_fault)commit();break;
-   case "commit_failed":s.busy=false;s.dirty=true;s.save_failed=true;break;
+   case "acknowledge":if(s.state==="DISARMED"&&s.mode==="NORMAL"&&s.healthy&&!s.cy_fault&&s.vehicle_disarmed&&!awaitSafe&&!s.busy)commit("ack");break;
+   case "edit_commit":if(s.state==="DISARMED"&&s.mode==="NORMAL"&&!s.busy&&s.healthy&&!s.cy_fault&&s.vehicle_disarmed&&!awaitSafe)commit();break;
+   case "commit_ok":if(s.busy&&e.verified===true&&s.state==="DISARMED"&&s.healthy&&!s.cy_fault&&s.vehicle_disarmed&&!awaitSafe){let k=s.commit_kind;s.busy=false;s.commit_kind=null;s.save_failed=false;if(k==="marker"){s.marker=true;s.marker_verified=true;}else{s.stored_preference=s.ffb_preference;s.dirty=false;if(k==="ack"||!s.locked){s.marker=false;s.marker_verified=false;s.marker_ambiguous=false;if(k==="ack")s.locked=false;}}}break;
+   case "commit_failed":if(s.busy){if(s.commit_kind==="marker"||s.commit_kind==="ack"){s.marker_ambiguous=true;s.locked=true;s.marker_verified=false;}s.busy=false;s.commit_kind=null;s.dirty=true;s.save_failed=true;}break;
   }
+  if(ps!==null&&!okPs())ps=null;
   if(s.state!=="ARMED"||s.mode==="DEGRADED_CYD")s.ffb_authorized=false;
  }
  return s;
