@@ -36,3 +36,6 @@ Backend S3 : même API setTorque(u), stop(), connected(), readInputs(). Capturer
 
 ## Calibration et sécurité
 Plage volant proposée 360° au total, réglable 180–900° selon sensation et support du driver. Aucune valeur PWM automatique tant que les limites mécaniques ne sont pas mesurées. Détecter périphérique reconnecté = désarmement, torque=0 avant tout réarmement. Perte télémétrie >150 ms, défaut IMU, stop, désarmement ou sortie de l'application = couple 0 immédiat et arrêt effet (contourner slew limiter pour arrêt). Ne pas rechercher un couple maximal. Ne jamais tenir fermement le volant au moment de l'auto-calibration. Tests sans enfant à proximité, support rigide, arrêt secteur accessible.
+
+## Ajout v0.3 — références et replay
+Voir [veille](prior-art.md) : DFGT Control fournit des générateurs de rapports et tests MIT ; référence prioritaire avec le pilote Linux pour force constante et stop. La sortie Windows inclut un report ID nul ; vérifier si le transport S3 le sépare. Ne pas importer les API Windows. Ajouter des tests de sérialisation et un mode replay hors ligne de traces IMU horodatées, avec les axes bruts/corrigés, sortie par effet, limite et saturation. Tester à l'arrêt et à faible couple. Les modèles synthétiques de projets comparables ne démontrent pas de mesure d'adhérence réelle ; conserver le plafond initial et les effets bornés.

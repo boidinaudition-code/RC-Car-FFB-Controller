@@ -27,3 +27,6 @@ Les fiches techniques ne valident pas une intégration complète. Le Rustler exi
 
 ## Références mécaniques DFGT
 Voir [dossier photographique](../hardware/enclosure/references/README.md), incluant photos Wikimedia Commons avec licences et crédits, vues complémentaires externes, fiche Logitech et références CAO non validées.
+
+## Veille v0.3
+[Analyse des projets et sources épinglées](prior-art.md) : LogiWheelHost, DFGT Control, g29emu, lgff_wheel_adapter, ESP32-S3 RC Race Car, Open RC Spotter, Sim2RC et autres. Attention : LogiWheelHost reconnaît C29A mais son décodeur et sa bascule native ne sont pas validés DFGT dans le code inspecté. Les références de rapport DFGT Control sont à reproduire sur banc ; aucun code importé.

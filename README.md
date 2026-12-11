@@ -2,12 +2,12 @@
 
 Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
 
-**Statut : conception v0.2 — aucun montage ni firmware encore validé sur le matériel réel.**
+**Statut : conception v0.3 — aucun montage ni firmware encore validé sur le matériel réel.**
 
 ## Architecture retenue
 
 - Prototype A (recommandé en premier) : Raspberry Pi 3 ou PC Linux + volant USB + ESP32 passerelle USB série ; ESP32 embarqué + IMU 6 axes + servo/ESC existants.
-- Prototype B (objectif autonome) : ESP32-S3 USB Host à la place du Pi et de la passerelle ; même récepteur embarqué et même protocole. Lecture Logitech disponible dans LogiWheelHost ; émission FFB propriétaire à développer et valider.
+- Prototype B (objectif autonome) : ESP32-S3 USB Host à la place du Pi et de la passerelle ; même récepteur embarqué et même protocole. LogiWheelHost/EspUsbHost candidat pour le transport ; le décodage et mode natif DFGT doivent être validés spécifiquement. DFGT Control fournit des références MIT pour le FFB.
 - Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du DFGT, dans un boîtier imprimé 3D fixé sur la base immobile. CYD = IHM ; maître Linux/S3 = commandes, radio, FFB et sécurité.
 - Liaison locale bidirectionnelle ESP-NOW, avec arrêt sur perte de liaison. Vidéo indépendante, pas de flux vidéo sur ESP-NOW.
 - Volant et pédales conservés intacts, alimentation Logitech d'origine. Le gyro ne commande pas automatiquement le servo : il mesure le mouvement du châssis pour synthétiser le couple du volant.
@@ -39,6 +39,7 @@ flowchart LR
 | [BOM CSV](hardware/BOM.csv) | Nomenclature, références, vendeurs et liens d'achat |
 | [Guide d'achat](hardware/SHOPPING.md) | Liens directs, alternatives, petits composants et ordre de commande |
 | [Plan de validation](docs/test-plan.md) | Essais progressifs et critères d'acceptation |
+| [Veille technique et projets comparables](docs/prior-art.md) | Audit des références USB/FFB, projets RC, idées et priorités |
 | [Sources](docs/references.md) | Références techniques et points non confirmés |
 
 ## Approvisionnement
@@ -61,3 +62,6 @@ Identifier la variante du Rustler (2WD/4WD, XL-5/VXL/autre), référence ESC, se
 Budget indicatif prototype A : 58–99 € hors Pi, alimentation Pi, matériel possédé et options (détail dans BOM). Prototype B autonome : 70–124 € hors alimentation S3 et options. Prix indicatifs, hors livraison. Aucune commande effectuée.
 
 Option tableau de bord avec CYD possédé : +5–13 € (faisceau, visserie, PETG ; alimentation S3 déjà en option). Budget hors livraison et validation mécanique. Pas d'écran à acheter.
+
+## Résultats de la veille v0.3
+Le port autonome est maintenant une piste à tester dès le début, en parallèle de la référence Linux. L'inspection de LogiWheelHost révèle des offsets et masques génériques non validés DFGT et une absence de branche de bascule native dédiée. DFGT Control documente des captures sur notre modèle exact et des tests de rapports FFB. Voir [veille technique](docs/prior-art.md). Le premier jalon est un essai du volant seul sur S3, sans voiture, à faible couple ; le Pi reste le repli. Aucun changement de BOM.

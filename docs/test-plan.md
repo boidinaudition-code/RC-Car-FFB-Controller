@@ -42,3 +42,8 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 - [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, deadman et STOP). Contrôler que STOP/deadman restent prioritaires sur toutes les pages.
 - [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse interdite armé, baisse immédiate, profil persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
 - [ ] Boîtier : gabarit puis coupon puis intégration, jeu couronne/mains/palettes, fixation, chauffe, accès câbles, radio. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
+
+## M0bis — preuve USB autonome prioritaire (en parallèle de M1)
+- [ ] DFGT seul sur S3, sans liaison véhicule : relever PID, descripteurs et captures de chaque axe/bouton, y compris crans de molette. Identifier le format natif et vérifier le décodeur spécifique sur captures. Ne pas supposer la compatibilité générique LogiWheelHost.
+- [ ] Comparer les vecteurs de rapports FFB avec DFGT Control et capture Linux ; tests unitaires sans matériel, puis banc à 5 % maximum. Vérifier arrêt de tous les effets et zéro, signe, retour après déconnexion, transfert bloqué et watchdog. Pas de roulage tant que M1–M4 non validés.
+- [ ] Diagnostic CYD : axes, boutons, état USB, saturation, profils verrouillés. Tester rejouage de traces hors ligne et journaux horodatés. Si le S3 échoue, continuer avec le Pi. Voir prior-art.md.
