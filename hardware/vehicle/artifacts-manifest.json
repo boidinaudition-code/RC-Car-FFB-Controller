@@ -1,21 +1,57 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "status": "partial_publication",
   "source_commit": "4b9e3f36db9b58bf1488025cc8cdfca7b5e73dd1",
-  "policy": "Only tracked files are asserted present. Missing local pack exports block fabrication handoff, not offline software preparation. Never regenerate substitutes or claim validation without original archives.",
+  "policy": "Only tracked files are asserted present. Verified archives do not imply publication or physical qualification.",
+  "archives_verified": true,
   "packs": [
     {
       "revision": "v0.4",
       "archive": "RC_Rustler_Integration_V04.zip",
       "archive_sha256": "c1d7a0baca7ffbb53b745cfd820f9c10fd85b63e60e0ee30940721bc6822f944",
+      "archive_prefix": "RC_Rustler_V04/",
       "expected": {
-        "assembly_step": 2,
-        "part_step": 11,
-        "stl": 11,
+        "assembly_step": [
+          "00_assemblage_avant_H40.step",
+          "00_assemblage_avant_H55.step"
+        ],
+        "part_step": [
+          "pieces/01_gabarit_avant_4pts.step",
+          "pieces/02_platine_moonlight_20.step",
+          "pieces/02b_platine_moonlight_25.step",
+          "pieces/03_camera_H40.step",
+          "pieces/04_camera_H55.step",
+          "pieces/05_platine_ESP_alternative.step",
+          "pieces/06_platine_RX_adaptable_NON_VALIDEE.step",
+          "pieces/07_gabarit_FPV_losange.step",
+          "pieces/08_gabarit_ESC_3pts.step",
+          "pieces/09_coupon_vis_inserts.step",
+          "pieces/10_pat_antenne_TPU.step"
+        ],
+        "stl": [
+          "pieces/01_gabarit_avant_4pts.stl",
+          "pieces/02_platine_moonlight_20.stl",
+          "pieces/02b_platine_moonlight_25.stl",
+          "pieces/03_camera_H40.stl",
+          "pieces/04_camera_H55.stl",
+          "pieces/05_platine_ESP_alternative.stl",
+          "pieces/06_platine_RX_adaptable_NON_VALIDEE.stl",
+          "pieces/07_gabarit_FPV_losange.stl",
+          "pieces/08_gabarit_ESC_3pts.stl",
+          "pieces/09_coupon_vis_inserts.stl",
+          "pieces/10_pat_antenne_TPU.stl"
+        ],
         "scripts": [
           "generate.py",
           "measure.py",
           "render.py"
+        ],
+        "previews": [
+          "apercu_avant.png"
+        ],
+        "reports": [
+          "measurements.json",
+          "validation.json"
         ]
       },
       "published": {
@@ -25,20 +61,79 @@
         ],
         "part_step": [],
         "stl": [],
-        "scripts": []
+        "scripts": [],
+        "previews": [],
+        "reports": [
+          "measurements.json",
+          "validation.json"
+        ]
+      },
+      "sha256": {
+        "00_assemblage_avant_H40.step": "16dd5f53376813c553c74f392d4be940a9d2dab3f74bc58a5071226ef14b0589",
+        "00_assemblage_avant_H55.step": "8c79397bbfac79a8b5b1d7187878da021b24be4098caa7718a059468bb402c1e",
+        "apercu_avant.png": "2e638c29e9ab22bf21ece6ab6dd10162574af120e42e59df9aff86e28fc78e2c",
+        "generate.py": "7166336658c4d1ebe8f6df25860d71b455a4ce62415595acd2f1ccae6bc3a3e3",
+        "measure.py": "dc3a070a2591e9be0be81a3feb930fd00c2260c5e1250871e84a7c23f8fdaf76",
+        "measurements.json": "0b3c42cb3bfa938a6f85a402333026657750fcceb0957ea2a2c160f15a8d9699",
+        "pieces/01_gabarit_avant_4pts.step": "373f67cd9b9bbb59189e6d59ca1f7e52ba24a8f20d4ce8ee469d00b9b3fbb48a",
+        "pieces/01_gabarit_avant_4pts.stl": "4ad3f8d742fd50387dbd30c8d0e01e0a091ac05ef5de41f2d703d33790d2c7b8",
+        "pieces/02_platine_moonlight_20.step": "3a925dbe2dbead07eb1e3540f4748408bf06eeff31e2948ba334064a1e2d4a3d",
+        "pieces/02_platine_moonlight_20.stl": "98eee11860cdf898774779f44a9ad52f480fb91740cfb63e17b23896843846f7",
+        "pieces/02b_platine_moonlight_25.step": "a86a17862f2c035712c7474e5dc73c74cb99010eaa233eb5dc0cc969ac812a8a",
+        "pieces/02b_platine_moonlight_25.stl": "08a92c85b8335d9dc5f72e9cd59780c213df3db307087922dd407b2f666f6d60",
+        "pieces/03_camera_H40.step": "78783e9221ada857eb15a1da1154a3bbb46e962a14d8d6cca4c68e8bba7af10c",
+        "pieces/03_camera_H40.stl": "01e4b4a6ee563f6ad580f2b35ddd828e217d068192c3135874b374fcfdf62b4f",
+        "pieces/04_camera_H55.step": "b8109b15e5d5140927e0d5b9fe9dc85b98d550e00e068aa5a23311ad1d1d61a2",
+        "pieces/04_camera_H55.stl": "19b87d5055c36fe02d9809b42ea72acdd50777223bff2f95556b06badbeeceea",
+        "pieces/05_platine_ESP_alternative.step": "97401d36da1cab0dfcaaecc3b0c9e8d3f7fbc19524f5ce1c00c6be683e3ed434",
+        "pieces/05_platine_ESP_alternative.stl": "e2c201e4836d42ef7967b4692e743bc4f1613a9a13a4e3469a4a6a827392cecb",
+        "pieces/06_platine_RX_adaptable_NON_VALIDEE.step": "5f58632bcc6479c1a7417a1d8bd0ad1a0c90877882ceaa30e37565901d2f9f23",
+        "pieces/06_platine_RX_adaptable_NON_VALIDEE.stl": "60b2c48e09692ff8b1f69dc8188ab91c36ccfd64824929c2e5f7c3472cbf71c8",
+        "pieces/07_gabarit_FPV_losange.step": "d6250e1b4e9c6958521be2114c3d561a2e0b6523f19d425d58cb127ba35eecc8",
+        "pieces/07_gabarit_FPV_losange.stl": "8080d4364b4610021b54bf2da3d47f7ef37b5f10b0255bc1417637409a2b43b1",
+        "pieces/08_gabarit_ESC_3pts.step": "3678f19f445358df99f11d849a74d66bcd7cd7ffb6c303d9a615be28d657781b",
+        "pieces/08_gabarit_ESC_3pts.stl": "c46324a035cf4478d3c5198ceae732bbf07aa8a6248aba0138222df304819eb2",
+        "pieces/09_coupon_vis_inserts.step": "9cd08a8a7b801608106023ca1d81fd11ae1c9d7dcbf563c86724bdf56567a6ae",
+        "pieces/09_coupon_vis_inserts.stl": "fbd112c85840a2a47af10b0444b92982837137e115823dec5933fdd42e7c0f0b",
+        "pieces/10_pat_antenne_TPU.step": "73bc066aadf0b7b74e91eab21cec41c86f31248c2b6e01725f5563f9a0bc141d",
+        "pieces/10_pat_antenne_TPU.stl": "56f57e2fae717fbdbafeefd90192da0d713aca8d1075794eb9307e8c2434ee18",
+        "render.py": "bb8b2841f0c154d7d516277cb4b2ab9054d4cceeacf41cd9c1899e0d5836fdb3",
+        "validation.json": "eb3bbb3e5212cfa00933acd1130a433f3f32771a272fdfd9b8a3d6118105d7cd"
       }
     },
     {
       "revision": "v0.5",
       "archive": "RC_Rustler_Integration_V05_Commande.zip",
       "archive_sha256": "1410f7841a6f4a3f636135ed0e7e4536ea7beb15805c99e572cd984d35ef9f19",
+      "archive_prefix": "",
       "expected": {
-        "assembly_step": 2,
-        "part_step": 5,
-        "stl": 5,
+        "assembly_step": [
+          "00_assemblage_commande.step",
+          "00_implantation_ouverte.step"
+        ],
+        "part_step": [
+          "pieces/01_gabarit_interface_44.step",
+          "pieces/02_socle_commande.step",
+          "pieces/03_plateau_ESP32.step",
+          "pieces/04_butee_ESP32_x4.step",
+          "pieces/05_gabarit_encombrement_superieur.step"
+        ],
+        "stl": [
+          "pieces/01_gabarit_interface_44.stl",
+          "pieces/02_socle_commande.stl",
+          "pieces/03_plateau_ESP32.stl",
+          "pieces/04_butee_ESP32_x4.stl",
+          "pieces/05_gabarit_encombrement_superieur.stl"
+        ],
         "scripts": [
           "generate.py",
           "render.py"
+        ],
+        "previews": [
+          "apercu_commande.png"
+        ],
+        "reports": [
+          "validation.json"
         ]
       },
       "published": {
@@ -48,7 +143,29 @@
         ],
         "part_step": [],
         "stl": [],
-        "scripts": []
+        "scripts": [],
+        "previews": [],
+        "reports": [
+          "validation.json"
+        ]
+      },
+      "sha256": {
+        "00_assemblage_commande.step": "d29e87573dd3758cd8bb727ccdefb02275f310c283d718520d28ddc433d45d78",
+        "00_implantation_ouverte.step": "8f46e90ee5131904020ffaafc259b371c3a5eedd6cb5a65bb9a83d818ba8e796",
+        "apercu_commande.png": "571275fbe8a9bc399753b5513f4811faf09298d735a6c586b268b58ca0d74202",
+        "generate.py": "20ce0226d542a4621638f8eabfeeea092e77cef85b8fd80cf331c7ff746b0352",
+        "pieces/01_gabarit_interface_44.step": "64d1db330865414cd118240d0bd8b5109e749ce620429c63b924743f5e486e53",
+        "pieces/01_gabarit_interface_44.stl": "595ad904abf4bb2d6c11c04132df25f918810f898e7f56e7d43342d1fe47d24f",
+        "pieces/02_socle_commande.step": "2a2657395d169a6d21e8ab2ce8a4a07ef285adc22b3ef892caf8d368167c87be",
+        "pieces/02_socle_commande.stl": "e61535ce4aa0271c508d054172e1c43292a2fcd2d36254471bb0f680608103e1",
+        "pieces/03_plateau_ESP32.step": "dd7bcaee304d3325ea46a4d804d0284bdccd72ca22422efe2f8cb13a32060131",
+        "pieces/03_plateau_ESP32.stl": "b761894de959553829c2a1609066d7211316ed6e2f2075477ea78f41690e0be6",
+        "pieces/04_butee_ESP32_x4.step": "c7eda9f3965c887b87727a80f3f3a9b6fdb5cd182bc9a28c7c1726ede2085174",
+        "pieces/04_butee_ESP32_x4.stl": "15c7e4060439113ee22a82a6554e1f17cc76ec50cc5912ca9b75c922015d8991",
+        "pieces/05_gabarit_encombrement_superieur.step": "6b9df1630f177d7d3b430a9161ddeb86810e3bafe86ad1abdad4da4a43c1e4cc",
+        "pieces/05_gabarit_encombrement_superieur.stl": "90c69bc7d9822ebb39f085e1b06a761fac4387b55ad0556a5e33151613fddcca",
+        "render.py": "552e64846d5a7a4fd77bad303cb792fa7cbe85cd3682106c8ea11bac74d9cc65",
+        "validation.json": "f5011c49186c465375f647508760cee0c823ac7ab35efa11598c949777193938"
       }
     }
   ]

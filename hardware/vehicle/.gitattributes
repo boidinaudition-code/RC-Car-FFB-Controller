@@ -1,0 +1,7 @@
+# Preserve exact original archive bytes, including STEP trailing whitespace.
+v0.*/**/*.step -text -diff
+v0.*/**/*.stl -text -diff
+v0.*/**/*.png -text -diff
+v0.*/**/*.py -text
+v0.*/**/*.json -text
+artifacts-manifest.json text eol=lf

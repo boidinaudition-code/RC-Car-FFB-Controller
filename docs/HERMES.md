@@ -30,3 +30,5 @@ Décision propriétaire : supprimer le deadman de conduite (palettes réservées
 QCM approuvé : [driving-v4.md](driving-v4.md), 14 paramètres, 41 vecteurs, cas de politique abstraite v4 + 24 oracles natifs/HIL à vérifier, trois dépendances appliquées, licence MIT. Vérifier préflight Node réel v4 avant dispatch ; ne pas lancer les agents sans autorisation explicite. Indicateur indépendant, FFB live, frein et plage 270° restent à qualifier. Les six modèles historiques ne sont pas preuve firmware.
 
 Correctifs audit : [responsabilités et couverture](audit-corrections-v4.md), exécuter audit_consistency.mjs en plus du préflight ; conserver résultats par oracle et SHA.
+
+Les portes véhicule RV2–RV7 complètent les portes humaines existantes, sans nouvelle carte ni arête. Voir [roadmap véhicule](../hardware/vehicle/ROADMAP.md) et critères DEV-21/22/23/24. RV7 clôture les preuves après les essais autorisés, pas avant ceux-ci.

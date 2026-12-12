@@ -12,3 +12,6 @@ Base auditée : 4b9e3f36db9b58bf1488025cc8cdfca7b5e73dd1. Préflight de cette ba
 
 ## Restant ouvert
 Récupérer les archives V0.4/V0.5, vérifier SHA256 et licences, publier 16 STEP pièces, 16 STL, scripts et dépendances réellement utilisés. Mesurer l'implantation et réaliser les essais physiques avec le propriétaire. Revue indépendante DEV-02 avant S1 ; aucune fusion critique sans revue indépendante applicable. Aucun agent lancé, aucune preuve physique créée, aucun changement wire V4 ou plafond.
+
+## Suite — archives récupérées
+Les deux archives remises correspondent aux SHA256 historiques. Contrôles de réimport 20/20 STEP, 16/16 STL monoblocs fermés, syntaxe Python 5/5 et PNG 2/2 ; voir [preuves](reviews/vehicle-archives-2026-12-12.json). Le [manifeste](../hardware/vehicle/artifacts-manifest.json) décrit 46 fichiers et leurs empreintes, hors notices Git. L'import des octets originaux est prévu par un outil local vérifiant toutes les empreintes, sans régénération. La disponibilité réelle reste indiquée par le manifeste. La CI du commit d26cf84cc117a421cfaf7c48f5467279c0f20b35 est verte (run 48949757203), ce résultat ne vaut pas pour les commits suivants. Les portes physiques et la revue indépendante restent ouvertes.
