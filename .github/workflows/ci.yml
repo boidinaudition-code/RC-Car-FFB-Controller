@@ -1,0 +1,55 @@
+name: Firmware and native tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    container: espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - firmware: station-s3
+            target: esp32s3
+          - firmware: car
+            target: esp32s3
+          - firmware: dashboard-cyd
+            target: esp32
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build firmware
+        shell: bash
+        run: |
+          set -o pipefail
+          . /opt/esp/idf/export.sh
+          idf.py -C firmware/${{ matrix.firmware }} -B "$GITHUB_WORKSPACE/build/${{ matrix.firmware }}" -D IDF_TARGET=${{ matrix.target }} build 2>&1 | tee firmware-build.log
+      - name: Save build log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: build-${{ matrix.firmware }}-log
+          path: firmware-build.log
+          if-no-files-found: warn
+  native:
+    runs-on: ubuntu-24.04
+    container: espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build and test
+        shell: bash
+        run: |
+          set -o pipefail
+          (
+            . /opt/esp/idf/export.sh || exit $?
+            cmake --version && c++ --version && cmake -S tests/native -B build/native && cmake --build build/native && ctest --test-dir build/native --output-on-failure
+          ) 2>&1 | tee native-test.log
+      - name: Save test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-test-log
+          path: native-test.log
+          if-no-files-found: warn
