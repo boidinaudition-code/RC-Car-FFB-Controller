@@ -1,5 +1,8 @@
 # Tableau de bord CYD — conception v0.5
 
+**Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
+
+
 ## Objectif
 Combiné d'instrumentation 2,8 pouces fixé à la base immobile du Driving Force GT. ESP32-2432S028 déjà possédé. Le poste final reste autonome : volant, pédales, alimentation d'origine, boîtier CYD + ESP32-S3, alimentation 5 V indépendante. La vidéo Caddx est hors périmètre.
 
