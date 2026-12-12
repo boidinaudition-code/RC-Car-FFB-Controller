@@ -114,7 +114,7 @@ MeasurementStatus Calibration::tick(std::uint64_t now, bool healthy) {
 MeasurementStatus Calibration::feed(const RawSample& s, std::uint64_t now) {
   if(!active_) return status_;
   tick(now,true);if(!active_) return status_;
-  if(s.acquired_us>now||now-s.acquired_us>=15000) return reject(Reason::Sensor);
+  if(s.acquired_us<capture_first_||s.acquired_us>now||now-s.acquired_us>=15000) return reject(Reason::Sensor);
   if(sample_error(s)!=Error::None) return reject(Reason::Sensor);
   if(seen_&&(s.acquired_us<=previous_.acquired_us||s.acquired_us-previous_.acquired_us<3000||s.acquired_us-previous_.acquired_us>=15000||s.sequence!=previous_.sequence+1)) return reject(Reason::Sensor);
   const auto prev=previous_; const bool had_prev=seen_;previous_=s;seen_=true;
@@ -124,15 +124,20 @@ MeasurementStatus Calibration::feed(const RawSample& s, std::uint64_t now) {
     const auto reason=window_.append(s,r_,direction,corrected?ba_:Vec{},
       (phase_==Phase::GyroCheck||phase_==Phase::YawInitial)?std::optional<Vec>(bw_):std::nullopt);
     if(reason!=Reason::None) return reject(reason==Reason::WrongFace&&status_.step>7?Reason::Orientation:reason);
-    status_.progress_pct=static_cast<std::uint8_t>(window_.progress()/(status_.step==8?2:1)+(phase_==Phase::GyroCheck?50:0));
+    status_.progress_pct=static_cast<std::uint8_t>(window_.progress()/(status_.step>=8?2:1)+(phase_==Phase::GyroCheck?50:0));
     if(!window_.complete()) return status_;
     if(phase_==Phase::Static) {
-      faces_[status_.step-2]=window_.mean_accel();status_.accepted_faces|=1u<<(status_.step-2);
-      if(status_.step==7&&!solve_faces()) {cancel();status_.phase=contracts::ImuPhase::Error;status_.reason=Reason::Orientation;return status_;}
+      faces_[status_.step-2]=window_.mean_accel();
+      if(status_.step==7&&!solve_faces()) {
+        const auto accepted=status_.accepted_faces;
+        cancel();status_={contracts::ImuPhase::Error,Reason::Orientation,7,0,accepted};return status_;
+      }
+      status_.accepted_faces|=1u<<(status_.step-2);
       accept();
     } else if(phase_==Phase::GyroEstimate) {bw_=window_.mean_gyro();window_.reset();phase_=Phase::GyroCheck;}
     else if(phase_==Phase::GyroCheck) accept();
-    else {window_.reset();phase_=Phase::YawWait;status_.progress_pct=0;}
+    // Keep the accepted departure half during the manual gesture; no timed UI guess.
+    else {window_.reset();phase_=Phase::YawWait;}
     return status_;
   }
   const auto w=transform_vector(r_,sub(s.gyro,bw_));
@@ -168,8 +173,8 @@ MeasurementStatus Calibration::feed(const RawSample& s, std::uint64_t now) {
          final_perp_>10*kPi/180||final_perp_>0.25*final_yaw_||final_reverse_>=kPi/180) return reject(Reason::Orientation);
       accept();return status_;
     }
-    status_.progress_pct=static_cast<std::uint8_t>(window_.progress());
-  } else {final_candidate_=false;window_.reset();status_.progress_pct=0;}
+  } else {final_candidate_=false;window_.reset();}
+  status_.progress_pct=static_cast<std::uint8_t>(50+window_.progress()/2);
   if(!final_candidate_&&(w[2]<=-kPi/180||reverse_>=kPi/180)) return reject(Reason::Orientation);
   if(!final_candidate_&&s.acquired_us-yaw_t0_>4000000) return reject(Reason::Moving);
   return status_;

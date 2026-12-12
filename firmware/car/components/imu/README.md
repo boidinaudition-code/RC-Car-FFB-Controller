@@ -67,16 +67,35 @@ zéro, nouvel Enter obligatoire, faces précédentes conservées. Un refus de
 revue finale de repère détruit le brouillon. `cancel()` détruit tout accès au
 candidat. Perte d'interlocks : annulation, pas de simple retry.
 
-Six fenêtres statiques distinctes de 3 s, stabilité vectorielle maximale,
-cônes 10°, séparation/bijection unique parmi les 24 rotations droites, biais
-par paires opposées et résidu transversal <=0,5 m/s². Gyro : estimation 3 s
-puis contrôle indépendant 3 s disjoint, chaque résiduel strict <1°/s, sans
-réestimation. Lacet : immobilité initiale 3 s, attente, rampe positive <=0,5 s,
-mouvement 0,5..4 s, trapèzes depuis le sample précédent le franchissement
-1°/s, 30..90°, transverse borné en intégrant sa norme, inversion refusée,
-confirmation finale +Z de 3 s. Les intégrales de mouvement sont figées au
-début du bloc final accepté, pas après ses 3 s. Pas de garde statique pendant
-rampe/mouvement ; santé, rails, séquence et temps restent obligatoires.
+- **Contrat v5** : captures 2..9 sur Enter frais, dans l'ordre `+Z, -Z, +X,
+  -X, +Y, -Y`, puis gyro à plat et lacet manuel à gauche. Aucun échantillon
+  acquis avant la demande de capture ne peut compter, même s'il est encore frais.
+- **Baseline v1 relue pour la conception** (`docs/contracts.md`, §9) :
+  fenêtres de 3 s continues, gyro brut <=5°/s, norme brute g±0,5 m/s²,
+  écarts vectoriels maximaux à la moyenne <=0,25 m/s² et <=1°/s. Orientation :
+  cône de 10°, séparation opposée >=160° et inter-axes >=70°, bijection parmi
+  les 24 repères droits et comparaison au montage attesté. Biais par paires
+  opposées, demi-différence g±0,5, résidu transversal corrigé <=0,5 m/s².
+  Gyro : estimation puis contrôle disjoint de 3 s, norme accel corrigée
+  g±0,5 et résiduel gyro de chaque sample strictement <1°/s au contrôle.
+  Lacet : départ et retour à plat de 3 s chacun ; franchissement de 1°/s,
+  puis >5°/s en <=0,5 s ; mouvement de 0,5..4 s, intégration trapézoïdale de
+  30..90°, transversal <=10° et <=25 % du lacet ; rejet à <=−1°/s ou à
+  >=1° d'inversion intégrée. Pas de garde statique pendant rampe/mouvement ;
+  santé, rails, séquence et temps restent obligatoires. Intégrales figées au
+  début du bloc final accepté, pas à la fin de ses 3 s.
+- **Intégration UI à acter en revue DEV-11/15/17, sans nouveau champ v5** :
+  à l'étape 9 `CAPTURING`, `progress_pct < 50` signifie « rester à plat » ;
+  `>= 50` signifie « pivoter à gauche, puis rester immobile à plat ». La
+  moitié initiale est acquise, le mouvement n'apporte aucun pourcentage et
+  la moitié finale reflète l'immobilité en cours. Un bloc final interrompu
+  retombe à 50 ; un RETRY retombe à 0. Seul `REVIEW` à 10 confirme la mesure.
+  Utiliser un statut corrélé frais, jamais une minuterie locale déduite.
+- **Qualification DEV-21 encore ouverte** : tester ces seuils sur le montage
+  identifié (cônes/gabarit, stabilité, dérive, cadence, geste/signe et
+  vibrations). Aucune nouvelle valeur physique à figer dans ce lot ; si la
+  qualification invalide une borne, documenter puis arbitrer et revalider
+  avant tout changement. Ne pas traiter la baseline comme une preuve physique.
 
 `candidate()` ne rend le DTO kind4 (biais quantifiés au plus proche) qu'en
 REVIEW/étape10, jamais un succès de commit. DEV-11 possède session, requêtes,
