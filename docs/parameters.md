@@ -59,6 +59,8 @@ Les délais de sécurité (120/150/500/1000 ms, maintien START 1000 ms, neutre 5
 
 ## Tests et intégration
 
+Le [dossier d'interfaces DEV-02](reviews/DEV-02-interfaces-s0.md) précise la table commune C++17 et le périmètre du record ordinaire complet : tous les réglages ordinaires des trois profils et les globaux correspondants, sans dupliquer la plage calibrée ni le cap qualifié. DIRTY ou SAVE_FAILED non résolu bloque ARM indépendamment de la page, et une fin de commit ne déclenche jamais d'ARM différé. Registre et oracles v4 restent le socle historique de la cible v5 ; ils ne changent pas de version avec le transport.
+
 [Oracles de paramètres](../tests/fixtures/parameters/scenarios-v1.json) : calculs de référence et transitions attendues non exécutées sur firmware. DEV-02 vérifie IDs et types ; DEV-14 centralise validation et stockage ; DEV-09 calcule effets et clamp ; DEV-11/13 applique cap local ; DEV-15 contrôle édition ; DEV-16/17 affiche valeurs confirmées, DIRTY et motifs sans logique de sécurité concurrente. Le registre ne doit pas être chargé dynamiquement en exploitation : génération/validation au build ou tables C++ déterministes vérifiées contre JSON. Deux IDs supplémentaires en v4, aucune nouvelle tâche. Les profils sont différenciés dans driving-profiles.md ; [calibration.md](calibration.md) définit calibration et représentation persistée exacte des records de calibration. Revue indépendante et essais physiques restent requis.
 
 ## Courbes et frein
