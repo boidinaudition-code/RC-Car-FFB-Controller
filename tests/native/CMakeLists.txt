@@ -19,3 +19,4 @@ add_test(NAME contracts_tables_and_status
           $<TARGET_FILE:contracts_test> $<TARGET_FILE:contracts_domain_probe>)
 add_test(NAME contracts_generated_table
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/reference/contracts_tables.py --check)
+add_subdirectory(wire)
