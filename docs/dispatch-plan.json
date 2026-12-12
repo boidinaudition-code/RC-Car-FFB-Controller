@@ -208,7 +208,7 @@
       "id": "DEV-12",
       "owner_domain": "sessions radio",
       "write_scope": "components/radio/; tests/native/radio/",
-      "required_evidence": "sessions/ACK/seq, chiffrement et provisioning hors Git; tests pertes/rejeu/wrap",
+      "required_evidence": "sessions/ACK/seq, chiffrement et provisioning hors Git; tests pertes/rejeu/wrap ; production v5 stricte après gel DEV-02, rejet v1 à v4 sans rafraîchir les timers",
       "handoff": "DEV-13/18",
       "read_first": [
         "AGENTS.md",
@@ -361,7 +361,7 @@
       "id": "DEV-20",
       "owner_domain": "QA système et CI",
       "write_scope": "tests/system/; CI coordonnée DEV-01",
-      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter tous les cas de politique abstraite et 24 oracles natifs/HIL v4 aux niveaux appropriés ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous oracles v4 ; distinguer abstrait/natif/HIL ; CI PR verte avant fusion. ; Exécuter les régressions du record ordinaire complet, gains par profil, échec NVS, DIRTY/SAVE_FAILED et tentative ARM avant résolution ; distinguer modèle JS et code natif.",
+      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter les contrôles logiciels obligatoires (tout SKIP logiciel obligatoire bloque DEV-20). Oracles HIL reportés, sans PASS, obligatoires aux portes prévues ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous oracles v4 ; distinguer abstrait/natif/HIL ; CI PR verte avant fusion. ; Exécuter les régressions du record ordinaire complet, gains par profil, échec NVS, DIRTY/SAVE_FAILED et tentative ARM avant résolution ; distinguer modèle JS et code natif.",
       "handoff": "DEV-21/22",
       "read_first": [
         "AGENTS.md",
