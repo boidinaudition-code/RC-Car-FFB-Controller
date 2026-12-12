@@ -23,6 +23,8 @@ ctest --test-dir build/native --output-on-failure
 
 La CI exécute ces commandes en matrice et conserve les journaux comme artefacts `build-*-log` et `native-test-log`. Un workflow ajouté n'est pas une preuve d'exécution CI ; attendre un run vert sur le SHA intégré. Le préflight Node reste dans le workflow existant.
 
+Dans l'image ESP-IDF épinglée, CMake est déjà installé via `idf_tools.py`. Le job natif doit activer l'environnement avec `. /opt/esp/idf/export.sh` pour le rendre disponible, puis utiliser le compilateur hôte `c++`, sans sélectionner les compilateurs Xtensa/RISC-V ni réinstaller CMake.
+
 ## Cartes et limites
 
 Le profil centralise les GPIO de [BOARD_PROFILE](../hardware/BOARD_PROFILE.md) ; les GPIO CYD sont proposés seulement. Les deux S3 ciblent 16 MiB de flash et PSRAM octale ; l'ESP32 CYD conserve les valeurs IDF par défaut en attendant l'identification. Aucune fréquence n'est imposée par les defaults du projet : IDF 5.4.2 sélectionne actuellement 80 MHz pour S3 et 40 MHz pour ESP32, valeurs **non validées matériellement**. La taille et le mode réels doivent être vérifiés avant flash. Le build ne prouve ni 8 MiB de PSRAM, ni câblage, ni compatibilité électrique.
