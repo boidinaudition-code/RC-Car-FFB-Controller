@@ -1,5 +1,7 @@
 # DEV-02 — audit préalable et arbitrages v5
 
+**Lecture historique :** les verdicts « spécification » ci-dessous décrivent la complétude documentaire à la date de l'audit, pas des essais IMUC. Pour le suivi du candidat, utiliser les [interfaces S0](DEV-02-interfaces-s0.md) et la [matrice des preuves par niveau](DEV-02-matrice-imuc.md).
+
 **NO-GO gel / S1.** Base intégrée vérifiée : `001fc7bf4bd4a2c882d281ab4c40ed95c8b97930` (DEV-01). Branche locale `dev/DEV-02-contrats-arbitrages`. Ce dossier ne gèle aucun contrat et n'autorise aucun actionneur. Les prérequis historiques DEV-01 et préflight sont résolus ; ne pas les invoquer comme blocage courant. Aucun besoin de Claude Code ni CLI Codex : mandat `openai-codex` natif respecté.
 
 ## Résultats effectivement exécutés

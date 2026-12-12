@@ -31,4 +31,6 @@ La CI doit être verte au SHA retenu, et la revue indépendante DEV-02 doit êtr
 
 ## Références supplémentaires
 
+La [passation DEV-02](reviews/DEV-02-interfaces-s0.md) distingue les oracles v4 historiques du contrat de production v5 et précise les frontières entre codec, stockage, sécurité, console et adaptateurs. La [matrice IMUC par niveau](reviews/DEV-02-matrice-imuc.md) suit séparément les nouvelles preuves ; une référence hors produit ou une lecture documentaire ne vaut pas PASS natif, intégration ou HIL.
+
 `tools/reference/system_v4_reference.mjs` éprouve conjointement la politique v4 et un modèle abstrait de séquence/ACK/échéance radio, y compris priorité de l'expiration, tuple ancien, ACK répété, STOP sans ACK et retour CYD. Il ne couvre pas le transport complet, l'entropie, les callbacks ou le handshake réel. Le scénario de clôture du marqueur sépare commit de préférence et effacement relu ; une coupure intermédiaire laisse le verrou.
