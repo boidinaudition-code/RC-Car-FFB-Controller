@@ -1,5 +1,8 @@
 # Roadmap software — architecture ESP32 autonome v0.6
 
+**Évolution demandée le 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md), 10 étapes, sans PC en usage normal. Socle v4 inchangé pour reproductibilité ; extension v5 à geler/revoir avant S1. Aucun lancement d'agents ni validation matérielle.
+
+
 Décision utilisateur du 11/12/2026 : aucun Raspberry Pi, aucune passerelle Linux en exploitation ni firmware de repli Pi. PC de développement autorisé pour compilation, flash, tests natifs et captures USB facultatives. Caddx indépendant. Cette feuille de route définit du travail à faire, aucun firmware compilé ni testé ici.
 
 **Objectif MVP :** deux ESP32-S3 N16R8 identiques (station et récepteur) et CYD 320x240 ; volant et pédales DFGT, FFB synthétique IMU, interface depuis les boutons, arrêt sûr sur défaut. Pas d'autonomie véhicule, marche arrière, vitesse estimée, OTA ou extension de portée. Les spécifications de sécurité et plafonds existants restent applicables.
