@@ -162,9 +162,9 @@ par le FIFO jusqu'aux diagnostics, au prédicat IMU et au brouillon CYD.
 Cinq mutations compilables sont rejetées : signe gyro, fc, âge inclusif,
 résiduel gyro strict et absence d'invalidation de service sur timeout.
 
-La suite est autonome : l'ajout `add_subdirectory(imu)` au CTest racine doit être
-coordonné par l'intégrateur (hotspot S1 signalé), de même que son exécution CI.
-Ni le CMake racine partagé ni le main voiture ne sont changés ici.
+Le CTest racine (`cmake -S tests/native`) exécute aussi les trois suites IMU
+via `add_subdirectory(imu)`, conformément à l'arbitrage intégrateur B1.
+Les suites existantes, le workflow et le main voiture restent inchangés.
 
 Build car ESP-IDF **v5.4.2 exécuté avec succès** pendant la reprise de revue :
 compilation réelle de `imu.cpp`, `calibration.cpp` et `idf_i2c.cpp`, génération
