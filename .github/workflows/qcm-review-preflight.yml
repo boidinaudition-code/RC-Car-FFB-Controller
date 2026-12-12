@@ -31,6 +31,13 @@ jobs:
         run: node tools/reference/v4_policy_reference.mjs
       - name: Verify v4 codec reference
         run: node tools/reference/wire_v4_reference.mjs
+      - name: Verify independent v5 vectors (not production codec)
+        run: node tools/reference/wire_v5_reference.mjs
+      - name: Verify compiled-table source and ordinary V2 representation
+        run: |
+          python3 tools/reference/contracts_tables.py --check
+          python3 tools/reference/ordinary_v2_reference.py
+          python3 tools/reference/imu_calibration_baseline_v1.py
 
       - name: Verify repository consistency and coverage inventory
         run: node tools/reference/audit_consistency.mjs

@@ -1,6 +1,6 @@
 # DEV-02 — Matrice d'acceptation IMUC par niveau
 
-Source des 18 familles : [DEC-12 et spécification IMU-CYD, §5 au SHA intégré](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/blob/001fc7bf4bd4a2c882d281ab4c40ed95c8b97930/docs/imu-calibration-cyd.md#5-vérifications-et-répartition-hermes) ; précision codec/session : [contrat v5 candidat](../contracts.md) et [interfaces S0](DEV-02-interfaces-s0.md). Ce registre remplace le tri documentaire de l'[audit préalable](DEV-02-arbitrages-v5.md) pour le suivi des preuves : une clause écrite n'est jamais un PASS produit. Aucune exécution produit IMUC dans ce lot.
+Source des 18 familles : [DEC-12 et spécification IMU-CYD, §5 au SHA intégré](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/blob/001fc7bf4bd4a2c882d281ab4c40ed95c8b97930/docs/imu-calibration-cyd.md#5-vérifications-et-répartition-hermes) ; précision codec/session : [contrat v5 candidat](../contracts.md) et [interfaces S0](DEV-02-interfaces-s0.md). Ce registre remplace le tri documentaire de l'[audit préalable](DEV-02-arbitrages-v5.md) pour le suivi des preuves : une clause écrite n'est jamais un PASS produit. Aucun parcours produit IMUC complet dans ce lot ; compilation et sous-domaines natifs uniquement (preuves ci-dessous).
 
 ## Lecture et verdict
 
@@ -29,4 +29,66 @@ Source des 18 familles : [DEC-12 et spécification IMU-CYD, §5 au SHA intégré
 | IMUC-17 — §3/4, matrice §2 : NVS lente et buffers saturés ne retardent pas la décision sûre ; reset/watchdog sans reprise ; aucun accroissement de limite temporelle. | chronologie attendue avec worker bloqué | horloge et worker suspendus, sorties espionnées | injecter contention puis STOP/NC et timeout, preuve latence logique | traces scope et horodatages sous charge, neutre <=140 ms depuis dernière commande valide lorsque applicable, pas une mesure d'immobilité |
 | IMUC-18 — §1/3/5 et DEV-21 : isolation effective confirmée, aucune activation pendant tout le parcours, signe et vibrations conformes aux critères instrumentés approuvés ; aucune extrapolation dynamique hors portes. | — | — | — | fiche opérateur, preuve d'isolation distincte de l'Enter, traces scope/IMU et mesures documentées avec SHA/config et validation propriétaire |
 
-Pour IMUC-04/05/06/07, les assertions qui nécessitent les seuils d'acquisition non figés restent SKIP jusque décision DEV-02/10 relue ; une faute mesurable couverte indépendamment peut être enregistrée comme sous-preuve, jamais comme PASS global. IMUC-18 est exclusivement HIL. Les essais électroniques/physiques ne sont pas un substitut à la suite logicielle. La matrice doit être mise à jour par la réalisation et la QA avec les identifiants des preuves, pas avec un verdict repris du texte de spécification.
+Pour IMUC-04/05/06/07, la [baseline numérique v1](../imu-calibration-baseline-v1.md) est désormais arrêtée au niveau conception et relue au SHA `3add9e8d3447a8de0309bdda941245523a4de7b9` ; elle n'est pas physiquement qualifiée. Une sous-preuve ne devient jamais un PASS global. IMUC-18 est exclusivement HIL.
+
+## Exécution du candidat S0 — verdicts actuels
+
+Le tableau précédent conserve **les critères complets à démontrer**, pas des
+résultats. Ci-dessous, chaque verdict concerne la famille entière au niveau
+indiqué. **SKIP ne signifie pas échec observé** ; les sous-preuves réellement
+PASS sont séparées. Aucun FAIL exploitable après correction locale des fixtures ;
+aucun PASS global IMUC. Le SHA exact soumis est celui du handoff de
+`t_4b7fc41d` vers `t_97290c89`, sur `dev/DEV-02-contrats-arbitrages` ; ne pas
+employer le SHA de la baseline comme SHA du candidat. Toutes les références
+locales ci-dessous sont versionnées dans le même candidat ; reproduction dans
+[DEV-02-candidat-s0.md](DEV-02-candidat-s0.md).
+
+Preuves :
+- **E1** `node tools/reference/wire_v5_reference.mjs` : PASS 311 vecteurs
+  indépendants (214+/97−), tailles radio 42/50 et UART 97/125, CRC/COBS/sens,
+  versions v1–v4 refusées, réserves, phases, miroir, QUERY 0/0. C'est une
+  référence, pas le codec DEV-03 ; aucun timer n'y existe.
+- **E2** `ctest --test-dir build/native-dev02 --output-on-failure` : PASS 4/4,
+  dont `contracts_tables_and_status` : 196 cas de **domaine STATUS seulement**,
+  table compilée 14 IDs/15 constantes/3 profils, interface abstraite compilée.
+  Pas de decode, machine d'état/corrélation ni I/O de production.
+- **E3** `python3 tools/reference/imu_calibration_baseline_v1.py` : PASS 8/8
+  synthétiques : statique vectorielle, cônes/bijection, gyro disjoint/résidu
+  strict, lacet amplitude/durée/transverse, rampe/t0 et ses refus. Ce sont
+  fonctions de référence, pas un composant DEV-10 complet ni six captures réelles.
+- **E4** `node tools/reference/verify_preparation.mjs` : PASS comparaisons
+  exactes des builders historiques calibration/diagnostics/FFB/IMU/profils/
+  système, registre numérique et DAG. `v4_policy_reference.mjs` : PASS 86 cas,
+  `system_v4_reference.mjs` : PASS 33 checks abstraits session/politique. Ne
+  prouvent pas le service IMU v5.
+- **E5** `node tools/reference/wire_v4_reference.mjs` : PASS 41/41 + 16 mutations,
+  hash fixture intact et comparaison au blob DEV-01. V4 n'est pas la production.
+- **E6** `python3 tools/reference/ordinary_v2_reference.py` : PASS record
+  complet V2 34 octets/CRC/domaines ; aucun store, A/B ou reprise après coupure.
+
+| Famille | R — verdict et preuve/résiduel | N — verdict et motif | I — verdict et motif | H — verdict et porte |
+|---|---|---|---|---|
+| IMUC-01 | SKIP — table BEGIN et sorties non exercée ; E4 historique seulement | SKIP — garde sécurité v5 absente | SKIP — harnais S/V absent | SKIP — opérateur/NC/instruments DEV-21 absents |
+| IMUC-02 | SKIP — causes IMU réparables v5 non exercées | SKIP — garde/masques runtime absents | SKIP — overlay/refus S/V/C absents | SKIP — non applicable |
+| IMUC-03 | SKIP — Enter/isolation/499–500 non exercés | SKIP — gestes et garde absents | SKIP — émission BEGIN non intégrée | SKIP — parcours opérateur DEV-21 absent |
+| IMUC-04 | SKIP — E3 sous-cas PASS numérique, parcours et acquisition continus non couverts | SKIP — acquisition DEV-10 absente | SKIP — progression six faces absente | SKIP — captures/référence orientation DEV-21 absentes |
+| IMUC-05 | SKIP — E3 sous-cas stabilité/cônes/rampe PASS ; gap/FIFO/saturation et retry complets absents | SKIP — fenêtre/bitmap runtime absents | SKIP — injection RETRY non intégrée | SKIP — refus/reprise physiques DEV-21 absents |
+| IMUC-06 | SKIP — E3 sous-cas bijection PASS ; identité/montage/det−1 complets absents | SKIP — validateur complet/identité absent | SKIP — revue et NVS non intégrées | SKIP — manifeste/repère mesuré DEV-21 absent |
+| IMUC-07 | SKIP — E3 gyro/résidu/lacet PASS ; chaîne six faces/biais/gravité complète absente | SKIP — acquisition/validation complète absente | SKIP — invalidation brouillon/NVS absente | SKIP — captures instrumentées DEV-21 absentes |
+| IMUC-08 | SKIP — E1 domaine action/step PASS ; edges/relâchement non couverts | SKIP — machine gestes absente | SKIP — compteurs CAPTURE non intégrés | SKIP — parcours boutons DEV-08/21 absent |
+| IMUC-09 | SKIP — E1 domaines ID/step/ACK PASS ; duplicate/tuple/seq/cycle non couverts | SKIP — E2 domaines STATUS PASS seulement ; machine absente | SKIP — pertes/reorder/retry non intégrés | SKIP — non applicable |
+| IMUC-10 | SKIP — E1 interdictions snapshot/flags PASS ; priorité événements/sorties non couverte | SKIP — sécurité/writers service absents | SKIP — injections pendant SAVE absentes | SKIP — scope/isolation DEV-21 absents |
+| IMUC-11 | SKIP — E4 timers conduite historiques PASS ; service300/60s/300s non couvert | SKIP — horloges/service runtime absents | SKIP — pertes/reboots v5 non intégrés | SKIP — mesures délais DEV-21 absentes |
+| IMUC-12 | SKIP — E1 QUERY structure PASS ; points de coupure non couverts | SKIP — store/A/B absent | SKIP — write/commit/relecture/ACK perdu non intégrés | SKIP — coupures autorisées DEV-21 absentes |
+| IMUC-13 | SKIP — E4 blobs calibration historique PASS ; identité/invalidation scénario v5 absent | SKIP — codec record et marqueur absents | SKIP — config/reboot/ARM non intégrés | SKIP — attestation/montage DEV-21 absents |
+| IMUC-14 | SKIP — E1 COMMITTED flags/révision/QUERY PASS ; corrélation/sortie/session neuve non couvertes | SKIP — E2 domaine PASS ; corrélation/retour conduite absent | SKIP — transaction/commit/recovery non intégrés | SKIP — opérateur/relecture/sorties DEV-21 absents |
+| IMUC-15 | SKIP — E1/E5 PASS tailles/CRC/COBS/sens/domaines ; conservation des timers service et croisement via vrais codecs non couverts | SKIP — E2 domaine PASS ; codec DEV-03 absent | SKIP — versions/fraîcheur/ACK runtime non intégrés | SKIP — non applicable |
+| IMUC-16 | SKIP — E1 projection fraîche représentable PASS ; visuels/péremption non éprouvés | SKIP — renderer absent | SKIP — fraîcheur/rendu/QUERY non intégrés | SKIP — photos/lisibilité/réactivité DEV-21 absentes |
+| IMUC-17 | SKIP — chronologie worker bloqué v5 absente | SKIP — workers/sorties non implémentés | SKIP — contention/STOP/délais non intégrés | SKIP — scope sous charge DEV-21 absent |
+| IMUC-18 | SKIP — non applicable, exclusivement HIL | SKIP — non applicable | SKIP — non applicable | SKIP — aucune isolation mesurée, vibration ou mesure d'actionnement DEV-21 |
+
+Les SKIP N/I relèvent des tickets propriétaires et de DEV-20 avant leurs
+acceptations ; ils ne sont pas un échec de compilation des contrats S0. Les
+portes DEV-08/G1, DEV-21/G2 et DEV-23/G4 n'ont pas été franchies par cette
+livraison ; DEV-22/G3 indépendant reste requis. Ni attestation Enter, ni log,
+ni trame acceptée, ni compilation ne prouve l'isolation ou l'arrêt physique.

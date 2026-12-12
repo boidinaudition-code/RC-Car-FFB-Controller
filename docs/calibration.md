@@ -1,5 +1,7 @@
 # Calibration — spécification v1.0
 
+**Cible v5 stricte :** [contracts.md §§3.1–3.2/4](contracts.md) et DEC-12 introduisent uniquement le service IMU passif guidé. Les interdictions radio générales de ce socle v4 ci-dessous restent vraies pour tout autre service ; aucune commande servo/ESC, cap, provisioning ni essai actif distant. Records calibration v1 et leurs octets inchangés. La représentation candidate du record ordinaire V2 est désormais fixée dans [components/contracts](../components/contracts/README.md#record-ordinaire-v2--représentation-candidate-figée-pour-dev-14), sans migration implicite ni implémentation de stockage.
+
 **Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
 
 

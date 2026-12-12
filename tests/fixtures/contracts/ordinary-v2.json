@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "provenance": "synthetic",
+  "source": "components/contracts/README.md ; assemblage explicite LE, CRC binascii.crc_hqx ; pas le codec DEV-14",
+  "name": "ordinary_v2_all_profiles_and_globals",
+  "revision": 7,
+  "payload_len": 24,
+  "length": 34,
+  "record_hex": "0200180007000000001e19140f0a1e3228231e0f0f28191e141446145000233252b7",
+  "expected": {
+    "profile_id": 0,
+    "profiles": [[30,25,20,15,10,30],[50,40,35,30,15,15],[40,25,30,20,20,70]],
+    "accel_limit_pct": 20,
+    "brightness_pct": 80,
+    "ffb_preference": 0,
+    "steering_expo_pct": 35,
+    "accel_progress_pct": 50
+  }
+}

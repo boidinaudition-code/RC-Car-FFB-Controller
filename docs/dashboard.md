@@ -1,5 +1,7 @@
 # Tableau de bord CYD — conception v0.5
 
+**Formats wire :** le [contrat v5 strict candidat, §4](contracts.md#4-uart-cyd-v5--snapshot-complet) prime sur les tailles/sous-pages historiques v4 ci-dessous : payload SNAPSHOT 97, décodé 125, COBS 126 + séparateur, CAL_IMU=5 avec miroir de validité et QUERY hors service 0/0 frais <300 ms. v1–v4 rejetées en production ; les fixtures v4 restent une régression, pas un repli. Aucun gel S1 avant revue indépendante.
+
 **Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
 
 

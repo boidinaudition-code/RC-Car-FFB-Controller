@@ -39,7 +39,7 @@ flowchart LR
 | [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
 | [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
 | [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
-| [Contrats logiciels v4](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v4.json) |
+| [Contrats logiciels v5 candidats](docs/contracts.md) | Cible radio/UART stricte, interfaces natives, sessions et configuration ; [vecteurs v5](tests/fixtures/contracts/v5.json), [régressions v4 intactes](tests/fixtures/contracts/v4.json) |
 | [Diagnostic et maintenance](docs/diagnostics.md) | Console locale, procédures par carte, [journaux JSONL](docs/log-format.md) et [fixtures](tests/fixtures/diagnostics/v1.json) |
 | [Simulation système](docs/simulation.md) | Banc virtuel, 25 scénarios exécutés sur référence abstraite ; [résultats](tests/fixtures/system/v1.json) |
 | [Calibration IMU guidée sur CYD](docs/imu-calibration-cyd.md) | Décision du 12/12/2026 : 10 étapes sans PC ; extension v5 à geler avant S1, v4 historique | 
