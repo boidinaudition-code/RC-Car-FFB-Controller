@@ -2,7 +2,7 @@
 
 Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
-**Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.4 + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
+**Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.6 GM3 (prototype sur platine V0.4) + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
 
 ## Architecture retenue
 
@@ -53,7 +53,7 @@ flowchart LR
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
 | [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons DFGT approuvés, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
-| [Intégration mécanique véhicule](hardware/vehicle/README.md) | Rustler 4X4 6723, vidéo V0.4 et commande V0.5, mesures et audits |
+| [Intégration mécanique véhicule](hardware/vehicle/README.md) | Rustler 4X4 6723, vidéo V0.6 GM3 sur platine V0.4 et commande V0.5 |
 | [Roadmap véhicule](hardware/vehicle/ROADMAP.md) | Gabarits, cohabitation, essais physiques et preuves |
 | [CAO V0.7](hardware/enclosure/v0.7/) | STEP, notice et rapport de validation numérique |
 | [Roadmap mécanique](hardware/enclosure/ROADMAP.md) | Avancement et portes de prototypage |
@@ -112,3 +112,6 @@ Licence [MIT](LICENSE) pour le projet original ; conserver licences et notices t
 
 ## Correctifs audit du 12/12/2026
 [Rapport et suivi](docs/audit-corrections-2026-12-12.md) ; [manifeste CAO véhicule](hardware/vehicle/artifacts-manifest.json). Navigation V4 harmonisée, tests abstraits de persistance renforcés, preuves RV2–RV7 rattachées aux cartes existantes. Archives V0.4/V0.5 récupérées et vérifiées, 20 STEP réimportés et 16 STL contrôlés. Les 39 exports manquants ont été publiés à l'identique ; les 46 fichiers d'origine (hors notices Git) sont inventoriés avec SHA256. Aucune qualification matérielle revendiquée.
+
+## Évolution vidéo V0.6 — GM3
+[Support GM3 antivibratoire](hardware/vehicle/v0.6/README.md) : les oreilles H40/H55 ne sont plus la cible. Adaptateur sur pad V0.4, quatre isolateurs et plateau flottant à percer après relevé du GM3 réel. VTX et commande V0.5 conservés; rail vidéo à requalifier, aucun essai physique ni volume balayé validé. Exports prototypes remis hors Git; source paramétrique dans V0.6. Aucun changement Hermes.
