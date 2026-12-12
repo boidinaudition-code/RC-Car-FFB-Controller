@@ -6,7 +6,7 @@
 |---|---|---|
 | V0.3 | Supports universels historiques, pont commun abandonné pour l'implantation avant | Archive locale, non normative |
 | [V0.4 vidéo](v0.4/README.md) | Platine quatre points, Moonlight 20 ou 25 mm, caméra H40 ou H55, supports TPU | [Mesures STL](v0.4/measurements.json), [126 contrôles numériques](v0.4/validation.json) |
-| [V0.6 vidéo GM3](v0.6/README.md) | Adaptateur antivibratoire sur pad V0.4, remplace H40/H55 comme cible | Générateur paramétrique; exports remis hors Git, 26 contrôles locaux, montage non validé |
+| [V0.6 vidéo GM3](v0.6/README.md) | Adaptateur antivibratoire sur pad V0.4, remplace H40/H55 comme cible | Générateur paramétrique; exports remis hors Git, 34 contrôles locaux, montage non validé |
 | [V0.5 commande](v0.5/README.md) | Socle IMU/buck et plateau supérieur ESP32 démontable | [148 contrôles numériques](v0.5/validation.json) |
 
 ## Interface et implantation retenues
@@ -40,4 +40,4 @@ Les deux archives ont été récupérées avec leurs SHA256 d'origine ; [rapport
 Les STEP individuels et STL se trouvent dans `pieces/`, les scripts et assemblages à la racine de la révision. Les fichiers d'origine ont été publiés sans modification ; les notices de Git restent actualisées. Les anciennes alternatives de V0.4 ne sont pas le montage V0.5 courant. Le manifeste et les contrôles d'intégrité ne remplacent pas les essais physiques.
 
 ## Évolution V0.6 — GM3
-Le support caméra H40/H55 devient historique. Conserver la platine VTX V0.4 et ses ancrages, remplacer uniquement les oreilles par l'adaptateur et la platine flottante V0.6. Voir [notice GM3](v0.6/README.md) pour cotes, amortisseurs, version réelle à identifier, alimentation et gates. L'IMU FFB reste sur socle rigide V0.5. Le manifeste historique V0.4/V0.5 reste inchangé; aucune publication binaire V0.6 revendiquée.
+Le support caméra H40/H55 devient historique. Conserver la platine VTX V0.4 et ses ancrages, remplacer uniquement les oreilles par l'adaptateur et la platine flottante V0.6. Voir [notice GM3](v0.6/README.md) pour entraxe constructeur 41 × 8,5 mm, amortisseurs, version réelle à identifier, alimentation et gates. L'IMU FFB reste sur socle rigide V0.5. Le manifeste historique V0.4/V0.5 reste inchangé; aucune publication binaire V0.6 revendiquée.
