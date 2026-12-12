@@ -20,3 +20,8 @@ target_include_directories(imu_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(imu_test PRIVATE imu_under_test)
 target_compile_options(imu_test PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME imu COMMAND imu_test)
+
+add_executable(imu_pipeline_test imu_pipeline_test.cpp)
+target_link_libraries(imu_pipeline_test PRIVATE imu_under_test)
+target_compile_options(imu_pipeline_test PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME imu_pipeline COMMAND imu_pipeline_test)
