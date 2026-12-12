@@ -52,6 +52,8 @@ class Lsm6dsox {
  private:
   std::optional<std::uint8_t> identity_{};
   I2c& bus_; bool configured_{}; bool counter_seen_{}; std::uint8_t counter_{};
+  std::uint64_t last_acquired_us_{};
+  std::uint32_t last_sequence_{};
   std::uint32_t overruns_{};
 };
 struct GravityResult { Vec up{}, acceleration{}; bool corrected{}; };
@@ -82,6 +84,8 @@ class Pipeline {
   bool attitude_initialized() const { return attitude_; }
   std::optional<Transform> transform() const { return calibrated_?std::optional<Transform>(r_):std::nullopt; }
   std::optional<double> observed_odr_hz() const;
+  std::optional<Vec> raw_accel_bias_m_s2() const { return calibrated_?std::optional<Vec>(ba_):std::nullopt; }
+  std::optional<Vec> raw_gyro_bias_rad_s() const { return calibrated_?std::optional<Vec>(bw_):std::nullopt; }
  private:
   Transform r_{}; Vec ba_{}, bw_{}, up_{}, flat_sum_{};
   std::array<Vec,1002> flat_accel_{},flat_gyro_{};

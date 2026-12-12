@@ -19,7 +19,10 @@ Les seuils sont implémentés comme critères de **conception**, non qualifiés.
   mesure de latence, notamment sous la granularité FreeRTOS à qualifier.
 - `read_pair(timing,out)` consomme au plus deux mots FIFO, refuse débordement,
   plein, tags/cycles incompatibles, rail >=98 %, erreur/timeout et métadonnées
-  non qualifiées. `out` est vidé avant toute tentative. Pas d'interpolation.
+  non qualifiées. Entre deux paires acceptées, le driver exige la séquence
+  suivante (u32 modulo) et un temps strictement croissant avec dt ∈ [3,15[ ms.
+  `out` est vidé avant toute tentative, même si seule la seconde lecture
+  échoue. Une FIFO sans paire ne change pas la dernière référence. Pas d'interpolation.
   Les registres/unités ont été vérifiés contre DS12814 Rev4 et le header du
   [pilote ST v3.3.1](https://github.com/STMicroelectronics/lsm6dsox-pid/tree/82e615e799f2683f2e6562c4df7d6193313b15df)
   ; aucun code ST ni dépendance tierce n'est importé.
@@ -108,18 +111,30 @@ transaction_id inventé par ce moteur.
 
 ## Diagnostic et mémoire
 
-Pour `imu status` (console DEV-13), lire `identity()/configured()/overruns()`
-du driver et `calibrated()/transform()/attitude_initialized()/observed_odr_hz()`
-du pipeline, puis `diagnostic()` pour état, âge, erreur et six mesures aux unités
-wire. Cadence observée = intervalles réellement traités / durée d'acquisition
-(après >=1 s), optionnelle, jamais une qualification automatique. `Capture`
-sert `capture imu 1..10` seulement après autorisation de service isolé ;
-annulation immédiate sur perte d'autorisation, au plus 5 entrées/s, sans buffer
-non borné ni écriture bloquante. Les mesures invalides sont absentes
-(`wire_values=nullopt`) et doivent être sérialisées `null`, pas zéro/ancienne
-mesure. DEV-19 possède enveloppe JSONL, provenance, compteurs de drops, débit
-et sink ; le composant n'imprime jamais dans le chemin critique. Ce dépôt
-n'intègre pas encore le parseur/routeur console voiture.
+`imu/service.hpp` raccorde le driver, le pipeline et le moteur CYD, dans une
+seule tâche propriétaire. Appeler `Service::configure()` pour (ré)initialiser ;
+`acquire()` lit une paire et ne transmet au moteur CYD que le brut frais en
+service isolé. `tick()` tourne même sans paire ; une erreur I²C/FIFO/rail
+invalide immédiatement le pipeline. Une FIFO vide seule n'est pas une panne
+avant l'échéance locale. Les paires datées au plus tard au défaut ou à la
+reconfiguration ne servent jamais à la reprise.
+
+Routage pour DEV-13 : `imu status` lit `imu_status(now)` ; `capture imu N`
+appelle `capture_imu(now,N,isolated_passive)` puis `capture_sample()` en service
+isolé, au plus 5 Hz, annulation à la perte d'autorisation. `LogSample` porte
+les champs nommés du log IMU : booléen `valid`, âge, mesures en cm/s², dixièmes
+de °/s et compteur FIFO. Champ absent → `null`, jamais la dernière mesure.
+Le statut distingue ODR nominale de l'observation calculée après >=1 s ;
+celle-ci n'est pas une qualification. Pas d'E/S console, de JSONL, de
+stockage ni d'accès aux actionneurs dans le composant.
+
+`imu_ready()` est uniquement le prédicat IMU local (fraîcheur <15 ms, attitude
+et warm-up, prêt hors service isolé) ; `imu_rx_ready()` exige validité explicite
+et âge transmis <30 ms. DEV-13 doit les combiner aux interlocks et à la
+fraîcheur de liaison/session à chaque évaluation. Aucune transition ARM/RUN,
+réactivation automatique, attestation ou timestamp produit par ce service.
+Le main passif, le routeur console et la machine d'armement ne sont pas
+montés ici ; côté CYD, les transports et le rendu restent aux tâches aval.
 
 `Pipeline` et `Calibration` ont chacun un buffer fixe d'environ 48 KiB :
 les allouer statiquement ou explicitement en RAM interne, **pas sur la pile
@@ -136,14 +151,16 @@ ctest --test-dir build/imu --output-on-failure
 python3 tests/native/imu/mutation_probe.py
 ```
 
-La suite compile les **sources de production** `imu.cpp/calibration.cpp`.
+La suite compile les **sources de production** `imu.cpp/calibration.cpp/service.cpp`.
 La traduction JSON→header ne calcule aucun attendu ; elle lit les 11 contrôles
 figés `imu-gravity-v1.json` et `six_faces.json`. Contrôles supplémentaires :
 I²C erreur/timeout/identité/configuration/FIFO/rails, réponse des filtres à
 8/12/25/40/60 Hz, initialisation/warm-up/âge15ms, 24 repères det+1 et biais en
 repère brut, gyro indépendant, lacet positif/négatif/transverse, interruptions,
-stabilité vectorielle et horloge wrap. Quatre mutations compilables sont
-rejetées : signe gyro, fc, âge inclusif, résiduel gyro strict.
+stabilité vectorielle et horloge wrap. Les mocks de bout en bout passent
+par le FIFO jusqu'aux diagnostics, au prédicat IMU et au brouillon CYD.
+Cinq mutations compilables sont rejetées : signe gyro, fc, âge inclusif,
+résiduel gyro strict et absence d'invalidation de service sur timeout.
 
 La suite est autonome : l'ajout `add_subdirectory(imu)` au CTest racine doit être
 coordonné par l'intégrateur (hotspot S1 signalé), de même que son exécution CI.
@@ -167,5 +184,5 @@ sont un entraxe de fixation, pas un bras IMU. Accélération locale au point
 capteur, aucune compensation de bras de levier, estimation de vitesse ou
 adhérence. DEV-21/RV6 relève le montage et les rotations instrumentées,
 qualifie cadence réelle, warm-up, seuils, vibrations et signe ; toutes ces
-portes restent ouvertes. Les tests natifs et les oracles idéaux ne sont ni
+portes restent ouvertes ([protocole DEV-21](../../../../docs/reviews/DEV-10-protocole-qualification-DEV-21.md)). Les tests natifs et les oracles idéaux ne sont ni
 une validation matérielle ni le PASS global des familles IMUC.

@@ -77,6 +77,10 @@ Error Lsm6dsox::read_pair(const RawSample& timing, RawSample& out) {
     else sample.accel[i]=raw*0.000488*kGravity;
   }
   e=sample_error(sample); if(e!=Error::None) return fail(e);
+  if(counter_seen_&&(sample.sequence!=static_cast<std::uint32_t>(last_sequence_+1u)||
+     sample.acquired_us<=last_acquired_us_||sample.acquired_us-last_acquired_us_<3000||
+     sample.acquired_us-last_acquired_us_>=15000)) return fail(Error::Gap);
+  last_acquired_us_=sample.acquired_us;last_sequence_=sample.sequence;
   counter_seen_=true; counter_=static_cast<std::uint8_t>(ctr0); out=sample; return Error::None;
 }
 std::optional<GravityResult> gravity_step(Vec up, Vec f, Vec w, double dt) {

@@ -1,4 +1,4 @@
-#include "imu/calibration.hpp"
+#include "imu/service.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -13,10 +13,11 @@ RawSample raw(std::uint32_t n, Vec a={0,0,kGravity}, Vec w={}) {return {a,w,1000
 struct Bus: I2c {
   std::array<std::uint8_t,256> regs{};std::deque<std::array<std::uint8_t,7>> fifo{};
   Error error{Error::None};bool stuck{},mismatch{};
+  Error second_word_error{Error::None};
   Bus(){regs[15]=0x6c;}
   Error read(std::uint8_t reg,std::uint8_t* out,std::size_t n,unsigned timeout) override {
     CHECK(timeout==1);if(error!=Error::None)return error;
-    if(reg==0x78){CHECK(n==7&&!fifo.empty());auto word=fifo.front();fifo.pop_front();std::copy(word.begin(),word.end(),out);}
+    if(reg==0x78){CHECK(n==7&&!fifo.empty());if(fifo.size()==1&&second_word_error!=Error::None)return second_word_error;auto word=fifo.front();fifo.pop_front();std::copy(word.begin(),word.end(),out);}
     else for(std::size_t i=0;i<n;++i)out[i]=regs[reg+i];
     if(reg==0x10&&mismatch)out[0]=0;
     return Error::None;
@@ -28,7 +29,41 @@ struct Bus: I2c {
     regs[0x3a]=2;fifo.push_back({static_cast<std::uint8_t>((1<<3)|(ctr<<1)),0,0,0,0,0,0});
     fifo.push_back({static_cast<std::uint8_t>((2<<3)|(ctr<<1)),0,0,0,0,static_cast<std::uint8_t>(z&255),static_cast<std::uint8_t>((z>>8)&255)});
   }
+  void pair_si(unsigned ctr, Vec a, Vec w) {
+    pair(ctr);
+    for(unsigned i=0;i<3;++i) {
+      const auto encode=[i](auto& word,double counts) {
+        const auto value=static_cast<std::uint16_t>(std::lround(counts));
+        word[1+2*i]=value&255;word[2+2*i]=value>>8;
+      };
+      encode(fifo[fifo.size()-2],w[i]/(0.070*kPi/180));
+      encode(fifo.back(),a[i]/(0.000488*kGravity));
+    }
+  }
 };
+void driver_continuity_tests();
+void driver_partial_read_tests() {
+  for(auto error:{Error::Io,Error::Timeout}) {
+    Bus bus; Lsm6dsox driver(bus); RawSample out;
+    CHECK(driver.configure()==Error::None);
+    bus.pair(); bus.fifo.front()[1]=0x9c; bus.fifo.front()[2]=0xff; // -100 gyro counts, LE.
+    CHECK(driver.read_pair(raw(10),out)==Error::None);
+    CHECK(out.healthy&&std::abs(out.gyro[0]+7*kPi/180)<1e-10);
+    bus.pair(1); bus.second_word_error=error;
+    CHECK(driver.read_pair(raw(11),out)==error);
+    CHECK(bus.fifo.size()==1&&!driver.configured());
+    CHECK(!out.healthy&&!out.consecutive&&!out.cadence_qualified);
+    CHECK(out.acquired_us==0&&out.sequence==0&&out.accel==Vec{}&&out.gyro==Vec{});
+    bus.second_word_error=Error::None;
+    CHECK(driver.read_pair(raw(11),out)==Error::Configuration&&bus.fifo.size()==1);
+  }
+  for(auto tag:{0x08,0x12,0x20}) { // Same sensor, mismatched counter, unexpected sensor.
+    Bus bus; Lsm6dsox driver(bus); RawSample out;
+    CHECK(driver.configure()==Error::None);
+    bus.pair(); bus.fifo.back()[0]=static_cast<std::uint8_t>(tag);
+    CHECK(driver.read_pair(raw(0),out)==Error::Fifo&&!out.healthy&&!driver.configured());
+  }
+}
 void driver_tests() {
   Bus bus;Lsm6dsox d(bus);RawSample out;
   CHECK(d.read_pair(raw(0),out)==Error::Configuration);CHECK(d.configure()==Error::None);
@@ -42,6 +77,35 @@ void driver_tests() {
   for(auto error:{Error::Io,Error::Timeout}) {Bus b;b.error=error;Lsm6dsox x(b);CHECK(x.configure()==error);}
   Bus mismatch;mismatch.mismatch=true;Lsm6dsox mismatch_d(mismatch);CHECK(mismatch_d.configure()==Error::Configuration);
   Bus b;Lsm6dsox x(b);CHECK(x.configure()==Error::None);b.error=Error::Timeout;CHECK(x.read_pair(raw(0),out)==Error::Timeout);CHECK(!out.healthy);
+  driver_continuity_tests();driver_partial_read_tests();
+}
+void driver_continuity_tests() {
+  const auto first=raw(10);
+  auto second=raw(11);
+  auto missing=second; ++missing.sequence; // Time and FIFO tags alone look plausible.
+  auto duplicate_time=second; duplicate_time.acquired_us=first.acquired_us;
+  auto backward_time=second; backward_time.acquired_us=first.acquired_us-1;
+  auto too_soon=second; too_soon.acquired_us=first.acquired_us+2999;
+  auto too_late=second; too_late.acquired_us=first.acquired_us+15000;
+  auto unattested=second; unattested.consecutive=false;
+  for(const auto& bad:{missing,duplicate_time,backward_time,too_soon,too_late,unattested}) {
+    Bus bus; Lsm6dsox driver(bus); RawSample out;
+    CHECK(driver.configure()==Error::None);
+    bus.pair(3); CHECK(driver.read_pair(first,out)==Error::None);
+    CHECK(out.acquired_us==first.acquired_us&&out.sequence==first.sequence);
+    bus.pair(0); CHECK(driver.read_pair(bad,out)==Error::Gap);
+    CHECK(!out.healthy&&out.acquired_us==0&&out.sequence==0&&out.accel==Vec{}&&out.gyro==Vec{});
+    CHECK(!driver.configured());
+  }
+  Bus bus; Lsm6dsox driver(bus); RawSample out;
+  CHECK(driver.configure()==Error::None);
+  auto last=first; last.sequence=std::numeric_limits<std::uint32_t>::max();
+  bus.pair(3); CHECK(driver.read_pair(last,out)==Error::None);
+  bus.regs[0x3a]=0; CHECK(driver.read_pair(second,out)==Error::Stale);
+  CHECK(driver.configured()&&!out.healthy&&out.acquired_us==0);
+  second.sequence=0; second.acquired_us=first.acquired_us+3000;
+  bus.pair(0); CHECK(driver.read_pair(second,out)==Error::None);
+  CHECK(out.acquired_us==second.acquired_us&&out.sequence==second.sequence);
 }
 void gravity_oracles() {
   unsigned checks=0;
@@ -154,4 +218,103 @@ void robustness_tests() {
   CHECK(block(directions[0])==c::ImuPhase::Retry);
   std::cout<<"24 signed mountings, raw biases, residual/boundary/negative tests PASS\n";
 }
-int main(){driver_tests();gravity_oracles();filter_tests();pipeline_tests();calibration_tests();robustness_tests();std::cout<<"IMU driver/filter/pipeline/calibration PASS (synthetic only)\n";}
+void service_tests() {
+  for(const auto fault:{Error::Timeout,Error::Gap,Error::Saturation,Error::Fifo,Error::Stale}) {
+    Bus bus; Lsm6dsox driver(bus); Pipeline pipe; Calibration measurement;
+    Service service(driver,pipe,measurement);
+    c::ImuCalibrationV1 rec{};rec.transform=kIdentity;
+    c::CalibrationContext ctx{};ctx.identity_attested=true;ctx.attested_transform=kIdentity;
+    CHECK(service.configure(0)==Error::None);CHECK(pipe.calibration(rec,ctx));
+    const auto feed_pair=[&](unsigned i, int z=2049) {
+      bus.pair(i%4,z);const auto s=raw(i);return service.acquire(s,s.acquired_us,false);
+    };
+    const auto healthy=[&](unsigned first) {
+      for(unsigned i=first;i<=first+666;++i) {
+        CHECK(feed_pair(i)==Error::None);
+        const auto now=raw(i).acquired_us;
+        CHECK(service.imu_ready(now,false)==(i==first+666));
+        CHECK(!service.imu_ready(now,true)); // Passive service can never arm.
+      }
+    };
+    healthy(0);
+    const auto now=raw(666).acquired_us;
+    const auto status=service.imu_status(now);
+    CHECK(status.identity==0x6c&&status.configured&&status.calibrated&&status.attitude_initialized);
+    CHECK(status.nominal_odr_hz==208&&!status.observed_odr_hz&&status.transform==kIdentity);
+    CHECK(status.data.valid&&status.data.age_ms==0&&status.data.ax_cms2==0&&status.data.gx_ddeg_s==0);
+    CHECK(!service.capture_imu(now,1,false));CHECK(!service.capture_imu(now,11,true));
+    CHECK(service.capture_imu(now,1,true));CHECK(service.capture_sample(now,true)->valid);
+    auto t=raw(667);
+    if(fault==Error::Stale) {
+      bus.regs[0x3a]=0;
+      CHECK(service.acquire(t,now+14999,true)==Error::Stale);
+      CHECK(service.imu_status(now+14999).data.valid);
+      t.acquired_us=now+15000;
+      CHECK(service.acquire(t,t.acquired_us,true)==Error::Stale);
+    } else {
+      if(fault==Error::Timeout)bus.second_word_error=fault;
+      if(fault==Error::Gap)++t.sequence;
+      if(fault==Error::Fifo)bus.regs[0x3b]=0x40;
+      bus.pair(3,fault==Error::Saturation?32767:2049);
+      CHECK(service.acquire(t,t.acquired_us,true)==fault);
+    }
+    const auto bad=service.imu_status(t.acquired_us);
+    CHECK(bad.error==fault&&!bad.data.valid&&!bad.data.age_ms&&!bad.data.ax_cms2&&!bad.data.gx_ddeg_s);
+    CHECK(bad.data.fifo_overruns==(fault==Error::Fifo?1u:0u));
+    CHECK(!service.imu_ready(t.acquired_us,false));
+    const auto captured=service.capture_sample(now+200000,true);
+    CHECK(captured&&!captured->valid&&!captured->az_cms2&&!captured->gz_ddeg_s);
+    CHECK(!service.capture_sample(now+400000,false));CHECK(!service.capture_sample(now+600000,true));
+    bus.fifo.clear();bus.regs[0x3b]=0;bus.second_word_error=Error::None;
+    CHECK(service.configure(now+200000)==Error::None);
+    bus.pair(0);CHECK(service.acquire(raw(666),now+200001,false)==Error::Stale); // Queued old pair.
+    CHECK(service.configure(now+200001)==Error::None);
+    const auto future=raw(800);bus.pair(0);
+    CHECK(service.acquire(future,future.acquired_us-1,false)==Error::Stale);
+    CHECK(!service.imu_ready(future.acquired_us,false));
+    CHECK(service.configure(future.acquired_us)==Error::None);
+    healthy(801);
+  }
+  CHECK(!imu_rx_ready(false,0));CHECK(!imu_rx_ready(true,std::nullopt));
+  CHECK(imu_rx_ready(true,29));CHECK(!imu_rx_ready(true,30));CHECK(!imu_rx_ready(true,0xffff));
+  std::cout<<"FIFO -> pipeline -> status/capture/IMU gate, five faults and fresh recovery PASS\n";
+}
+void service_cyd_test() {
+  Bus bus; Lsm6dsox driver(bus); Pipeline pipe; Calibration measurement;
+  Service service(driver,pipe,measurement);
+  CHECK(service.configure(0)==Error::None);
+  const c::Fingerprint id{0x42};
+  unsigned n=0;
+  const auto block=[&](Vec a,Vec w={},unsigned count=625) {
+    while(count--) {
+      const auto t=raw(n);bus.pair_si(n%4,a,w);++n;
+      CHECK(service.acquire(t,t.acquired_us,true)==Error::None);
+      CHECK(!service.imu_ready(t.acquired_us,true));
+    }
+  };
+  const auto enter=[&](unsigned step){CHECK(measurement.capture(step,raw(n).acquired_us));};
+  CHECK(measurement.start(kIdentity,id,true));
+  enter(2);block(directions[0],{},1);
+  bus.pair(n%4);bus.second_word_error=Error::Timeout;
+  CHECK(service.acquire(raw(n),raw(n).acquired_us,true)==Error::Timeout);
+  CHECK(measurement.status().phase==c::ImuPhase::Cancelled&&!measurement.candidate());
+  CHECK(!measurement.capture(2,raw(n).acquired_us));
+  bus.fifo.clear();bus.second_word_error=Error::None;
+  CHECK(service.configure(raw(n++).acquired_us)==Error::None);
+  CHECK(measurement.start(kIdentity,id,true));
+  for(unsigned i=0;i<6;++i) {
+    enter(i+2);block(directions[i]);
+    CHECK(measurement.status().accepted_faces==((1u<<(i+1))-1));
+  }
+  enter(8);block(directions[0]);block(directions[0]);
+  enter(9);block(directions[0]);CHECK(measurement.status().progress_pct==50);
+  block(directions[0],{0,0,45*kPi/180},208);
+  block(directions[0],{},624);CHECK(!measurement.candidate());
+  block(directions[0],{},1);
+  const auto candidate=measurement.candidate();
+  CHECK(candidate&&candidate->hardware.bytes==id.bytes&&candidate->transform==kIdentity);
+  CHECK(!service.imu_status(raw(n-1).acquired_us).calibrated); // No implicit SAVE.
+  service.tick(raw(n).acquired_us,false);CHECK(!measurement.candidate());
+  std::cout<<"Mock FIFO -> CYD six-face/gyro/yaw: explicit restart, review-only DTO, no implicit SAVE PASS\n";
+}
+int main(){driver_tests();gravity_oracles();filter_tests();pipeline_tests();calibration_tests();robustness_tests();service_tests();service_cyd_test();std::cout<<"IMU driver/filter/pipeline/calibration PASS (synthetic only)\n";}

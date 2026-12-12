@@ -13,6 +13,7 @@ mutants = [
     ("anti_alias_cutoff", "imu.cpp", "w=2*kPi*12/208", "w=2*kPi*20/208"),
     ("stale_inclusive", "imu.cpp", "now-last_us_>=15000", "now-last_us_>15000"),
     ("gyro_strict", "calibration.cpp", "norm(sub(s.gyro,*bw))<kPi/180", "norm(sub(s.gyro,*bw))<=kPi/180"),
+    ("service_timeout_reuses_sample", "service.cpp", "invalidate(fault,now);", "if(fault!=Error::Timeout)invalidate(fault,now);"),
 ]
 with tempfile.TemporaryDirectory(prefix="imu-mutations-", dir=build) as temp:
     work = Path(temp)
@@ -22,15 +23,16 @@ with tempfile.TemporaryDirectory(prefix="imu-mutations-", dir=build) as temp:
         assert text.count(before) == 1, (name, "mutation target changed")
         path = work / name
         path.mkdir()
-        for unit in ("imu.cpp", "calibration.cpp"):
+        for unit in ("imu.cpp", "calibration.cpp", "service.cpp"):
             (path / unit).write_text(text.replace(before, after) if unit == file else (source / unit).read_text())
         exe = path / "probe"
         subprocess.run([
             shutil.which("c++") or "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
             "-I" + str(source / "include"), "-I" + str(root / "components/contracts/include"), "-I" + str(work),
-            str(path / "imu.cpp"), str(path / "calibration.cpp"), str(Path(__file__).with_name("imu_test.cpp")), "-o", str(exe),
+            str(path / "imu.cpp"), str(path / "calibration.cpp"), str(path / "service.cpp"),
+            str(Path(__file__).with_name("imu_test.cpp")), "-o", str(exe),
         ], check=True, timeout=60)
         result = subprocess.run([str(exe)], text=True, capture_output=True, timeout=30)
         assert result.returncode != 0, (name, "SURVIVED")
         print(name + ": KILLED; " + result.stderr.strip())
-print("4/4 compiling mutations rejected by production tests (synthetic only)")
+print(f"{len(mutants)}/{len(mutants)} compiling mutations rejected by production tests (synthetic only)")
