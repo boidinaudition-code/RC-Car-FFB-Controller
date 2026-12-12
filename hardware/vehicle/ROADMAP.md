@@ -14,3 +14,5 @@ Statut au 12/12/2026 : CAO numérique disponible dans les packs du propriétaire
 | RV7 — Validation propriétaire | Ouverte | Preuves réelles (date, matériel, mesures, photos, SHA, anomalies et décision), requalification après toute correction; ne remplace pas les gates DEV-08/21/22/23 |
 
 Procéder accu débranché et moteur déconnecté pour les contrôles d'ajustement; aucun roulage avant les portes matérielles et logicielles applicables. Les mesures d'intégration doivent être jointes au dossier de preuves concerné, et les rapports numériques ne peuvent pas fermer les portes physiques.
+
+Rattachement Hermes : RV2–RV5 préalables et RV6 banc relèvent des preuves DEV-21 et de la revue DEV-22 (G3) avant roulage. Les essais dynamiques autorisés de RV5/RV6 relèvent de DEV-23 (G4), puis clôture RV7 par le propriétaire ; DEV-24 archive. RV7 n'est pas un préalable aux essais dynamiques qu'elle valide.

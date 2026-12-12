@@ -31,3 +31,9 @@ Archives complètes remises au propriétaire dans la conversation :
 - RC_Rustler_Integration_V05_Commande.zip — SHA256 1410f7841a6f4a3f636135ed0e7e4536ea7beb15805c99e572cd984d35ef9f19
 
 Les packs contiennent les STEP, STL, scripts Python et rendus. Les références sources externes sont nécessaires pour reproduire les mesures V0.4 et le contrôle OBJ V0.5. Ne pas marquer les exports absents comme présents. Voir [inventaire](ARTIFACTS.md).
+
+## Contrôle des archives récupérées
+Les deux archives ont été récupérées avec leurs SHA256 d'origine ; [rapport de contrôle](../../docs/reviews/vehicle-archives-2026-12-12.json) et [manifeste](artifacts-manifest.json). Les 20 STEP et 16 STL ont été inspectés numériquement. Le manifeste est l'autorité pour la disponibilité effective dans Git. Les modèles source tiers nécessaires aux mesures et à la régénération ne sont pas inclus ; la CAO demeure un prototype.
+
+### Publication des exports originaux
+Les STEP individuels et STL se trouvent dans `pieces/`, les scripts et assemblages à la racine de la révision. Les fichiers d'origine ont été publiés sans modification ; les notices de Git restent actualisées. Les anciennes alternatives de V0.4 ne sont pas le montage V0.5 courant. Le manifeste et les contrôles d'intégrité ne remplacent pas les essais physiques.

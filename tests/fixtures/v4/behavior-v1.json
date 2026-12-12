@@ -2511,6 +2511,383 @@
         "locked": true,
         "ffb_authorized": false
       }
+    },
+    {
+      "id": "V4-79",
+      "description": "Réarmement interdit après échec de sauvegarde",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false,
+        "dirty": true
+      },
+      "events": [
+        {
+          "type": "edit_commit",
+          "t": 0
+        },
+        {
+          "type": "commit_failed",
+          "t": 10
+        },
+        {
+          "type": "arm",
+          "t": 1000,
+          "fresh": true
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "accepted": false,
+        "dirty": true,
+        "save_failed": true
+      }
+    },
+    {
+      "id": "V4-80",
+      "description": "Réarmement interdit avec réglage non sauvegardé",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "gain",
+          "t": 0,
+          "value": 35
+        },
+        {
+          "type": "arm",
+          "t": 100,
+          "fresh": true
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "accepted": false,
+        "dirty": true
+      }
+    },
+    {
+      "id": "V4-81",
+      "description": "Gains par profil et luminosité conservés après commit et reboot",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false,
+        "gain_qualified": true,
+        "profile_qualified": true,
+        "brightness_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "t": 0,
+          "value": 35
+        },
+        {
+          "type": "profile",
+          "t": 250,
+          "value": 1
+        },
+        {
+          "type": "tick",
+          "t": 750
+        },
+        {
+          "type": "gain",
+          "t": 1000,
+          "value": 55
+        },
+        {
+          "type": "brightness",
+          "t": 1100,
+          "value": 90
+        },
+        {
+          "type": "select",
+          "t": 1200
+        },
+        {
+          "type": "vehicle_safe",
+          "t": 1220
+        },
+        {
+          "type": "edit_commit",
+          "t": 1300
+        },
+        {
+          "type": "commit_ok",
+          "t": 1320,
+          "verified": true
+        },
+        {
+          "type": "boot",
+          "t": 1400
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "profile": 1,
+        "gain": 55,
+        "profile_gains": [
+          35,
+          55,
+          40
+        ],
+        "brightness": 90,
+        "dirty": false
+      }
+    },
+    {
+      "id": "V4-82",
+      "description": "Retour profil conserve le gain indépendant",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "ARMED",
+        "vehicle_disarmed": false,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false,
+        "gain_qualified": true,
+        "profile_qualified": true,
+        "brightness_qualified": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "t": 0,
+          "value": 35
+        },
+        {
+          "type": "profile",
+          "t": 250,
+          "value": 1
+        },
+        {
+          "type": "tick",
+          "t": 750
+        },
+        {
+          "type": "gain",
+          "t": 1000,
+          "value": 55
+        },
+        {
+          "type": "profile",
+          "t": 1250,
+          "value": 0
+        }
+      ],
+      "expected": {
+        "profile": 0,
+        "gain": 35,
+        "profile_gains": [
+          35,
+          55,
+          40
+        ],
+        "dirty": true
+      }
+    },
+    {
+      "id": "V4-83",
+      "description": "OFF pendant commit ne peut être considéré sauvegardé",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": true
+      },
+      "events": [
+        {
+          "type": "gain",
+          "t": 0,
+          "value": 35
+        },
+        {
+          "type": "edit_commit",
+          "t": 100
+        },
+        {
+          "type": "square",
+          "t": 110
+        },
+        {
+          "type": "commit_ok",
+          "t": 120,
+          "verified": true
+        },
+        {
+          "type": "arm",
+          "t": 200,
+          "fresh": true
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "dirty": true,
+        "locked": true,
+        "stored_preference": true,
+        "ffb_preference": false,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-84",
+      "description": "Retry réussi lève DIRTY et SAVE_FAILED",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false,
+        "dirty": true
+      },
+      "events": [
+        {
+          "type": "edit_commit",
+          "t": 0
+        },
+        {
+          "type": "commit_failed",
+          "t": 10
+        },
+        {
+          "type": "edit_commit",
+          "t": 20
+        },
+        {
+          "type": "commit_ok",
+          "t": 30,
+          "verified": true
+        },
+        {
+          "type": "arm",
+          "t": 1000,
+          "fresh": true
+        }
+      ],
+      "expected": {
+        "state": "ARM_PENDING",
+        "dirty": false,
+        "save_failed": false
+      }
+    },
+    {
+      "id": "V4-85",
+      "description": "Commit partiel non vérifié bloque ARM",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "gain",
+          "t": 0,
+          "value": 35
+        },
+        {
+          "type": "edit_commit",
+          "t": 100
+        },
+        {
+          "type": "commit_ok",
+          "t": 120,
+          "verified": false
+        },
+        {
+          "type": "arm",
+          "t": 200,
+          "fresh": true
+        }
+      ],
+      "expected": {
+        "state": "DISARMED",
+        "busy": true,
+        "dirty": true,
+        "accepted": false
+      }
+    },
+    {
+      "id": "V4-86",
+      "description": "Reboot restaure le record complet précédemment vérifié",
+      "initial": {
+        "mode": "NORMAL",
+        "state": "DISARMED",
+        "vehicle_disarmed": true,
+        "neutral": true,
+        "healthy": true,
+        "indicator": true,
+        "cy_fault": false,
+        "ffb_preference": false
+      },
+      "events": [
+        {
+          "type": "gain",
+          "t": 0,
+          "value": 35
+        },
+        {
+          "type": "edit_commit",
+          "t": 100
+        },
+        {
+          "type": "commit_ok",
+          "t": 120,
+          "verified": true
+        },
+        {
+          "type": "gain",
+          "t": 200,
+          "value": 40
+        },
+        {
+          "type": "boot",
+          "t": 300
+        }
+      ],
+      "expected": {
+        "gain": 35,
+        "profile_gains": [
+          35,
+          50,
+          40
+        ],
+        "dirty": false,
+        "ffb_authorized": false
+      }
     }
   ],
   "integration": [

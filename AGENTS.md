@@ -124,3 +124,5 @@ L'agent doit privilégier une implémentation simple, fiable, vérifiable et coh
 Licence MIT du projet original ; notices tierces obligatoires. Préflight Node v4 réussi exigé sur SHA retenu avant dispatch. Aucune action matérielle/agent lancée par mise à jour documentaire. DEV-02/22 revoient les règles v4 et l'indicateur indépendant reste à qualifier avant mode dégradé.
 
 Les portes RV2–RV7 de l'intégration véhicule sont des contrôles matériels complémentaires. Le modèle RX déporté à 44 mm n'est pas un plan constructeur du 6724. Ne pas considérer les deux platines compatibles tant que les gabarits n'ont pas été testés ensemble. Les rapports CAO n'autorisent ni ARM ni essai roulant.
+
+Complément audit 12/12 : les preuves RV2–RV5 préalables et RV6 banc doivent être revues avant roulage ; les parties dynamiques RV5/RV6 et RV7 sont achevées sous DEV-23 puis archivées DEV-24. Suivre hardware/vehicle/artifacts-manifest.json pour les fichiers effectivement publiés. Une archive vérifiée n'est ni une preuve de montage ni un GO. Aucun dispatch implicite.

@@ -94,3 +94,8 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 - [ ] DEV-04/20 : tous oracles v4, mode CYD seul avec PS 1999/2000 ms et relâchement, retour écran, défaut combiné, indicateur perdu, START neuf, marqueur FFB et coupures, priorité STOP.
 - [ ] DEV-09/14/15/20 : qualifier transition 500 ms, hausse gain 250 ms, slew 0,05/s et baisse immédiate, pas d'écriture armée, autosave 750 ms, profil/courbes globales et pré-neutralité ; comparer référence mathématique.
 - [ ] DEV-08/21/22 : vérifier PS et GT/SELECT, indicateur indépendant, transition FFB stable et arrêt réel, frein proportionnel sans reverse sur toutes séquences et perte PWM ; aucun mode/augmentation non qualifiés.
+
+## Complément intégration véhicule et persistance — audit 12/12
+- [ ] DEV-14/20 : vérifier record complet, changements de gain par profil, switch et luminosité, échec commit puis ARM refusé, modification OFF pendant commit et comparaison de la relecture. Aucun ARM avec DIRTY/SAVE_FAILED non résolu.
+- [ ] DEV-21 : preuves RV2–RV5 et RV6 banc selon [roadmap véhicule](../hardware/vehicle/ROADMAP.md), moteur déconnecté ; orientation/déport IMU, accès arrêt, tenue des accessoires, rails et températures.
+- [ ] DEV-22 : revue indépendante des preuves préalables et protocole des essais dynamiques restants. DEV-23 : seulement après G1/G2/G3, réaliser la partie roulante RV5/RV6 puis RV7 propriétaire. DEV-24 archive les preuves ; ne pas exiger RV7 avant le roulage qui permet de la clore.

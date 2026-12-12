@@ -76,3 +76,5 @@ Lire impérativement [driving-v4.md](driving-v4.md), [registre](../config/parame
 Correctifs audit : lire [interfaces et couverture](audit-corrections-v4.md). Exécuter également `node tools/reference/audit_consistency.mjs`. CI PR et main au SHA choisi ; revue indépendante DEV-02 avant S1 ; inventaire des oracles non exécutés n'est pas PASS. Aucun agent sans autorisation explicite.
 
 Exécuter aussi `node tools/reference/system_v4_reference.mjs` (sessions/politique abstraites). Les anciens fixtures restent aux chemins historiques pour éviter de casser les références ; seul contracts/v4.json est actif pour le wire.
+
+Complément audit 12/12 : les lectures et preuves du manifeste couvrent RV2–RV7. DEV-21/22 contrôlent les prérequis de roulage, DEV-23 termine les mesures dynamiques et RV7 avec propriétaire, DEV-24 archive. Le préflight reste une préparation, pas un GO matériel. Lire [correctifs du 12/12](audit-corrections-2026-12-12.md).

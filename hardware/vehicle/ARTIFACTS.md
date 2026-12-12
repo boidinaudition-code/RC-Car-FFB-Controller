@@ -1,17 +1,24 @@
-# Inventaire de publication
+# Inventaire de publication véhicule — V0.4 / V0.5
 
-Les notices et rapports originaux V0.4/V0.5 sont présents dans Git. Les packs complets (références SHA256 dans [README](README.md)) ont été remis au propriétaire. Les fichiers binaires STL, PNG, ZIP et les sources Python locales ne sont pas encore transférés dans Git par cette publication documentaire. Aucun fichier tiers original n'est redistribué. Les STEP d'assemblage ci-dessous ont été transférés et leurs SHA Git comparés aux originaux locaux; les STEP individuels restent à compléter; ne pas confondre inventaire des packs et arborescence Git.
+Les archives originales remises par le propriétaire ont été récupérées et contrôlées : leurs SHA256 correspondent aux références historiques. Le [manifeste contrôlé](artifacts-manifest.json) indique la présence effective des exports en Git, avec l'empreinte SHA256 de chacun. Les 39 exports manquants ont été ajoutés et comparés par identifiants de blobs Git aux octets originaux ; le manifeste indique complete_publication (46 fichiers hors notices). Ne pas confondre publication et qualification physique. Les notices Git actualisées restent en place, elles ne sont pas remplacées par celles des ZIP.
 
-| Pack | Exports locaux |
-|---|---|
-| V0.4 | 11 STEP pièces, 11 STL, 2 STEP assemblages H40/H55, generate.py, measure.py, render.py, aperçu PNG, README, rapports |
-| V0.5 | 5 STEP pièces, 5 STL, 2 STEP assemblages, generate.py, render.py, aperçu PNG, README, rapport |
+| Pack | Exports attendus | Scripts | Preuves |
+|---|---|---|---|
+| V0.4 | 2 STEP assemblages, 11 STEP pièces, 11 STL, 1 PNG | generate.py, measure.py, render.py | measurements.json, validation.json |
+| V0.5 | 2 STEP assemblages, 5 STEP pièces, 5 STL, 1 PNG | generate.py, render.py | validation.json |
 
-Le rapport de V0.5 référence le SHA256 de l'OBJ source (1e24f812ed60ca4181cae7ff5a716f0772b4ddea0a6996b91751544897110b9a); il doit être fourni localement pour régénérer et répéter les contrôles. Les sources originales V0.4 sont identifiées par SHA256 dans measurements.json.
+Le contrôle local indépendant de l'extraction a réimporté les 20 STEP et vérifié les 16 STL monoblocs et fermés, ainsi que les 5 scripts (syntaxe) et 2 PNG. Les rapports et assemblages déjà publiés correspondent aux octets originaux. Voir [rapport d'audit](../../docs/reviews/vehicle-archives-2026-12-12.json).
 
-## Assemblages STEP effectivement présents
+## Import exact des fichiers d'origine
+Si une restauration est nécessaire, depuis la racine du dépôt, avec Python 3.10+ et les deux archives originales disponibles localement :
 
-- [00_assemblage_avant_H40.step](v0.4/00_assemblage_avant_H40.step) — blob Git f7b8529390b3966f01b878806526909a47c7a883
-- [00_assemblage_avant_H55.step](v0.4/00_assemblage_avant_H55.step) — blob Git 9ff08cf8efa7c1638ac176fb90ae968408e84c88
-- [00_assemblage_commande.step](v0.5/00_assemblage_commande.step) — blob Git 035a668f01633501724d1b2298fe16cf34a2e604
-- [00_implantation_ouverte.step](v0.5/00_implantation_ouverte.step) — blob Git fa8ce7118d79fb13ee6c866c8af01d80f4eeea19
+```bash
+python tools/reference/import_vehicle_archives.py /chemin/vers/RC_Rustler_Integration_V04.zip /chemin/vers/RC_Rustler_Integration_V05_Commande.zip --apply
+git add hardware/vehicle/v0.4 hardware/vehicle/v0.5 hardware/vehicle/artifacts-manifest.json
+node tools/reference/audit_consistency.mjs
+```
+
+Sans --apply le script contrôle uniquement les archives et affiche le nombre d'exports manquants localement. Il ne régénère rien, ne remplace pas les notices et refuse toute divergence d'octets. Il conserve le dossier pieces/ exigé par les scripts originaux. Une fois les fichiers ajoutés à Git, le préflight vérifie présence et SHA256 et le statut du manifeste doit être complete_publication. Une publication partielle reste autorisée pour la préparation logicielle, pas pour un transfert de fabrication complet. Les pièces alternatives historiques V0.4 restent non normatives et ne remplacent pas V0.5.
+
+## Reproductibilité et limites
+L'environnement de contrôle est décrit dans [requirements-audit.txt](requirements-audit.txt), sans prétendre qu'il est celui de la création originale. Les sources tierces nécessaires à une régénération exhaustive ne figurent pas dans ces archives ; conserver les références, empreintes et attributions indiquées dans les notices. Aucune redistribution de fichiers source tiers n'est effectuée par l'import. Les attributions et restrictions des modèles d'origine continuent de s'appliquer ; pas de nouvelle assertion de licence tierce. Aucun essai physique, FEA ou tranchage n'est validé par ces contrôles.
