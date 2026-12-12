@@ -1,0 +1,4 @@
+/build/
+/firmware/*/sdkconfig
+/firmware/*/sdkconfig.old
+/firmware/*/build/
