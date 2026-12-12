@@ -1,5 +1,8 @@
 # Ergonomie CYD — spécification UX v0.2 (11/12/2026)
 
+**Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
+
+
 **Statut : ergonomie et affectations de principe approuvées par le propriétaire le 11/12/2026 ; aucun firmware, rendu matériel ni mappage HID validé.** Cette v0.2 remplace la navigation v0.1 avec menu principal et Select retour. Complément à [dashboard.md](dashboard.md), qui conserve l'architecture ; [contracts.md](contracts.md) définit les formats v4 ; [protocol.md](protocol.md) et [force-feedback.md](force-feedback.md) prévalent pour la sécurité. Les ajouts hors MVP restent optionnels.
 
 ![Maquettes statiques 320 × 240](ui/cyd-wireframes.svg)
@@ -85,7 +88,7 @@ DEV-08 : confirmer identification GT, distinction START/SELECT et palette gauche
 
 ## Calibration guidée
 
-Voir [calibration.md](calibration.md) : deux parcours de cinq étapes (volant, pédales), capture stable sur Enter frais, Rond/Triangle annulent, GT/SELECT prioritaires, START interdit. Service passif isolé possible lors d'un premier démarrage CONFIG_INVALID sans masquer FAILSAFE ni permettre ARM. Véhicule/IMU : état et instructions de banc uniquement. Le CYD rend step/total et reason confirmés ; aucune valeur normalisée fictive. Aucune activation FFB ni PWM implicite. Timeout et sauvegarde définis dans calibration.md.
+Voir [calibration.md](calibration.md) : deux parcours de cinq étapes (volant, pédales), capture stable sur Enter frais, Rond/Triangle annulent, GT/SELECT prioritaires, START interdit. Service passif isolé possible lors d'un premier démarrage CONFIG_INVALID sans masquer FAILSAFE ni permettre ARM. Véhicule : état et instructions de banc uniquement. IMU : assistant complet cible v5, voir évolution ci-dessus (v4 : état et instructions). Le CYD rend step/total et reason confirmés ; aucune valeur normalisée fictive. Aucune activation FFB ni PWM implicite. Timeout et sauvegarde définis dans calibration.md.
 
 ## Modification, validation et profils
 
