@@ -25,7 +25,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Orchestration | [docs/HERMES.md](docs/HERMES.md), [lancement](docs/launch-hermes.md), [dispatch par ID](docs/dispatch-plan.json) |
 | Architecture | [docs/architecture.md](docs/architecture.md) |
 | Cibles, GPIO et alimentation | [hardware/BOARD_PROFILE.md](hardware/BOARD_PROFILE.md), [docs/wiring.md](docs/wiring.md), [hardware/BOM.csv](hardware/BOM.csv) |
-| Contrats normatifs v4, radio, UART, interfaces et vecteurs | [docs/contracts.md](docs/contracts.md), [fixtures v4](tests/fixtures/contracts/v4.json), [docs/protocol.md](docs/protocol.md) |
+| Radio, UART, interfaces et vecteurs | Cible v5 stricte à geler en DEV-02 : [extension IMU CYD](docs/imu-calibration-cyd.md). Socle historique de régression v4 : [contrats](docs/contracts.md), [fixtures v4](tests/fixtures/contracts/v4.json), [protocole](docs/protocol.md). |
 | IHM, UART et commandes DFGT | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
 | Paramètres et persistance | [config/parameters.json](config/parameters.json), [docs/parameters.md](docs/parameters.md), [oracles](tests/fixtures/parameters/scenarios-v1.json) |
 | Sécurité normative et oracles | [docs/safety-matrix.md](docs/safety-matrix.md), [scénarios](tests/fixtures/safety/scenarios-v1.json) |
@@ -38,7 +38,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Mécanique | [Volant](hardware/enclosure/README.md), [roadmap volant](hardware/enclosure/ROADMAP.md), [véhicule](hardware/vehicle/README.md), [roadmap véhicule](hardware/vehicle/ROADMAP.md) |
 | Références externes | [docs/prior-art.md](docs/prior-art.md), [docs/references.md](docs/references.md) |
 
-Les décisions explicites du propriétaire et contraintes de sécurité priment ; les spécifications spécialisées et révisions approuvées priment sur les résumés obsolètes. Les tickets définissent le travail, pas une permission de changer un contrat. DEV-02 revoit et gèle les interfaces et vecteurs v4 déjà spécifiés dans docs/contracts.md et tests/fixtures/contracts/v4.json, puis publie les types communs. Après validation, suivre les artefacts versionnés. Les snippets de roadmap ne sont pas normatifs.
+Les décisions explicites du propriétaire et contraintes de sécurité priment ; les spécifications spécialisées et révisions approuvées priment sur les résumés obsolètes. Les tickets définissent le travail, pas une permission de changer un contrat. DEV-02 gèle et fait revoir les interfaces v5 strictes, dont la calibration IMU CYD, puis publie les types communs et les vecteurs v5. Les contrats et vecteurs v4 sont des références historiques de régression. Après validation, suivre les artefacts versionnés. Les snippets de roadmap ne sont pas normatifs.
 
 En cas de contradiction, noter les fichiers/sections, conséquences et proposition dans le ticket ; bloquer uniquement le travail dépendant. Ne pas choisir silencieusement une valeur critique, abaisser une protection, ni modifier un contrat pour faire passer un test. Arbitrage par l'intégrateur et revue sécurité ; accord propriétaire pour changement de périmètre, matériel, UX approuvée ou limite critique. Une mesure réelle peut invalider une hypothèse : documenter, corriger la spécification et revalider avant de poursuivre.
 

@@ -7,12 +7,16 @@ Lire en premier [AGENTS.md](../AGENTS.md), applicable à tous les agents et rele
 
 **Prompt définitif et procédure de lancement : [launch-hermes.md](launch-hermes.md).** Compléter chaque carte avec [dispatch-plan.json](dispatch-plan.json) et consulter [audit de préparation](reviews/preparation-audit-v4.json). Les 49 liens canoniques incluent les trois ajouts approuvés. Aucun Kanban créé ni agent lancé dans cette préparation.
 
+## Dispatch du jalon logiciel hors matériel
+
+Suivre le [jalon logiciel](ROADMAP.md#jalon-logiciel-sans-matériel) : lancer sur préflight vert, intégrer DEV-01 puis faire geler et revoir le **v5 strict** en DEV-02, puis poursuivre les cartes logicielles jusqu’à DEV-20 sans solliciter de manipulation physique. La branche DEV-08/G1 reste en attente et ne bloque pas DEV-20. Pour les cartes logicielles, les demandes de capture, d’identification et de mesure matérielles sont des preuves reportées aux portes prévues, non des résultats de simulation. Ne clôturer ni G1–G4 ni DEV-24 sur la seule preuve logicielle.
+
 ## Révision matériel v0.5
 Lire hardware/BOARD_PROFILE.md avant dispatch. Station et voiture sont toutes deux ESP32-S3 N16R8, CYD reste ESP32. Ne pas utiliser les anciens GPIO ni le pilotage VBUS de la carte USB-OTG dédiée. Les 24 IDs et dépendances sont inchangés ; actualiser les descriptions des cartes existantes à partir du manifeste plutôt que recréer des doublons. Si un agent a commencé sur les anciennes cibles, coordonner la migration et vérifier CI.
 
 Révision v0.6 : MP1584EN LYMISPIYA remplace le Hobbywing. DEV-21 doit valider réglage, charge, marge Vin/Vout, ondulation, température et fusible. Aucun changement de cible, GPIO, contrat radio ou dépendance ; mettre à jour le ticket existant, pas de doublon.
 
-Révision contrats v4 : formats v1/v2/v3 supplantés, DEV-02 revoit et gèle docs/contracts.md, vérifie tests/fixtures/contracts/v4.json et publie types communs avant S1. DAG 49 liens approuvés, portes humaines inchangées.
+Référence historique v4 : formats v1/v2/v3 supplantés. DEV-02 vérifie tests/fixtures/contracts/v4.json pour les régressions, gèle le v5 strict avec les extensions IMU CYD et publie les types communs avant S1. DAG 49 liens approuvés, portes humaines inchangées.
 
 Matrice de sécurité v1.2 : lire [safety-matrix.md](safety-matrix.md) et [69 oracles](../tests/fixtures/safety/scenarios-v1.json) avant DEV-02/04 ; DEV-20 vérifie interactions, DEV-22 revue indépendante. Oracles spécifiés, non exécutés ; pas de modification des portes humaines ou du DAG.
 

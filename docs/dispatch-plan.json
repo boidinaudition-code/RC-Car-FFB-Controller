@@ -24,11 +24,12 @@
       "id": "DEV-02",
       "owner_domain": "architecture et types",
       "write_scope": "components/contracts/; docs/contracts.md; config/parameters.json (schéma et constantes coordonnés)",
-      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler v4 selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés. Geler les interfaces et responsabilités de docs/audit-corrections-v4.md, revue des nouveaux cas de régression et matrice PASS/FAIL/SKIP par oracle avant S1. ; Vérifier cohérence des trois pages armées, persistance du record ordinaire complet et blocage ARM tant que DIRTY/SAVE_FAILED non résolus ; revoir les preuves mécaniques RV2–RV7 et leur rattachement aux portes existantes.",
+      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler et faire revoir le v5 strict radio/UART selon docs/imu-calibration-cyd.md ; nouveaux vecteurs et 18 familles IMUC ; préserver le socle v4 historique selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés. Geler les interfaces et responsabilités de docs/audit-corrections-v4.md, revue des nouveaux cas de régression et matrice PASS/FAIL/SKIP par oracle avant S1. ; Vérifier cohérence des trois pages armées, persistance du record ordinaire complet et blocage ARM tant que DIRTY/SAVE_FAILED non résolus ; revoir les preuves mécaniques RV2–RV7 et leur rattachement aux portes existantes.",
       "handoff": "DEV-03/04/05/06/09/10/14/16",
       "read_first": [
         "AGENTS.md",
         "docs/contracts.md",
+        "docs/imu-calibration-cyd.md",
         "docs/decisions.md",
         "docs/safety-matrix.md",
         "config/parameters.json",
@@ -208,7 +209,7 @@
       "id": "DEV-12",
       "owner_domain": "sessions radio",
       "write_scope": "components/radio/; tests/native/radio/",
-      "required_evidence": "sessions/ACK/seq, chiffrement et provisioning hors Git; tests pertes/rejeu/wrap",
+      "required_evidence": "sessions/ACK/seq, chiffrement et provisioning hors Git; tests pertes/rejeu/wrap ; production v5 stricte après gel DEV-02, rejet v1 à v4 sans rafraîchir les timers",
       "handoff": "DEV-13/18",
       "read_first": [
         "AGENTS.md",
@@ -361,7 +362,7 @@
       "id": "DEV-20",
       "owner_domain": "QA système et CI",
       "write_scope": "tests/system/; CI coordonnée DEV-01",
-      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter tous les cas de politique abstraite et 24 oracles natifs/HIL v4 aux niveaux appropriés ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous oracles v4 ; distinguer abstrait/natif/HIL ; CI PR verte avant fusion. ; Exécuter les régressions du record ordinaire complet, gains par profil, échec NVS, DIRTY/SAVE_FAILED et tentative ARM avant résolution ; distinguer modèle JS et code natif.",
+      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter les contrôles logiciels obligatoires (tout SKIP logiciel obligatoire bloque DEV-20). Oracles HIL reportés, sans PASS, obligatoires aux portes prévues ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous les oracles logiciels v4 ; inventorier séparément les oracles HIL reportés ; CI PR verte avant fusion. ; Exécuter les régressions du record ordinaire complet, gains par profil, échec NVS, DIRTY/SAVE_FAILED et tentative ARM avant résolution ; distinguer modèle JS et code natif.",
       "handoff": "DEV-21/22",
       "read_first": [
         "AGENTS.md",
@@ -444,7 +445,7 @@
       "id": "DEV-24",
       "owner_domain": "release",
       "write_scope": "docs/user-guide.md; docs/release-checklist.md; workflow release coordonné DEV-01",
-      "required_evidence": "3 artefacts reproductibles, checksums et rollback, publication autorisée séparément ; Inclure LICENSE MIT et notices des dépendances tierces, versions wire v4 et preuves qualifiées ; publication seulement sur accord. ; Archiver configuration réelle, preuves RV2–RV7 et décision propriétaire après G4 ; ne pas publier une CAO incomplète comme pack de fabrication complet.",
+      "required_evidence": "3 artefacts reproductibles, checksums et rollback, publication autorisée séparément ; Inclure LICENSE MIT et notices des dépendances tierces, version wire v5 qualifiée et preuves associées ; publication seulement sur accord. ; Archiver configuration réelle, preuves RV2–RV7 et décision propriétaire après G4 ; ne pas publier une CAO incomplète comme pack de fabrication complet.",
       "handoff": "propriétaire",
       "read_first": [
         "AGENTS.md",
@@ -479,5 +480,7 @@
       "reason": "CYD local diagnostic console consumes common parser/authorization; no duplicate implementation."
     }
   ],
-  "contract_version": 4
+  "contract_version": 4,
+  "contract_version_role": "historical_preflight_baseline",
+  "target_contract_version": 5
 }
