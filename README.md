@@ -1,8 +1,8 @@
 # RC-Car-FFB-Controller
 
-Piloter une Traxxas Rustler avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Caddx est déjà opérationnelle et indépendante du projet.
+Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
-**Statut : architecture électrique/logicielle v0.6 ; CAO mécanique V0.7 approuvée pour prototypage — aucun montage ni firmware encore validé sur le matériel réel.**
+**Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.4 + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
 
 ## Architecture retenue
 
@@ -52,6 +52,8 @@ flowchart LR
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
 | [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons DFGT approuvés, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
+| [Intégration mécanique véhicule](hardware/vehicle/README.md) | Rustler 4X4 6723, vidéo V0.4 et commande V0.5, mesures et audits |
+| [Roadmap véhicule](hardware/vehicle/ROADMAP.md) | Gabarits, cohabitation, essais physiques et preuves |
 | [CAO V0.7](hardware/enclosure/v0.7/) | STEP, notice et rapport de validation numérique |
 | [Roadmap mécanique](hardware/enclosure/ROADMAP.md) | Avancement et portes de prototypage |
 | [Photos de référence Logitech DFGT](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
@@ -69,7 +71,7 @@ flowchart LR
 |---|---|
 | ESP32-S3 N16R8 double USB-C, type DevKitC-1 | Lot commandé, 2 cartes affectées au projet |
 | CYD ESP32-2432S028 et adaptateur USB-C OTG vers USB-A femelle | Possédés |
-| Traxxas Rustler et DFGT | Possédés |
+| Traxxas Rustler 4X4 (6723 d'après éclatés), DFGT et Avatar Moonlight | Possédés |
 | Batterie traction NiMH 6 cellules 7,2 V | Confirmée |
 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm), achat non confirmé |
 | Module buck MP1584EN LYMISPIYA, réglé 5 V | Retenu par le propriétaire ; [recherche Amazon](https://www.amazon.fr/s?k=LYMISPIYA+MP1584EN+10), lot de 10 affiché à 8,99 € sur la capture |
@@ -102,3 +104,7 @@ Licence [MIT](LICENSE) pour le projet original ; conserver licences et notices t
 ## Correctifs audit v4
 
 [Plan et interfaces de responsabilité](docs/audit-corrections-v4.md) ; [états CYD complémentaires](docs/ui/audit-states-v4.svg). Préflight automatique sur PR ; preuves liées au SHA dans Actions. Les contrôles abstraits ne lèvent aucune porte humaine. Les agents restent non lancés.
+
+## CAO embarquée — vidéo V0.4 et commande V0.5 (12/12/2026)
+
+[Ouvrir le dossier véhicule](hardware/vehicle/README.md). Platine avant quatre points (33 / 44,70 mm, distance longitudinale 39,50 mm); Moonlight M2 20/25 mm et caméra H40/H55. Commande à deux niveaux 86 × 51,8 × 42 mm : IMU et MP1584EN sur socle rigide, ESP32 sur plateau amovible. Entraxe 44 mm issu du boîtier RX **déporté**, pas du 6724 d'origine. V0.5 supplante le support RX adaptable de V0.4. Audits locaux 126/126 et 148/148, non physiques. Ancrages conjoints, hauteur carrosserie, retrait batterie, retenue des câbles, thermiques et RF restent ouverts. Ne pas modifier le rail vidéo existant sans qualification ; 7,4 V minimum annoncé pour Moonlight, jamais sur 5 V logique. Voir [inventaire des fichiers](hardware/vehicle/ARTIFACTS.md) et [roadmap véhicule](hardware/vehicle/ROADMAP.md). Aucun agent lancé, aucune modification du protocole v4 ni du DAG.

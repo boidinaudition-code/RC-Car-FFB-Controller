@@ -1,0 +1,724 @@
+{
+  "version": "V0.5",
+  "source_sha256": "1e24f812ed60ca4181cae7ff5a716f0772b4ddea0a6996b91751544897110b9a",
+  "source_holes": [
+    {
+      "center_xy_mm": [
+        3.876328776058401e-15,
+        -22.0
+      ],
+      "diameter_mm": 3.1999998416181388,
+      "z_mm": 7,
+      "vertices": 42
+    },
+    {
+      "center_xy_mm": [
+        -1.5505315104233604e-14,
+        21.99999999999999
+      ],
+      "diameter_mm": 3.1999998416181032,
+      "z_mm": 7,
+      "vertices": 42
+    },
+    {
+      "center_xy_mm": [
+        -33.32999999999999,
+        7.225000000000193
+      ],
+      "diameter_mm": 2.5999999783998105,
+      "z_mm": 8,
+      "vertices": 38
+    },
+    {
+      "center_xy_mm": [
+        33.32999999999993,
+        -7.225000000000179
+      ],
+      "diameter_mm": 2.5999999784007013,
+      "z_mm": 8,
+      "vertices": 38
+    }
+  ],
+  "checks": {
+    "01_gabarit_interface_44_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          57.4,
+          51.8,
+          11.0
+        ],
+        "volume_mm3": 6601.002
+      }
+    },
+    "01_gabarit_interface_44_STEP": {
+      "pass": true,
+      "details": null
+    },
+    "01_gabarit_interface_44_STL": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 3.848605567493874e-05
+      }
+    },
+    "02_socle_commande_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          57.4,
+          51.8,
+          19.5
+        ],
+        "volume_mm3": 9067.165
+      }
+    },
+    "02_socle_commande_STEP": {
+      "pass": true,
+      "details": null
+    },
+    "02_socle_commande_STL": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 0.00017727264269594518
+      }
+    },
+    "03_plateau_ESP32_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          86.0,
+          45.0,
+          8.5
+        ],
+        "volume_mm3": 11850.281
+      }
+    },
+    "03_plateau_ESP32_STEP": {
+      "pass": true,
+      "details": null
+    },
+    "03_plateau_ESP32_STL": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 7.290459302319634e-05
+      }
+    },
+    "04_butee_ESP32_x4_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          4.4,
+          5.0,
+          8.0
+        ],
+        "volume_mm3": 160.256
+      }
+    },
+    "04_butee_ESP32_x4_STEP": {
+      "pass": true,
+      "details": null
+    },
+    "04_butee_ESP32_x4_STL": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 2.7532621018983518e-05
+      }
+    },
+    "05_gabarit_encombrement_superieur_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          86.0,
+          45.0,
+          22.5
+        ],
+        "volume_mm3": 4352.13
+      }
+    },
+    "05_gabarit_encombrement_superieur_STEP": {
+      "pass": true,
+      "details": null
+    },
+    "05_gabarit_encombrement_superieur_STL": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 4.070005635860209e-05
+      }
+    },
+    "source_circle_(0, -22)": {
+      "pass": true,
+      "details": null
+    },
+    "source_circle_(0, 22)": {
+      "pass": true,
+      "details": null
+    },
+    "source_circle_(-33.33, 7.225)": {
+      "pass": true,
+      "details": null
+    },
+    "source_circle_(33.33, -7.225)": {
+      "pass": true,
+      "details": null
+    },
+    "source_mesh": {
+      "pass": true,
+      "details": {
+        "vertices": 2492,
+        "faces": 4996,
+        "bounds_mm": [
+          [
+            -35.805804,
+            -26.0,
+            0.0
+          ],
+          [
+            35.805804,
+            26.0,
+            15.65
+          ]
+        ]
+      }
+    },
+    "source_outer_z_0.2": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_2.8": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_3.2": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_5.2": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_6.8": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_7.2": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_8.5": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "source_outer_z_10.8": {
+      "pass": true,
+      "details": {
+        "outside_mm2_beyond_0.05mm": 0.0
+      }
+    },
+    "M3_clearance_-22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_tool_base_-22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_tool_tray_-22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_tool_esp_-22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_clearance_22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_tool_base_22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_tool_tray_22": {
+      "pass": true,
+      "details": null
+    },
+    "M3_tool_esp_22": {
+      "pass": true,
+      "details": null
+    },
+    "deck_pilot_(-24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_screw_(-24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_countersink_(-24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_pilot_(-24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_screw_(-24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_countersink_(-24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_pilot_(24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_screw_(24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_countersink_(24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_pilot_(24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_screw_(24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "deck_countersink_(24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "IMU_pilot_-24.16": {
+      "pass": true,
+      "details": null
+    },
+    "IMU_pilot_-3.84": {
+      "pass": true,
+      "details": null
+    },
+    "ESP32_base": {
+      "pass": true,
+      "details": null
+    },
+    "ESP32_tray": {
+      "pass": true,
+      "details": null
+    },
+    "IMU_base": {
+      "pass": true,
+      "details": null
+    },
+    "IMU_tray": {
+      "pass": true,
+      "details": null
+    },
+    "BUCK_base": {
+      "pass": true,
+      "details": null
+    },
+    "BUCK_tray": {
+      "pass": true,
+      "details": null
+    },
+    "buck_strap_tunnel_-11.6": {
+      "pass": true,
+      "details": null
+    },
+    "buck_strap_tunnel_11.6": {
+      "pass": true,
+      "details": null
+    },
+    "esp_strap_slot_(-19, -19.5)": {
+      "pass": true,
+      "details": null
+    },
+    "esp_strap_slot_(-19, 19.5)": {
+      "pass": true,
+      "details": null
+    },
+    "esp_strap_slot_(19, -19.5)": {
+      "pass": true,
+      "details": null
+    },
+    "esp_strap_slot_(19, 19.5)": {
+      "pass": true,
+      "details": null
+    },
+    "base_tray_no_collision": {
+      "pass": true,
+      "details": null
+    },
+    "IMU_connecteur_y_neg_base": {
+      "pass": true,
+      "details": null
+    },
+    "IMU_connecteur_y_neg_tray": {
+      "pass": true,
+      "details": null
+    },
+    "buck_sortie_x_pos_base": {
+      "pass": true,
+      "details": null
+    },
+    "buck_sortie_x_pos_tray": {
+      "pass": true,
+      "details": null
+    },
+    "ESP_USB_x_neg_base": {
+      "pass": true,
+      "details": null
+    },
+    "ESP_USB_x_neg_tray": {
+      "pass": true,
+      "details": null
+    },
+    "ESP_antenne_x_pos_base": {
+      "pass": true,
+      "details": null
+    },
+    "ESP_antenne_x_pos_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_0_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_0_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_0_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_0_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_1_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_1_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_1_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_1_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_2_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_2_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_2_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_2_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_3_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_3_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_3_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_63_3_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_0_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_0_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_0_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_0_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_1_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_1_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_1_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_1_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_2_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_2_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_2_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_2_USB": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_3_pcb": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_3_tray": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_3_screw": {
+      "pass": true,
+      "details": null
+    },
+    "stop_76_3_USB": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__plateau": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__ESP32": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__IMU": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__BUCK": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__butee_1": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__butee_2": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_socle__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__ESP32": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__IMU": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__BUCK": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__butee_1": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__butee_2": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_plateau__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_ESP32__IMU": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_ESP32__BUCK": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_ESP32__butee_1": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_ESP32__butee_2": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_ESP32__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_ESP32__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_IMU__BUCK": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_IMU__butee_1": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_IMU__butee_2": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_IMU__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_IMU__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_BUCK__butee_1": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_BUCK__butee_2": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_BUCK__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_BUCK__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_butee_1__butee_2": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_butee_1__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_butee_1__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_butee_2__butee_3": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_butee_2__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "assembly_butee_3__butee_4": {
+      "pass": true,
+      "details": null
+    },
+    "max_height": {
+      "pass": true,
+      "details": null
+    },
+    "lower_top_clearance": {
+      "pass": true,
+      "details": 5.0
+    },
+    "gauge_base": {
+      "pass": true,
+      "details": null
+    },
+    "gauge_hole_(-24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "gauge_hole_(-24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "gauge_hole_(24, -12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "gauge_hole_(24, 12.8)": {
+      "pass": true,
+      "details": null
+    },
+    "00_assemblage_commande_reimport": {
+      "pass": true,
+      "details": {
+        "solids": 9
+      }
+    },
+    "00_implantation_ouverte_reimport": {
+      "pass": true,
+      "details": {
+        "solids": 3
+      }
+    }
+  },
+  "limitations": [
+    "44 mm interface is relocated RX box, not confirmed original 6724",
+    "no common chassis coordinate frame with V0.4; gauge required simultaneously",
+    "reference comparison outer silhouette only; no physical chassis or transmission model",
+    "PCB envelopes nominal, underside pads and cable positions to verify",
+    "no simulation of stress, slicer, heat or RF",
+    "mount screws engagement, body height and battery removal to verify"
+  ]
+}

@@ -1,0 +1,24 @@
+ensemble;piece;quantite;specification;statut
+V0.4;Gabarit quatre points;1;01_gabarit_avant_4pts PETG;Premier essai
+V0.4;Platine VTX;1;02 ou 02b ASA selon qualification 20 ou 25 mm;Alternative exclusive
+V0.4;Support camera;1;03 H40 ou 04 H55;Alternative exclusive
+V0.4;Patins antennes;2;10 TPU non charge;Option
+V0.4;Vis chassis;4;M3 longueur et engagement a verifier;A confirmer
+V0.4;Vis camera vers platine;4;M3 pilote 2,5 mm profondeur max 5 mm a verifier;A confirmer
+V0.4;Vis camera laterales;2;M2 longueur constructeur et cales;A confirmer
+V0.4;Vis VTX;4;M2 longueur constructeur pilote 1,7 mm;A confirmer
+V0.4;Vis patins;4;M2 engagement max 4 mm a verifier;Option
+V0.5;Gabarit ancrage 44;1;01 PETG;Premier essai
+V0.5;Socle commande;1;02 PETG;Apres gabarit
+V0.5;Plateau ESP32;1;03 PETG;Apres gabarit
+V0.5;Butees ESP32;4;04 PETG;Reglables
+V0.5;Gabarit encombrement;1;05 PETG;Essai carrosserie
+V0.5;Vis chassis;2;M3 longueur et type a verifier;A confirmer
+V0.5;Rondelles chassis;2;M3 diametre exterieur <=7 mm;Indicatif
+V0.5;Vis plateau;4;M3 fraisées x8 pilote 2,5 profondeur 5,8;Indicatif
+V0.5;Vis IMU;2;M2 x6 pilote 1,7 profondeur 4,9;Indicatif
+V0.5;Vis butees;4;M2 x7 pilote 1,7 profondeur 5;Indicatif
+V0.5;Sangles ESP;2;Non conductrices largeur <=5,5 mm;Indicatif
+V0.5;Collier buck;1;Largeur <=4,8 mm epaisseur compatible tunnel 1,8;Indicatif
+V0.5;Cales et isolants;selon besoin;Antiglisse protection soudures et broches;A confirmer
+Commun;Retenue des faisceaux et condensateurs;selon besoin;Colliers et isolation sans traction sur soudures;A qualifier

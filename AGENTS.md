@@ -11,7 +11,7 @@ Livrer le MVP autonome de commande d'une Traxxas Rustler par Logitech Driving Fo
 - ESP-NOW unicast chiffré, appairage au banc, canal fixe à valider. Vidéo Caddx existante indépendante ; ne pas la modifier.
 - Garder le DFGT intact et son bloc d'alimentation d'origine. Le gyro ne pilote jamais le servo. Pas de vitesse fictive, de mesure fictive d'adhérence ou de couple mécanique.
 - Hors MVP : marche arrière, conduite autonome, capteur de vitesse, OTA, changement radio, optimisation vitesse/portée, tactile, profils avancés. Ne pas élargir le périmètre sans accord du propriétaire.
-- CAO V0.7 approuvée pour prototypage uniquement. Ne pas modifier le modèle mécanique sans demande ; ne pas confondre validation numérique et essais physiques.
+- CAO V0.7 approuvée pour prototypage uniquement. Intégration véhicule vidéo V0.4 + commande V0.5 documentée, portes RV2–RV7 ouvertes. Ne pas modifier le modèle mécanique sans demande ; ne pas confondre validation numérique et essais physiques.
 
 ## 2. Sources de vérité et arbitrages
 
@@ -35,7 +35,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Profils et courbes | [docs/driving-profiles.md](docs/driving-profiles.md), [comparaisons](tests/fixtures/profiles/comparison-v1.json) |
 | Retour de force | [docs/force-feedback.md](docs/force-feedback.md), [traces modèle](tests/fixtures/ffb/model-v1.json), [contrôles IMU](tests/fixtures/ffb/imu-gravity-v1.json) |
 | Validation et preuves | [docs/test-plan.md](docs/test-plan.md), critères du ticket |
-| Mécanique | [hardware/enclosure/README.md](hardware/enclosure/README.md), [hardware/enclosure/ROADMAP.md](hardware/enclosure/ROADMAP.md) |
+| Mécanique | [Volant](hardware/enclosure/README.md), [roadmap volant](hardware/enclosure/ROADMAP.md), [véhicule](hardware/vehicle/README.md), [roadmap véhicule](hardware/vehicle/ROADMAP.md) |
 | Références externes | [docs/prior-art.md](docs/prior-art.md), [docs/references.md](docs/references.md) |
 
 Les décisions explicites du propriétaire et contraintes de sécurité priment ; les spécifications spécialisées et révisions approuvées priment sur les résumés obsolètes. Les tickets définissent le travail, pas une permission de changer un contrat. DEV-02 revoit et gèle les interfaces et vecteurs v4 déjà spécifiés dans docs/contracts.md et tests/fixtures/contracts/v4.json, puis publie les types communs. Après validation, suivre les artefacts versionnés. Les snippets de roadmap ne sont pas normatifs.
@@ -122,3 +122,5 @@ Compte rendu de chaque PR/ticket :
 L'agent doit privilégier une implémentation simple, fiable, vérifiable et cohérente au MVP plutôt qu'une multiplication de fonctions ou une optimisation prématurée.
 
 Licence MIT du projet original ; notices tierces obligatoires. Préflight Node v4 réussi exigé sur SHA retenu avant dispatch. Aucune action matérielle/agent lancée par mise à jour documentaire. DEV-02/22 revoient les règles v4 et l'indicateur indépendant reste à qualifier avant mode dégradé.
+
+Les portes RV2–RV7 de l'intégration véhicule sont des contrôles matériels complémentaires. Le modèle RX déporté à 44 mm n'est pas un plan constructeur du 6724. Ne pas considérer les deux platines compatibles tant que les gabarits n'ont pas été testés ensemble. Les rapports CAO n'autorisent ni ARM ni essai roulant.

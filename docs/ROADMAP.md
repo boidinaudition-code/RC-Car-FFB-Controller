@@ -386,3 +386,6 @@ Tests unitaires et intégration associés ; aucune valeur non mesurée présent�
 
 ## Hors MVP
 Capteur Hall vitesse, effort de direction réel, nouveaux profils avancés, OTA, tactile actif, modifications radio ou vidéo. Aucun ticket d'optimisation de vitesse/portée prévu. Pas de dépendance Raspberry Pi.
+
+## Complément mécanique véhicule (12/12/2026)
+[Dossier Rustler 4X4](../hardware/vehicle/README.md) et [roadmap RV0–RV7](../hardware/vehicle/ROADMAP.md) : CAO vidéo V0.4 / commande V0.5, 126 et 148 contrôles numériques. Les portes RV2–RV7 restent ouvertes; leurs preuves sont complémentaires aux portes humaines existantes, notamment avant DEV-21/23 selon périmètre d'essai. Aucun nouveau ticket ni changement du DAG, des vagues ou des contrats. Les agents ne sont pas lancés.

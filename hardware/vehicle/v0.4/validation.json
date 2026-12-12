@@ -1,0 +1,858 @@
+{
+  "version": "V0.4",
+  "checks": {
+    "01_gabarit_avant_4pts_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          68.86,
+          60.0,
+          6.0
+        ],
+        "volume_mm3": 10137.879
+      }
+    },
+    "01_gabarit_avant_4pts_step": {
+      "pass": true,
+      "details": null
+    },
+    "01_gabarit_avant_4pts_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 6.626460732121678e-06
+      }
+    },
+    "02_platine_moonlight_20_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          68.86,
+          60.0,
+          11.0
+        ],
+        "volume_mm3": 12968.334
+      }
+    },
+    "02_platine_moonlight_20_step": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 4.041353251992804e-05
+      }
+    },
+    "02b_platine_moonlight_25_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          68.86,
+          60.0,
+          11.0
+        ],
+        "volume_mm3": 12969.81
+      }
+    },
+    "02b_platine_moonlight_25_step": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 4.7015507698750373e-05
+      }
+    },
+    "03_camera_H40_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          28.0,
+          17.5,
+          47.0
+        ],
+        "volume_mm3": 5341.032
+      }
+    },
+    "03_camera_H40_step": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 0.00043643805182882263
+      }
+    },
+    "04_camera_H55_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          28.0,
+          17.5,
+          62.0
+        ],
+        "volume_mm3": 6672.466
+      }
+    },
+    "04_camera_H55_step": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 0.0006532310861793581
+      }
+    },
+    "05_platine_ESP_alternative_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          68.86,
+          60.0,
+          10.0
+        ],
+        "volume_mm3": 11246.089
+      }
+    },
+    "05_platine_ESP_alternative_step": {
+      "pass": true,
+      "details": null
+    },
+    "05_platine_ESP_alternative_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 1.0633667157174342e-05
+      }
+    },
+    "06_platine_RX_adaptable_NON_VALIDEE_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          54.0,
+          82.0,
+          7.0
+        ],
+        "volume_mm3": 17534.769
+      }
+    },
+    "06_platine_RX_adaptable_NON_VALIDEE_step": {
+      "pass": true,
+      "details": null
+    },
+    "06_platine_RX_adaptable_NON_VALIDEE_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 8.010648367712895e-06
+      }
+    },
+    "07_gabarit_FPV_losange_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          36.0,
+          40.0,
+          3.0
+        ],
+        "volume_mm3": 3510.783
+      }
+    },
+    "07_gabarit_FPV_losange_step": {
+      "pass": true,
+      "details": null
+    },
+    "07_gabarit_FPV_losange_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 3.063842157524095e-05
+      }
+    },
+    "08_gabarit_ESC_3pts_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          56.0,
+          36.0,
+          3.0
+        ],
+        "volume_mm3": 2156.712
+      }
+    },
+    "08_gabarit_ESC_3pts_step": {
+      "pass": true,
+      "details": null
+    },
+    "08_gabarit_ESC_3pts_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 3.1248188972914455e-05
+      }
+    },
+    "09_coupon_vis_inserts_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          52.0,
+          15.0,
+          8.0
+        ],
+        "volume_mm3": 3115.883
+      }
+    },
+    "09_coupon_vis_inserts_step": {
+      "pass": true,
+      "details": null
+    },
+    "09_coupon_vis_inserts_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 0.0002464946508652238
+      }
+    },
+    "10_pat_antenne_TPU_solid": {
+      "pass": true,
+      "details": {
+        "bbox_mm": [
+          12.0,
+          21.0,
+          3.0
+        ],
+        "volume_mm3": 602.594
+      }
+    },
+    "10_pat_antenne_TPU_step": {
+      "pass": true,
+      "details": null
+    },
+    "10_pat_antenne_TPU_stl": {
+      "pass": true,
+      "details": {
+        "relative_volume_error": 8.804040718423193e-05
+      }
+    },
+    "01_gabarit_avant_4pts_M3_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "01_gabarit_avant_4pts_M3_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "01_gabarit_avant_4pts_M3_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "01_gabarit_avant_4pts_M3_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "01_gabarit_avant_4pts_underside_preserved": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_M3_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_M3_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_M3_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_M3_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_underside_preserved": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_M3_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_M3_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_M3_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_M3_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_underside_preserved": {
+      "pass": true,
+      "details": null
+    },
+    "05_platine_ESP_alternative_M3_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "05_platine_ESP_alternative_M3_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "05_platine_ESP_alternative_M3_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "05_platine_ESP_alternative_M3_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "05_platine_ESP_alternative_underside_preserved": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_body": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_pilot_-10_26": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_pilot_-10_46": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_pilot_10_26": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_pilot_10_46": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_tool_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_tool_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_tool_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "VTX_tool_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_base": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_VTX": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_tool_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_tool_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_tool_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_tool_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_M3_-5.5_5": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_M3_-5.5_14": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_M3_5.5_5": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_M3_5.5_14": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_camera_sweep": {
+      "pass": true,
+      "details": [
+        [
+          -20,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -20,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -10,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -10,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "04_camera_H55_base": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_VTX": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_tool_-16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_tool_16.5_4": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_tool_-22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_tool_22.35_43.5": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_M3_-5.5_5": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_M3_-5.5_14": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_M3_5.5_5": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_M3_5.5_14": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_camera_sweep": {
+      "pass": true,
+      "details": [
+        [
+          -20,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -20,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -10,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          -10,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          -2.5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          2.5,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "ESP_envelope": {
+      "pass": true,
+      "details": null
+    },
+    "RX_ESP_envelope": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_-22_-36": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_-22_-20": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_-22_20": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_-22_36": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_22_-36": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_22_-20": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_22_20": {
+      "pass": true,
+      "details": null
+    },
+    "RX_washer_to_ESP_22_36": {
+      "pass": true,
+      "details": null
+    },
+    "FPV_coupon_-14.25_0": {
+      "pass": true,
+      "details": null
+    },
+    "FPV_coupon_14.25_0": {
+      "pass": true,
+      "details": null
+    },
+    "FPV_coupon_0_-16": {
+      "pass": true,
+      "details": null
+    },
+    "FPV_coupon_0_9": {
+      "pass": true,
+      "details": null
+    },
+    "ESC_coupon_-23.4_0": {
+      "pass": true,
+      "details": null
+    },
+    "ESC_coupon_23.4_0": {
+      "pass": true,
+      "details": null
+    },
+    "ESC_coupon_4_27.9": {
+      "pass": true,
+      "details": null
+    },
+    "camera_blind_pilot_-5.5_5": {
+      "pass": true,
+      "details": null
+    },
+    "camera_blind_pilot_-5.5_14": {
+      "pass": true,
+      "details": null
+    },
+    "camera_blind_pilot_5.5_5": {
+      "pass": true,
+      "details": null
+    },
+    "camera_blind_pilot_5.5_14": {
+      "pass": true,
+      "details": null
+    },
+    "VTX25_body": {
+      "pass": true,
+      "details": null
+    },
+    "VTX25_pilot_-12.5_23.5": {
+      "pass": true,
+      "details": null
+    },
+    "VTX25_pilot_-12.5_48.5": {
+      "pass": true,
+      "details": null
+    },
+    "VTX25_pilot_12.5_23.5": {
+      "pass": true,
+      "details": null
+    },
+    "VTX25_pilot_12.5_48.5": {
+      "pass": true,
+      "details": null
+    },
+    "03_camera_H40_VTX25_base": {
+      "pass": true,
+      "details": null
+    },
+    "04_camera_H55_VTX25_base": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_tab_VTX25_plate_-25": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_tab_VTX25_plate_25": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_side_service_-1": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_side_service_-1": {
+      "pass": true,
+      "details": null
+    },
+    "02_platine_moonlight_20_side_service_1": {
+      "pass": true,
+      "details": null
+    },
+    "02b_platine_moonlight_25_side_service_1": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_tab_plate_-25": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_tab_VTX_-25": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_pilot_-25_51.5": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_pilot_-25_56.5": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_tab_plate_25": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_tab_VTX_25": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_pilot_25_51.5": {
+      "pass": true,
+      "details": null
+    },
+    "antenna_pilot_25_56.5": {
+      "pass": true,
+      "details": null
+    }
+  },
+  "limitations": [
+    "reference 3916276 measured, chassis actual not scanned",
+    "FPV and ESC patterns only independent reference coupons",
+    "RX slots unverified; not a 6724 fit claim",
+    "camera height and view under body unverified",
+    "actual screw engagement, inserts, cable connectors, airflow, antenna placement and dynamic steering untested",
+    "no FEA/thermal/physical test"
+  ]
+}
