@@ -80,6 +80,34 @@ def yaw(samples):
                       integrate([max(0, -w) for w in z]), min(z))
 
 
+def yaw_ramp(samples):
+    """After acquired stillness: (time, corrected_z, static_ok, common_ok).
+
+    Guard booleans stand for independently checked static/common protections,
+    including unchanged service deadlines. Return t0 on >5 deg/s, else None.
+    Rejection is terminal for this attempt; this is not the full capture FSM.
+    """
+    if not samples or not samples[0][2] or not samples[0][3]:
+        return None
+    t0 = None
+    for previous, current in zip(samples, samples[1:]):
+        t, z, static_ok, common_ok = current
+        if (not common_ok or not math.isfinite(t) or not math.isfinite(z)
+                or not .003 <= t - previous[0] < .015):
+            return None
+        if t0 is None:
+            if z < RAD:
+                if not static_ok:
+                    return None
+                continue
+            t0 = previous[0]
+        if t - t0 > Fraction(1, 2) or z < RAD:
+            return None
+        if z > 5 * RAD:
+            return t0
+    return None
+
+
 class BaselineTests(unittest.TestCase):
     def test_static_vector_boundaries(self):
         self.assertTrue(static([(-.25, 0, G), (.25, 0, G)], [(-RAD, 0, 0), (RAD, 0, 0)]))
@@ -113,6 +141,37 @@ class BaselineTests(unittest.TestCase):
         self.assertFalse(yaw_limits(1, 60 * RAD, 10.01 * RAD, 0, 0))
         self.assertFalse(yaw_limits(1, 60 * RAD, 0, RAD, 0))
         self.assertFalse(yaw_limits(1, 60 * RAD, 0, 0, -RAD))
+
+    def test_positive_progressive_ramp_and_t0(self):
+        samples = [(Fraction(i, 208), 0, True, True) for i in range(10)]
+        samples += [(Fraction(i, 208), (1 + (i - 10) / 20) * RAD, False, True)
+                    for i in range(10, 92)]
+        self.assertEqual(yaw_ramp(samples), Fraction(9, 208))
+        self.assertIsNone(yaw_ramp(samples[:-1]))  # equality 5 is not a trigger
+
+    def test_ramp_interruption_inversion_and_wrong_axis(self):
+        for z, static_ok in [(-RAD, False), (.5 * RAD, False)]:
+            with self.subTest(z=z):
+                self.assertIsNone(yaw_ramp([(0, 0, True, True),
+                                           (Fraction(1, 208), z, static_ok, True),
+                                           (Fraction(2, 208), 6 * RAD, False, True)]))
+        for z in (.99 * RAD, -RAD):
+            self.assertIsNone(yaw_ramp([(0, 0, True, True),
+                                       (Fraction(1, 208), RAD, False, True),
+                                       (Fraction(2, 208), z, True, True),
+                                       (Fraction(3, 208), 6 * RAD, False, True)]))
+
+    def test_ramp_deadline_inclusive_and_common_guards(self):
+        samples = [(Fraction(i, 208), RAD if i else 0, not i, True)
+                   for i in range(105)]
+        samples[-1] = (Fraction(104, 208), 6 * RAD, False, True)
+        self.assertEqual(yaw_ramp(samples), 0)  # exactly 0.5 s from previous sample
+        self.assertIsNone(yaw_ramp(samples[:-1] + [(Fraction(104, 208), 5 * RAD, False, True)]))
+        late = samples[:-1] + [(Fraction(104, 208), 5 * RAD, False, True),
+                              (Fraction(105, 208), 6 * RAD, False, True)]
+        self.assertIsNone(yaw_ramp(late))
+        self.assertIsNone(yaw_ramp(samples[:-1] + [(Fraction(104, 208), 6 * RAD, False, False)]))
+        self.assertIsNone(yaw_ramp(samples[:10] + samples[14:]))
 
     def test_yaw_integration_and_transverse_no_cancellation(self):
         samples = [(float(Fraction(i, 208)), 0, 0, 60 * RAD) for i in range(209)]
