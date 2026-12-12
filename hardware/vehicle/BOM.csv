@@ -1,11 +1,11 @@
 ensemble;piece;quantite;specification;statut
 V0.4;Gabarit quatre points;1;01_gabarit_avant_4pts PETG;Premier essai
 V0.4;Platine VTX;1;02 ou 02b ASA selon qualification 20 ou 25 mm;Alternative exclusive
-V0.4;Support camera;1;03 H40 ou 04 H55;Alternative exclusive
+V0.4;Support camera;1;03 H40 ou 04 H55;Historique remplace par V0.6
 V0.4;Patins antennes;2;10 TPU non charge;Option
 V0.4;Vis chassis;4;M3 longueur et engagement a verifier;A confirmer
-V0.4;Vis camera vers platine;4;M3 pilote 2,5 mm profondeur max 5 mm a verifier;A confirmer
-V0.4;Vis camera laterales;2;M2 longueur constructeur et cales;A confirmer
+V0.4;Vis camera vers platine;4;M3 pilote 2,5 mm profondeur max 5 mm a verifier;Interface reutilisee V0.6
+V0.4;Vis camera laterales;2;M2 longueur constructeur et cales;Historique
 V0.4;Vis VTX;4;M2 longueur constructeur pilote 1,7 mm;A confirmer
 V0.4;Vis patins;4;M2 engagement max 4 mm a verifier;Option
 V0.5;Gabarit ancrage 44;1;01 PETG;Premier essai
@@ -22,3 +22,11 @@ V0.5;Sangles ESP;2;Non conductrices largeur <=5,5 mm;Indicatif
 V0.5;Collier buck;1;Largeur <=4,8 mm epaisseur compatible tunnel 1,8;Indicatif
 V0.5;Cales et isolants;selon besoin;Antiglisse protection soudures et broches;A confirmer
 Commun;Retenue des faisceaux et condensateurs;selon besoin;Colliers et isolation sans traction sur soudures;A qualifier
+V0.6;Gimbal GM3;1;Version et compatibilite Moonlight a confirmer;Choix proprietaire
+V0.6;Adaptateur rigide;1;64 x 53 mm ASA a qualifier;Prototype
+V0.6;Platine flottante;1;66 x 52 x 3,5 mm a percer selon GM3 reel;Prototype
+V0.6;Plots elastomere captifs;4;M3 hauteur libre nominale 10 mm ou billes constructeur apres adaptation;A qualifier
+V0.6;Retenues souples independantes;2;Jeu sans pont vibratoire;Obligatoire
+V0.6;Vis adaptateur;4;M3 longueur selon engagement pad max 5 mm;A qualifier
+V0.6;Vis fixation GM3;selon version;Support constructeur et longueur mesuree;A confirmer
+V0.6;Alimentation video separee;1;Rail existant a requalifier ou buck-boost dimensionne VTX + GM3;Conditionnel
