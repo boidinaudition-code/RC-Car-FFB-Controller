@@ -7,6 +7,10 @@ Lire en premier [AGENTS.md](../AGENTS.md), applicable à tous les agents et rele
 
 **Prompt définitif et procédure de lancement : [launch-hermes.md](launch-hermes.md).** Compléter chaque carte avec [dispatch-plan.json](dispatch-plan.json) et consulter [audit de préparation](reviews/preparation-audit-v4.json). Les 49 liens canoniques incluent les trois ajouts approuvés. Aucun Kanban créé ni agent lancé dans cette préparation.
 
+## Dispatch du jalon logiciel hors matériel
+
+Suivre le [jalon logiciel](ROADMAP.md#jalon-logiciel-sans-matériel) : lancer sur préflight vert, intégrer DEV-01 puis faire geler et revoir le **v5 strict** en DEV-02, puis poursuivre les cartes logicielles jusqu’à DEV-20 sans solliciter de manipulation physique. La branche DEV-08/G1 reste en attente et ne bloque pas DEV-20. Pour les cartes logicielles, les demandes de capture, d’identification et de mesure matérielles sont des preuves reportées aux portes prévues, non des résultats de simulation. Ne clôturer ni G1–G4 ni DEV-24 sur la seule preuve logicielle.
+
 ## Révision matériel v0.5
 Lire hardware/BOARD_PROFILE.md avant dispatch. Station et voiture sont toutes deux ESP32-S3 N16R8, CYD reste ESP32. Ne pas utiliser les anciens GPIO ni le pilotage VBUS de la carte USB-OTG dédiée. Les 24 IDs et dépendances sont inchangés ; actualiser les descriptions des cartes existantes à partir du manifeste plutôt que recréer des doublons. Si un agent a commencé sur les anciennes cibles, coordonner la migration et vérifier CI.
 

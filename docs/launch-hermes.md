@@ -12,6 +12,10 @@ Date : 11/12/2026. **Préparation documentaire terminée, développement non dé
 6. Dispatch sur front de cartes prêtes, selon capacité et profils disponibles (pas nombre d'agents arbitraire). Une branche dev/DEV-XX-description par carte, base avec parents intégrés. Travaux concurrents sur domaines disjoints ; accès exclusif aux fichiers partagés sous contrôle intégrateur. PR ciblée, tests réellement exécutés et revue ; auteur ne valide pas ses propres changements critiques. Jamais de merge automatique critique. Correction dans carte/PR existante si possible ; nouveau ticket ou changement DAG après accord propriétaire. Une carte ne peut être DONE avant fusion/intégration et preuves applicables.
 7. Si blocage, geler seulement le chemin dépendant ; conserver informations et poursuivre branches indépendantes prêtes. Un écart critique exige correction et revalidation, pas assouplissement d'un test. Réviser contrats, manifeste, roadmap et fixtures ensemble si arbitrage approuvé. Les portes humaines restent bloquées jusqu'à décision écrite et preuves matérielles.
 
+## Exécution sans intervention physique
+
+Objectif de l’orchestration actuelle : atteindre le [jalon logiciel DEV-20](ROADMAP.md#jalon-logiciel-sans-matériel) avec builds, tests natifs et virtuels, CI et revues, sans demander de manipulation au propriétaire. Après un préflight vert et DEV-01 intégré, DEV-02 doit geler et faire revoir le contrat actif v5 strict ; les références v4 sont historiques. Attendre les seuls parents canoniques des cartes logicielles ; ne pas attendre G1 pour DEV-20. Laisser DEV-08 et DEV-21 à DEV-24 non validés en l’absence des preuves et accords requis. Aucun changement de DAG, de limites de sécurité ou de conditions de publication.
+
 ## Graphe et capacité
 
 24 tickets, 49 liens directs, 10 vagues topologiques (pas des durées). Maximum théorique de 8 cartes dans une vague ; l'exécution réelle peut chevaucher les vagues si dépendances satisfaites. Ne pas attendre DEV-08 pour implémenter la station ou la voiture : G1 est exigée avant G2, pas avant la simulation.
