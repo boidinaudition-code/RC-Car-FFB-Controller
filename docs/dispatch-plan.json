@@ -445,7 +445,7 @@
       "id": "DEV-24",
       "owner_domain": "release",
       "write_scope": "docs/user-guide.md; docs/release-checklist.md; workflow release coordonné DEV-01",
-      "required_evidence": "3 artefacts reproductibles, checksums et rollback, publication autorisée séparément ; Inclure LICENSE MIT et notices des dépendances tierces, versions wire v4 et preuves qualifiées ; publication seulement sur accord. ; Archiver configuration réelle, preuves RV2–RV7 et décision propriétaire après G4 ; ne pas publier une CAO incomplète comme pack de fabrication complet.",
+      "required_evidence": "3 artefacts reproductibles, checksums et rollback, publication autorisée séparément ; Inclure LICENSE MIT et notices des dépendances tierces, version wire v5 qualifiée et preuves associées ; publication seulement sur accord. ; Archiver configuration réelle, preuves RV2–RV7 et décision propriétaire après G4 ; ne pas publier une CAO incomplète comme pack de fabrication complet.",
       "handoff": "propriétaire",
       "read_first": [
         "AGENTS.md",
@@ -480,5 +480,7 @@
       "reason": "CYD local diagnostic console consumes common parser/authorization; no duplicate implementation."
     }
   ],
-  "contract_version": 4
+  "contract_version": 4,
+  "contract_version_role": "historical_preflight_baseline",
+  "target_contract_version": 5
 }

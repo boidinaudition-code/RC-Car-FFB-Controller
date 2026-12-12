@@ -423,7 +423,7 @@
       "phase": "S5",
       "goal": "Produire artefacts des trois builds validés, checksums, versions, notes de release, guide flash/câblage/calibration et procédure de retour arrière. Aucun OTA dans MVP.",
       "deliverables": "docs/user-guide.md, docs/release-checklist.md, workflow release",
-      "acceptance": "Builds propres reproductibles, SHA et configs identifiés, état usine désarmé, prérequis matériels explicites ; publication seulement après accord humain. Autorisation explicite de publication distincte de G4, conserver SHA des 3 artefacts qualifiés. Inclure LICENSE MIT et notices des dépendances tierces, versions wire v4 et preuves qualifiées ; publication seulement sur accord. Archiver configuration réelle, preuves RV2–RV7 et décision propriétaire après G4 ; ne pas publier une CAO incomplète comme pack de fabrication complet.",
+      "acceptance": "Builds propres reproductibles, SHA et configs identifiés, état usine désarmé, prérequis matériels explicites ; publication seulement après accord humain. Autorisation explicite de publication distincte de G4, conserver SHA des 3 artefacts qualifiés. Inclure LICENSE MIT et notices des dépendances tierces, version wire v5 qualifiée et preuves associées ; publication seulement sur accord. Archiver configuration réelle, preuves RV2–RV7 et décision propriétaire après G4 ; ne pas publier une CAO incomplète comme pack de fabrication complet.",
       "human_gate": false,
       "priority": "mvp",
       "difficulty_reason": "Reproductibilité des builds et documentation de livraison."
@@ -436,6 +436,8 @@
   "preparation_audit": "docs/reviews/preparation-audit-v4.json",
   "dependency_proposals_status": "owner_approved_applied",
   "contract_version": 4,
+  "contract_version_role": "historical_preflight_baseline",
+  "target_contract_version": 5,
   "approved_driving_spec": "docs/driving-v4.md",
   "license": "MIT"
 }
