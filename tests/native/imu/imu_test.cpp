@@ -317,4 +317,82 @@ void service_cyd_test() {
   service.tick(raw(n).acquired_us,false);CHECK(!measurement.candidate());
   std::cout<<"Mock FIFO -> CYD six-face/gyro/yaw: explicit restart, review-only DTO, no implicit SAVE PASS\n";
 }
-int main(){driver_tests();gravity_oracles();filter_tests();pipeline_tests();calibration_tests();robustness_tests();service_tests();service_cyd_test();std::cout<<"IMU driver/filter/pipeline/calibration PASS (synthetic only)\n";}
+void service_review_silence_tests() {
+  const char* entries[]={"tick","acquire","imu_status","imu_ready","capture_sample"};
+  unsigned failures=0;
+  for(unsigned entry=0;entry<5;++entry) {
+    Bus bus; Lsm6dsox driver(bus); Pipeline pipe; Calibration measurement;
+    Service service(driver,pipe,measurement);
+    CHECK(service.configure(0)==Error::None);
+    c::ImuCalibrationV1 record{};record.transform=kIdentity;
+    record.accel_bias_um_s2={1000,-2000,3000};
+    c::CalibrationContext context{};context.identity_attested=true;context.attested_transform=kIdentity;
+    CHECK(pipe.calibration(record,context));
+    const auto old_accel=pipe.raw_accel_bias_m_s2(),old_gyro=pipe.raw_gyro_bias_rad_s();
+    CHECK(measurement.start(kIdentity,c::Fingerprint{0x42},true));
+    unsigned n=0;
+    const auto block=[&](Vec a,Vec w={},unsigned count=625) {
+      while(count--) {
+        const auto t=raw(n);bus.pair_si(n%4,a,w);++n;
+        CHECK(service.acquire(t,t.acquired_us,true)==Error::None);
+      }
+    };
+    const auto enter=[&](unsigned step){CHECK(measurement.capture(step,raw(n).acquired_us));};
+    for(unsigned i=0;i<6;++i) {enter(i+2);block(directions[i]);}
+    enter(8);block(directions[0]);block(directions[0]);
+    enter(9);block(directions[0]);block(directions[0],{0,0,45*kPi/180},208);block(directions[0]);
+    CHECK(measurement.status().phase==c::ImuPhase::Review&&measurement.candidate());
+    const auto last=raw(n-1).acquired_us;
+    CHECK(service.capture_imu(last,1,true));
+    bus.regs[0x3a]=0;CHECK(bus.fifo.empty());
+    const auto poll=[&](std::uint64_t now) {
+      switch(entry) {
+        case 0: service.tick(now,true);break;
+        case 1: CHECK(service.acquire(raw(n),now,true)==Error::Stale);break;
+        case 2: (void)service.imu_status(now);break;
+        case 3: CHECK(!service.imu_ready(now,true));break;
+        case 4: (void)service.capture_sample(now,true);break; // Log cadence is independent of expiry.
+      }
+    };
+    poll(last+14999);
+    CHECK(measurement.status().phase==c::ImuPhase::Review&&measurement.candidate());
+    poll(last+15000);
+    // Check before another entry can hide which path failed to revoke REVIEW.
+    if(measurement.status().phase!=c::ImuPhase::Cancelled||measurement.candidate()) {
+      std::cerr<<"B3 "<<entries[entry]<<": REVIEW/candidate not cancelled at 15000 us\n";++failures;
+    }
+    const auto stale=service.imu_status(last+15000);
+    CHECK(stale.error==Error::Stale&&!stale.data.valid&&!service.imu_ready(last+15000,false));
+    const auto log=service.capture_sample(last+215000,true);
+    CHECK(log&&!log->valid&&!log->age_ms&&!log->ax_cms2&&!log->gz_ddeg_s);
+    // Recover only the driver, not Service::configure (which itself cancels calibration).
+    CHECK(driver.configure()==Error::None);n+=46;
+    block(directions[0],{},667);
+    const auto recovered=service.imu_status(raw(n-1).acquired_us);
+    CHECK(recovered.calibrated&&recovered.data.valid&&service.imu_ready(raw(n-1).acquired_us,false));
+    CHECK(recovered.transform==kIdentity&&recovered.raw_accel_bias_m_s2==old_accel&&recovered.raw_gyro_bias_rad_s==old_gyro);
+    if(measurement.status().phase!=c::ImuPhase::Cancelled||measurement.candidate()) {
+      std::cerr<<"B3 "<<entries[entry]<<": calibration reopened on fresh FIFO\n";++failures;
+    }
+    CHECK(!measurement.capture(9,raw(n).acquired_us));
+    // A window in progress still rejects to RETRY, retaining earlier faces.
+    CHECK(measurement.start(kIdentity,c::Fingerprint{0x42},true));
+    enter(2);block(directions[0]);enter(3);block(directions[1],{},1);
+    const auto capturing_last=raw(n-1).acquired_us;
+    bus.regs[0x3a]=0;
+    poll(capturing_last+14999);
+    CHECK(measurement.status().phase==c::ImuPhase::Capturing);
+    poll(capturing_last+15000);
+    // Read-only service entries do not advance the capture engine's timer.
+    const auto retry=measurement.tick(capturing_last+15000,true);
+    CHECK(retry.phase==c::ImuPhase::Retry&&retry.reason==c::ImuReason::Sensor&&retry.accepted_faces==1);
+    CHECK(!measurement.candidate());
+    CHECK(driver.configure()==Error::None);n+=4;
+    block(directions[1],{},1);
+    CHECK(measurement.status().phase==c::ImuPhase::Retry);
+    enter(3);CHECK(measurement.status().phase==c::ImuPhase::Capturing);
+    std::cout<<"B3 "<<entries[entry]<<": 14999/15000 us and fresh FIFO checked\n";
+  }
+  CHECK(failures==0);
+}
+int main(){driver_tests();gravity_oracles();filter_tests();pipeline_tests();calibration_tests();robustness_tests();service_tests();service_cyd_test();service_review_silence_tests();std::cout<<"IMU driver/filter/pipeline/calibration PASS (synthetic only)\n";}

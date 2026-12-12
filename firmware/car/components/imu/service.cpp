@@ -23,6 +23,8 @@ void Service::invalidate(Error error, std::uint64_t now) {
 bool Service::expire(std::uint64_t now) {
   if(!last_us_ || (now>=*last_us_ && now-*last_us_<15000))return false;
   invalidate(Error::Stale,now);
+  // A new fault revokes REVIEW; captures in progress retain their existing RETRY path.
+  if(measurement_.status().phase==contracts::ImuPhase::Review)measurement_.cancel();
   return true;
 }
 Error Service::configure(std::uint64_t now) {
