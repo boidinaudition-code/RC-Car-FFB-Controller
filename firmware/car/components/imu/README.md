@@ -130,10 +130,17 @@ La suite est autonome : l'ajout `add_subdirectory(imu)` au CTest racine doit êt
 coordonné par l'intégrateur (hotspot S1 signalé), de même que son exécution CI.
 Ni le CMake racine partagé ni le main voiture ne sont changés ici.
 
-Build ESP-IDF **non exécuté** dans cet environnement : `idf.py` absent (127),
-pas de daemon Docker. L'adaptateur IDF n'est donc pas couvert par le build natif ;
-faire le build car dans IDF v5.4.2 avant intégration/push autorisé et consigner
-le résultat réel. Station/CYD inchangés. Aucun flash, capteur ou sortie active.
+Build car ESP-IDF **v5.4.2 exécuté avec succès** pendant la reprise de revue :
+compilation réelle de `imu.cpp`, `calibration.cpp` et `idf_i2c.cpp`, génération
+ELF et binaire ; aucun header IDF simulé. SDK au commit
+`f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0`, Python 3.13.5 et toolchain
+Xtensa `esp-14.2.0_20241119`. L'environnement Python 3.14 initial n'avait pas
+les dépendances ; le venv IDF 3.13 existant les valide. `export.sh` échoue
+encore sur GDB/OpenOCD absents : build sans matériel via `tools/idf.py`,
+avec le venv, les compilateurs et les variables IDF explicitement activés,
+sans désactiver les vérifications de dépendances/version. Les journaux et la
+commande hôte sont remis dans la carte DEV-10 ; ils ne prouvent pas la CI
+sur le candidat final. Station/CYD inchangés. Aucun flash, capteur ou sortie active.
 
 [Implantation V0.5](../../../../hardware/vehicle/README.md) : fixation IMU
 rigide, axes/déport/point de référence/incertitude **non mesurés**. Les 44 mm
