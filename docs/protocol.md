@@ -1,5 +1,8 @@
 # Protocole radio et logiciel — v4
 
+**Évolution demandée le 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md), 10 étapes, sans PC en usage normal. Socle v4 inchangé pour reproductibilité ; extension v5 à geler/revoir avant S1. Aucun lancement d'agents ni validation matérielle.
+
+
 **Normatif : [contrats communs v4](contracts.md), sections 1–3 et 5–6.** Les formats v1/v2/v3 de conception sont supplantés ; seul v4 est accepté. Les [vecteurs de référence](../tests/fixtures/contracts/v4.json) permettent de tester le codec indépendamment. Ne pas implémenter l'ancien header 24 octets.
 
 ## Transport et sécurité

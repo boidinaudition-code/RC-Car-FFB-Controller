@@ -1,5 +1,8 @@
 # Plan de validation / feuille de route
 
+**Évolution demandée le 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md), 10 étapes, sans PC en usage normal. Socle v4 inchangé pour reproductibilité ; extension v5 à geler/revoir avant S1. Aucun lancement d'agents ni validation matérielle.
+
+
 Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [69 oracles historiques adaptés + oracles v4 synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
 
 ## M0 — inventaire

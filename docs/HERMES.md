@@ -1,5 +1,8 @@
 # Handoff Hermes
 
+**Évolution demandée le 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md), 10 étapes, sans PC en usage normal. Socle v4 inchangé pour reproductibilité ; extension v5 à geler/revoir avant S1. Aucun lancement d'agents ni validation matérielle.
+
+
 Lire en premier [AGENTS.md](../AGENTS.md), applicable à tous les agents et relecteurs, puis [decisions.md](decisions.md), ROADMAP.md, dev-tasks.json, architecture.md, [contracts.md](contracts.md), protocol.md, dashboard.md, force-feedback.md et test-plan.md. Le manifeste est une description neutre des cartes, pas une API d'import. Découvrir les profils installés, mapper role/difficulty, créer une fois par ID avec le corps complet (objectif, livrables, acceptation, liens, contraintes), lier selon depends_on, conserver les IDs Hermes. Les cartes human_gate sont bloquées jusqu'à validation humaine documentée. Ne pas créer de tâche de développement Raspberry Pi, ni importer du code GPL sans décision de licence. Pas de secrets, pas de tests physiques simulés comme réels. Utiliser une branche par ticket et intégrer par PR revues ; orchestrateur coordonne contrats, branches et tests. Préparer les cartes et affectations, ne pas les exécuter lui-même. Consulter la documentation Kanban de la version installée avant les appels.
 
 **Prompt définitif et procédure de lancement : [launch-hermes.md](launch-hermes.md).** Compléter chaque carte avec [dispatch-plan.json](dispatch-plan.json) et consulter [audit de préparation](reviews/preparation-audit-v4.json). Les 49 liens canoniques incluent les trois ajouts approuvés. Aucun Kanban créé ni agent lancé dans cette préparation.
@@ -19,7 +22,7 @@ Modèle FFB v1 : DEV-09/10/19 utilisent [force-feedback.md](force-feedback.md), 
 
 Profils v1 : [driving-profiles.md](driving-profiles.md), config/parameters.json et fixtures profiles ; DEV-09/14/15/19/20 reproduisent 42 replays, 34 assertions et stress 9000 ticks. Les fixtures FFB historiques restent figées, modèle inchangé, courbes expo/progressivité intégrées v4, références historiques figées. Validation matérielle ouverte.
 
-Calibration v1 : lire [calibration.md](calibration.md), config/parameters.json/calibration et tests/fixtures/calibration/v1.json ; DEV-06/10/11/14/15/16/20 implémentent et vérifient selon responsabilité. Service passif isolé pour premier boot, jamais ARM/RUN ; essais actifs localement seulement après qualification, lease borné. 43 calculs de référence, 10 vecteurs de records, 38 oracles comportementaux, aucune validation firmware ou physique.
+Calibration v1 : lire [calibration.md](calibration.md), config/parameters.json/calibration et tests/fixtures/calibration/v1.json ; DEV-06/10/11/14/15/16/20 implémentent et vérifient selon responsabilité ; pour l'IMU appliquer en plus l'extension cible v5 référencée ci-dessus. Service passif isolé pour premier boot, jamais ARM/RUN ; essais actifs localement seulement après qualification, lease borné. 43 calculs de référence, 10 vecteurs de records, 38 oracles comportementaux, aucune validation firmware ou physique.
 
 Simulation système v1 : lire [simulation.md](simulation.md), tools/reference/system_reference.mjs et tests/fixtures/system/v1.json. 25 scénarios/56 assertions exécutés sur modèle abstrait, pas firmware. DEV-19/20 doivent réutiliser les composants C++ de production avec adaptateurs factices et exécuter les oracles complets ; ne pas porter le simulateur JS en firmware. Aucune porte humaine levée.
 

@@ -1,5 +1,8 @@
 # Matrice de sécurité — v1.2, compatible contrats v4
 
+**Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
+
+
 **Statut : spécification de conception du 11/12/2026, à revoir dans DEV-02/04/22.** Complément normatif de [contracts.md](contracts.md). Aucun firmware ni essai matériel validé. Ce document fixe les transitions et oracles de test ; il ne constitue pas une garantie de sécurité fonctionnelle certifiée. Les trois portes humaines, le DAG de 24 tickets, les plafonds et le matériel restent inchangés.
 
 ## 1. Invariants et autorités

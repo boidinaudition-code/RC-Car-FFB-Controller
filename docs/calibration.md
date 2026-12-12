@@ -1,5 +1,8 @@
 # Calibration — spécification v1.0
 
+**Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
+
+
 Préparation point 8, 11/12/2026. Normatif avec contracts.md, safety-matrix.md, parameters.md et force-feedback.md. Valeurs et seuils proposés pour validation, aucune mesure matérielle effectuée. 14 IDs et contrat v4 ; formats binaires des cinq records de calibration v1 et portes humaines inchangés. Aucun ARM, RUN ni force automatique pendant calibration.
 
 ## 1. Parcours de première mise en service
@@ -15,7 +18,7 @@ Le record absent déclenche CONFIG_INVALID et empêche ARM. L'accès passif à l
 
 ## 2. Ergonomie CYD 320×240
 
-Page Système : Calibration > Volant / Pédales ; Véhicule et IMU = état + instructions banc, pas d'action distant. D-pad haut/bas choisit le sous-écran, Enter ouvre ou capture, Rond annule tout brouillon, Triangle accueil, SELECT/GT annulent et arrêtent selon priorité, Carré OFF verrouille FFB (ne valide pas une capture). START refusé tout le long et exige nouveau relâchement. Aucun tactile, aucune molette nécessaire sauf édition préalable de plage. Calibration passive : FFB OFF, aucune RUN, mode service exclusif. Entrée invalide, déconnexion/reconnexion HID, changement de plage, CYD indisponible ou nouvelle session UI annule les captures. Timeout inactivité 60 s (activité = action utilisateur valide, pas télémétrie), durée totale 300 s, inclusifs. Enter nécessite front frais et relâchement entre étapes ; aucun maintien, aucune avancée automatique.
+Page Système : Calibration > Volant / Pédales ; Véhicule = état + instructions banc. IMU : état seul en v4, assistant complet 10 étapes dans la cible v5 (voir évolution ci-dessus). D-pad haut/bas choisit le sous-écran, Enter ouvre ou capture, Rond annule tout brouillon, Triangle accueil, SELECT/GT annulent et arrêtent selon priorité, Carré OFF verrouille FFB (ne valide pas une capture). START refusé tout le long et exige nouveau relâchement. Aucun tactile, aucune molette nécessaire sauf édition préalable de plage. Calibration passive : FFB OFF, aucune RUN, mode service exclusif. Entrée invalide, déconnexion/reconnexion HID, changement de plage, CYD indisponible ou nouvelle session UI annule les captures. Timeout inactivité 60 s (activité = action utilisateur valide, pas télémétrie), durée totale 300 s, inclusifs. Enter nécessite front frais et relâchement entre étapes ; aucun maintien, aucune avancée automatique.
 
 Sous-page CAL_WHEEL (2), ui_mode SUBPAGE puis CONFIRM à dernière étape :
 | step/total | Instruction CYD | Acceptation |

@@ -1,5 +1,8 @@
 # Contrats logiciels communs — v4.0 (préparation DEV-02)
 
+**Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
+
+
 **Référence normative de conception, 11/12/2026.** Remplace les formats radio et UART v1/v2/v3 non implémentés. Décision propriétaire : conduite sans deadman, aucune palette maintenue. Tailles radio stables ; SNAPSHOT UART étendu de 5 octets en fin de payload ; autres offsets et codes stables ; les anciens bits et motif sont réservés et doivent valoir zéro/être rejetés. Aucun repli v1/v2/v3 ; les trois firmwares doivent utiliser v4. Cette spécification fixe les interfaces avant parallélisation ; DEV-02 doit en effectuer la revue indépendante, produire les types C++17 et vérifier les fixtures, DEV-01 épingle la toolchain. Les limites approuvées, portes humaines et 24 tickets restent inchangés. Aucun essai physique n'est revendiqué.
 
 ## 1. Responsabilités et conventions

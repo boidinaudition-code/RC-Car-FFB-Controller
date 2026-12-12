@@ -42,6 +42,7 @@ flowchart LR
 | [Contrats logiciels v4](docs/contracts.md) | Formats radio/UART normatifs, interfaces natives, sessions et configuration ; [vecteurs](tests/fixtures/contracts/v4.json) |
 | [Diagnostic et maintenance](docs/diagnostics.md) | Console locale, procédures par carte, [journaux JSONL](docs/log-format.md) et [fixtures](tests/fixtures/diagnostics/v1.json) |
 | [Simulation système](docs/simulation.md) | Banc virtuel, 25 scénarios exécutés sur référence abstraite ; [résultats](tests/fixtures/system/v1.json) |
+| [Calibration IMU guidée sur CYD](docs/imu-calibration-cyd.md) | Décision du 12/12/2026 : 10 étapes sans PC ; extension v5 à geler avant S1, v4 historique | 
 | [Assistant de calibration](docs/calibration.md) | Volant, pédales, servo, ESC, IMU, stockage et [oracles](tests/fixtures/calibration/v1.json) |
 | [Arbitrages de conduite v4](docs/driving-v4.md) | Gain/profils live qualifiés, courbes, mode dégradé, préférence et autosave |
 | [Profils et courbes](docs/driving-profiles.md) | SOFT, ROUTE, TERRE ajustés sur 42 replays ; [comparaison](tests/fixtures/profiles/comparison-v1.json), courbes expo/progressivité v4 |
