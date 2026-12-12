@@ -81,6 +81,34 @@ def build():
     add('uart_status','uart','C>S',uart(4,struct.pack('<IIBI',1,1,0,0)))
     add('uart_diag','uart','S>C',uart(3,struct.pack('<IHIiiiIIIBBHH',1,0,0,0,0,0,0,0,0,0,0,0,0)))
     add('snapshot_absent','uart','S>C',uart(2,snapshot()))
+    # Témoins B2 : attentes explicites, CRC/COBS recalculés, jamais un codec oracle.
+    def domain_case(name, changes, accept):
+        p=bytearray(snapshot())
+        for at,fmt,value in [(37,'B',1),(39,'B',0),(40,'B',0)]+changes:
+            struct.pack_into('<'+fmt,p,at-26,value)
+        add('domain_'+name,'uart','S>C',uart(2,bytes(p)),accept,'domaines SNAPSHOT/édition')
+    domain_case('view',[],True)
+    for value in [180,270,900]: domain_case(f'wheel_{value}',[(70,'H',value)],True)
+    for value in [0,1,179,181,899,901]: domain_case(f'wheel_bad_{value}',[(70,'H',value)],False)
+    domain_case('view_id',[(41,'H',15)],False)
+    domain_case('view_candidate',[(43,'i',5)],False)
+    # Tous les IDs hérités restent représentables : bornes et grilles du registre.
+    domains=[(1,0,100,5),(2,0,2,1),(3,0,20,5),(4,0,100,10),
+             *[(i,0,100,5) for i in range(5,10)],(10,180,900,30),
+             (11,0,1,1),(12,0,150,5),(13,0,70,5),(14,0,100,5)]
+    for ident,lo,hi,grid in domains:
+        for value in sorted({lo,lo+grid,hi}):
+            domain_case(f'edit_{ident}_{value}',[(39,'B',1),(41,'H',ident),(43,'i',value)],True)
+        for value in sorted({lo-1,hi+1}|({lo+1} if grid>1 else set())):
+            domain_case(f'edit_bad_{ident}_{value}',[(39,'B',1),(41,'H',ident),(43,'i',value)],False)
+    for ident in [0,15,65535]:
+        domain_case(f'edit_unknown_{ident}',[(39,'B',1),(41,'H',ident)],False)
+    domain_case('edit_expo_36',[(39,'B',1),(41,'H',13),(43,'i',36)],False)
+    for mode in [2,3,4]:
+        domain_case(f'inactive_id_mode_{mode}',[(39,'B',mode),(41,'H',1)],False)
+        domain_case(f'inactive_candidate_mode_{mode}',[(39,'B',mode),(43,'i',5)],False)
+    domain_case('cap_grid_valid',[(72,'H',55)],True)
+    domain_case('cap_offgrid',[(72,'H',51)],False)
     add('snapshot_local_wait','uart','S>C',uart(2,snapshot(step=1,total=10)))
     for name,payload,step,total in [
         ('query_valid',status(0,9,flags=1,revision=7),0,0),

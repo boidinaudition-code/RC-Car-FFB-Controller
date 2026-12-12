@@ -31,6 +31,13 @@ export function validStatus(s){
   return phase===9&&step===0&&reason===0&&progress===0;
 }
 function readStatus(b,o){return {transaction:b.readUInt32LE(o),request:b.readUInt16LE(o+4),step:b[o+6],phase:b[o+7],reason:b[o+8],progress:b[o+9],faces:b[o+10],flags:b[o+11],revision:b.readUInt32LE(o+12)}}
+// Domaines structurels hors produit ; aucune preuve de qualification matérielle.
+function validParameter(id,value){
+  const domain={1:[0,100,5],2:[0,2,1],3:[0,20,5],4:[0,100,10],
+    5:[0,100,5],6:[0,100,5],7:[0,100,5],8:[0,100,5],9:[0,100,5],
+    10:[180,900,30],11:[0,1,1],12:[0,150,5],13:[0,70,5],14:[0,100,5]}[id];
+  return Boolean(domain&&value>=domain[0]&&value<=domain[1]&&(value-domain[0])%domain[2]===0);
+}
 function verify(x){try{
   const radio=x.link==='radio', b=radio?bytes(x.decoded_hex):decode(bytes(x.framed_hex));
   if(b.toString('hex')!==x.decoded_hex||b.length!==x.length||b.length>128)return false;
@@ -81,8 +88,11 @@ function verify(x){try{
       if(b[26]>4||![0,1,2,3,255].includes(b[27])||b[39]>4||b[40]>9)return false;
       const page=b[37],sel=b[38];
       if(page<1||page>5||sel!==255&&sel>(page===2?5:4))return false;
+      const edit=b.readUInt16LE(41),candidate=b.readInt32LE(43);
+      if(b[39]===1?!validParameter(edit,candidate):edit!==0||candidate!==0)return false;
+      if(!validParameter(10,b.readUInt16LE(70))||!validParameter(12,b.readUInt16LE(72)))return false;
       for(const [at,max,grid] of [[61,100,5],[63,20,5],[64,100,10],[65,100,5],[66,100,5],[67,100,5],[68,100,5],[69,100,5],[102,70,5],[103,100,5]])if(b[at]>max||b[at]%grid)return false;
-      if(![0,1,2,255].includes(b[62])||b[104]>1||mode>1||q&~15||b.readUInt16LE(70)>900||b.readUInt16LE(72)>150||Math.abs(b.readInt16LE(74))>150||Math.abs(b.readInt16LE(76))>1000||b.readUInt16LE(78)>1000||b.readUInt16LE(80)>1000||b[99]>20)return false;
+      if(![0,1,2,255].includes(b[62])||b[104]>1||mode>1||q&~15||Math.abs(b.readInt16LE(74))>150||Math.abs(b.readInt16LE(76))>1000||b.readUInt16LE(78)>1000||b.readUInt16LE(80)>1000||b[99]>20)return false;
       if(mode===1&&(!(q&8)||(q&7)||(flags&24)||b.readInt16LE(74)!==0))return false;
       if(!(flags&8)&&b.readInt16LE(74)!==0)return false;
       if(!(v&1)&&(b[27]!==255||b.readUInt32LE(32)!==0))return false;
@@ -104,7 +114,12 @@ function verify(x){try{
   return true;
 }catch{return false}}
 let positive=0,negative=0;
-for(const x of fixture.cases){assert.equal(verify(x),x.expected_codec_accept,x.name+' : '+x.rule);if(x.expected_codec_accept)positive++;else negative++}
+const failures=[];
+for(const x of fixture.cases){
+  if(verify(x)!==x.expected_codec_accept)failures.push(x.name+' : '+x.rule);
+  if(x.expected_codec_accept)positive++;else negative++;
+}
+assert.deepEqual(failures,[],'verdicts de référence divergents');
 assert.equal(new Set(fixture.cases.map(x=>x.name)).size,fixture.cases.length);
 for(const [name,n] of [['req_1_1',42],['status_1_2_0_0',50],['snapshot_absent',125]])assert.equal(fixture.cases.find(x=>x.name===name).length,n);
 // CRC/COBS vérifiés même sur toutes les mutations sémantiques : pas de faux négatif CRC.

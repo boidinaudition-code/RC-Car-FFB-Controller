@@ -198,6 +198,66 @@ Types C++17 dans components/contracts, codecs séparés components/wire. Interfa
 - FfbInput {now_ms, wheel, imu, settings, allowed}; FfbOutput {command_permille, valid, saturated, stop_requested}; commande normalisée bornée par cap*gain/100 ; modèle v1, dt valide 1–30 ms, hausse de magnitude limitée, baisse immédiate/clamp final, arrêt hors slew. FfbInput doit fournir âge RX local et imu_age_ms transmis, validités indépendantes et état du modèle ; aucun calcul de délai par soustraction d'horloges distantes. stop_requested sur erreur est traité par sécurité, qui retire allowed et latch la faute avant tout nouveau calcul actif. Unique writer, aucune ancienne force en file après STOP. Transport failure invalide santé ; l'arrêt physique 24 V reste indispensable si USB ne répond plus. USB santé distincte de mouvement : absence d'événement n'est pas preuve de perte, mais état transfert/connexion/driver doit démontrer santé selon DEV-05/08 ; sinon aucun ARM.
 - UiModel = SNAPSHOT typé ; UI reçoit copies immuables, aucun accès actionneur. Menus produisent uniquement intention locale de réglage, jamais ARM depuis Enter. Faults et niveaux critiques évalués avant événements UI.
 
+### 5.1 Complément natif B1 — observations d'admission et confirmation ARM
+
+Ce complément précise §5 sans changer un octet radio/UART. `WheelInput.input_epoch`
+porte la même identité que `Event.input_epoch`. Les DTO de `types.hpp` ajoutent :
+
+- `AdmissionContext {valid, page:Page, edit_active}` dans `SafetyInput.admission`.
+  DEV-15 produit une copie cohérente du contexte station à chaque évaluation,
+  après prise en compte des arrêts prioritaires. `Page::Unknown` et `valid=false`
+  sont les défauts. `edit_active` signifie édition ouverte, même propre : ni DIRTY,
+  ni commit_busy, ni calibration_active ne le remplacent. Contexte absent/invalide
+  interdit ARM ; en NORMAL seule Conduite convient, selon §3/8 en mode dégradé.
+- `SessionIdentity {valid, station_nonce, car_epoch}` est produit par DEV-12 ;
+  valid exige session établie et les deux nonces non nuls. `SafetyInput.session`
+  désigne le tuple courant, pas celui du dernier paquet quelconque.
+- `ArmRequestIdentity {valid, session, input_epoch, sent_ms, arm_seq}` est le
+  retour DEV-12 d'émission effective de l'unique COMMAND ARM. `SafetyInput.arm_request`
+  le fournit ; DEV-04 le mémorise dans `SafetyState.arm_request` pour l'attente
+  courante, sans glisser l'échéance. Cela remplace les anciens champs isolés
+  `SafetyState.arm_sent_ms/arm_seq`. Une intention `request_arm` ne prouve pas
+  une émission. Refus/échec TX ne crée aucune identité valide ni ARM différé.
+- `ArmConfirmation {valid, session, input_epoch, arm_seq, arm_sent_ms,
+  telemetry_seq, ack_seq, ack_sent_ms, received_ms, ack_kind}` est produit par
+  DEV-12 dans la même observation que remote_state/remote_fault et leurs validités.
+  `valid` atteste une TELEMETRY acceptée (intégrité, tuple, séquence et ACK selon §3),
+  jamais une permission RUN. `ArmAckKind::None` distingue notamment ACK pré-ARM ;
+  `Arm` atteste ACK de cet ARM réellement envoyé ; `PostArmNeutral` atteste ACK
+  d'une COMMAND neutre postérieure, sans ARM/RUN/STOP/DISARM, vérifiée dans
+  l'historique TX du même tuple et de la même demande. Une comparaison numérique
+  ACK >= ARM seule n'est pas cette preuve ; ordre modulo et présence dans
+  l'historique sont obligatoires. Tous les temps sont locaux station.
+
+DEV-04 décide seul : identité de demande (tuple, epoch d'entrée, séquence ET
+instant d'émission) identique à l'attente mémorisée, remote_state valide ARMED,
+preuve `Arm` ou `PostArmNeutral`, âges RX et TX ACK <150 ms et attente depuis
+sent_ms <150 ms, avec tous les autres interverrouillages. L'expiration inclusive
+précède la nouvelle donnée (§3). Les Health génériques ne remplacent pas cette
+corrélation. DEV-12 ne choisit ni page, ni politique d'armement, ni autorisation.
+
+DEV-05/06 renouvelle l'epoch au detach/reset/réénumération, invalide WheelInput,
+purge niveaux/edges et événements en attente sur défaut/perte critique, puis
+publie uniquement des données du nouvel epoch. DEV-04 mémorise `input_epoch` avec
+`input_epoch_valid` dans SafetyState : changement ou entrée invalide remet les
+suivis de neutre/maintien et releases à zéro, impose START relâché et invalide
+attente/preuve ARM. Ne pas réutiliser un epoch tant que des observations anciennes
+peuvent survivre ; zéro seul n'est pas une preuve de validité.
+
+DEV-12 invalide demande, confirmation et historique sur renouvellement/perte du
+tuple, STOP/SELECT/défaut, abandon ou échéance ARM ; nouvelle demande remplace
+l'ancienne preuve. Confirmation périmée ou état distant non valide : `valid=false`,
+`ack_kind=None` ; aucune conservation d'un succès ancien. Contexte UI invalidé à
+la perte de son producteur, actualisé à chaque changement page/édition ; pas de
+timeout UI inventé pour le contexte local. L'assemblage station doit publier une
+copie cohérente avant chaque appel pur, jamais mélanger epochs/demandes/paquets.
+
+Scénarios de représentation dans `tests/native/contracts_test.cpp` : défauts
+invalides ; Conduite/Système à santé égale ; édition propre ouverte/fermée ;
+epoch 7/8 ; ACK pré-ARM/ARM/neutre postérieur ; mauvais tuple, ancienne demande,
+ancien epoch et preuve invalidée. Ils prouvent la distinction des observations,
+pas les transitions ou sorties de la future machine DEV-04, qui restent à tester.
+
 ## 6. Configuration et persistance
 
 **Validité USB (OPEN-03).** `USB_OK` requiert identité/interface et descripteur supportés, configuration et décodage valides, transfert/backend sains dans l'epoch courant et preuve d'actualité des axes et niveaux critiques. Pas de preuve à partir d'un heartbeat de tâche, d'un simple « connecté », ou de valeurs anciennes répétées. En périphérique événementiel, l'inactivité ne prouve ni défaut ni santé : exiger une preuve de transport et d'état indépendante du mouvement (DEV-05/06/08), sans inventer de timeout de rapports immobiles. Detach, reset/réénumération, rapport incompatible, panne du backend, données non démontrables ou débordement critique → `USB_INVALID`, axes non valides et zéro sur SNAPSHOT, aucune activation et arrêt si actif. Purger niveaux/edges et force en attente ; nouvelle epoch et START relâché avant toute demande. Une panne du transport FFB reste bloquante même préférence OFF ; aucune garantie d'arrêt effectif par USB en cas de perte du lien.
@@ -219,6 +279,15 @@ Registre normatif des paramètres : [config/parameters.json](../config/parameter
 | 14 progressivité accél. | % 0..100, défaut 50, pas 5, désarmé | station |
 
 IDs inconnus, dont 15, rejetés. Pas de réglage de sécurité désactivable. Station limite accelerator radio = formule entière de progressivité v4 (driving-v4.md), donc <=200 ; véhicule applique en plus min(accelerator, local_accel_cap_pct*10), plafonds locaux valides nécessaires. UI indique limite station et cap voiture si valide, pas de configuration distante de ces limites. Servo/ESC, cap local et appairage restent locaux par diagnostic ; calibration IMU seule relève de §3. Calibration volant/pédales via CYD selon [calibration.md](calibration.md) (service isolé, FFB OFF, aucune RUN).
+
+Contrôles structurels B2 de la référence hors produit : `wheel_range_deg` respecte
+180..900 et min+n*30 ; `ffb_cap_permille` respecte 0..150 et min+n*5 (ID12).
+En `ui_mode=EDIT`, ID connu 1..14 et candidat sur sa plage/grille ; dans les autres
+modes, dont VIEW, `edit_param=candidate=0`. Les témoins positifs des IDs hérités
+ne donnent aucune permission d'édition : disponibilité sur la page, accès service
+ID10/12, confirmation ID11, état, choix volant supportés et qualification du cap
+>50 restent à vérifier par le propriétaire applicatif (DEV-14/15), impossibles à
+prouver à partir de ces seuls octets. CAL_IMU interdit toujours l'édition.
 
 `edit_param` doit désigner un ID éditable dans le contexte ; `candidate` doit respecter unité, bornes, grille et choix supportés du registre. Hors édition : `edit_param=candidate=0`. Aucun clamp silencieux d'un candidat invalide. Refuser édition/action incompatible avec l'état (NOT_DISARMED/EDIT_ACTIVE), ID/choix non supporté (UNSUPPORTED), hors borne/grille (OUT_OF_RANGE), transition/commit en cours (BUSY), FFB non autorisable (FFB_LOCKED), échec de sauvegarde (SAVE_FAILED). Station seule valide avant changement RAM, jamais le CYD. Armé NORMAL : Conduite, Rapides et Télémétrie seules ; baisse gain immédiate, hausse qualifiée au plus un pas/250 ms sans report, profil/luminosité seulement qualifiés, pas d'autre modification ni écriture. En DEGRADED_CYD pas d'édition. DIRTY ou SAVE_FAILED non résolu bloque ARM, même après retour au menu ; pas d'ARM différé à la fin du commit.
 

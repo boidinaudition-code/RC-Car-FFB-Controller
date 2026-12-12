@@ -45,6 +45,7 @@ struct Event {
 };
 struct WheelInput {
   bool valid{}; std::uint32_t received_ms{};
+  std::uint32_t input_epoch{}; // DEV-05/06 : même identité que Event, invalidée au detach.
   std::int16_t steering_permille{};
   std::uint16_t accelerator_permille{}, brake_permille{};
   std::uint32_t buttons{}; bool raw_axes_valid{};
@@ -58,8 +59,32 @@ struct ImuSample {
 struct Health {
   bool valid{}, progressing{}; std::uint32_t last_valid_ms{}, last_progress_ms{};
 };
+enum class Page : std::uint8_t { Unknown=0, Drive=1, Quick, Ffb, Telemetry, System };
+struct AdmissionContext {
+  bool valid{}; Page page{Page::Unknown};
+  bool edit_active{}; // Édition ouverte, même propre ; indépendant de DIRTY.
+};
+struct SessionIdentity {
+  bool valid{}; std::uint64_t station_nonce{}, car_epoch{};
+};
+struct ArmRequestIdentity {
+  bool valid{}; SessionIdentity session{}; std::uint32_t input_epoch{},
+    sent_ms{}, arm_seq{}; // Émission effective, horloge locale station, DEV-12.
+};
+enum class ArmAckKind : std::uint8_t { None, Arm, PostArmNeutral };
+// Métadonnées vérifiées dans l'historique TX par DEV-12, jamais une autorisation.
+// valid = TELEMETRY intègre/acceptée ; None garde représentable un ACK pré-ARM.
+struct ArmConfirmation {
+  bool valid{}; SessionIdentity session{};
+  std::uint32_t input_epoch{}, arm_seq{}, arm_sent_ms{}, telemetry_seq{},
+    ack_seq{}, ack_sent_ms{}, received_ms{};
+  ArmAckKind ack_kind{ArmAckKind::None};
+};
 struct SafetyInput {
   std::uint32_t now_ms{}; WheelInput wheel{}; std::uint32_t local_fault{};
+  AdmissionContext admission{}; SessionIdentity session{};
+  ArmRequestIdentity arm_request{}; // Retour d'émission réelle DEV-12, pas intention.
+  ArmConfirmation arm_confirmation{};
   bool remote_state_valid{}; State remote_state{State::Unknown};
   std::uint32_t remote_fault{}; Health command_health{}, link_health{}, ack_health{}, ui_health{}, usb_health{}, ffb_health{};
   bool config_valid{}, local_stop_clear{}; OperatingMode operating_mode{};
@@ -71,7 +96,9 @@ struct SafetyInput {
 };
 struct SafetyState {
   State state{State::Boot}; std::uint32_t state_since_ms{}, neutral_since_ms{},
-    start_since_ms{}, arm_sent_ms{}, arm_seq{}, latched_fault_mask{};
+    start_since_ms{}, latched_fault_mask{};
+  ArmRequestIdentity arm_request{};
+  bool input_epoch_valid{}; std::uint32_t input_epoch{};
   bool neutral_tracking{}, start_tracking{}, start_release_required{true};
 };
 struct SafetyOutput {

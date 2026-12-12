@@ -25,6 +25,44 @@ int main() {
   SafetyInput safety{}; SafetyOutput output{}; ActuatorCommand command{}; FfbInput ffb{};
   check(!safety.config_valid && !output.run_allowed && !output.ffb_allowed);
   check(!command.run_allowed && !ffb.allowed);
+  // B1 : observations distinctes, sans implémenter la machine DEV-04.
+  check(!safety.admission.valid && safety.admission.page==Page::Unknown);
+  check(!safety.arm_request.valid && !safety.arm_confirmation.valid && !safety.session.valid);
+  check(!safety.wheel.valid && safety.wheel.input_epoch==0);
+  SafetyState initial{};
+  check(!initial.arm_request.valid && !initial.input_epoch_valid);
+  auto drive=safety;
+  drive.admission={true,Page::Drive,false};
+  auto system=drive; system.admission.page=Page::System;
+  check(drive.admission.page!=system.admission.page);
+  auto clean_edit=drive; clean_edit.admission.edit_active=true;
+  check(clean_edit.admission.edit_active && !clean_edit.dirty && !drive.admission.edit_active);
+  drive.wheel.valid=true; drive.wheel.input_epoch=7;
+  auto reconnected=drive; reconnected.wheel.input_epoch=8;
+  check(drive.wheel.input_epoch!=reconnected.wheel.input_epoch);
+  drive.session={true,11,22};
+  initial.arm_request={true,drive.session,7,100,20};
+  drive.arm_request=initial.arm_request;
+  drive.arm_confirmation={true,drive.session,7,20,100,21,19,90,110,
+                          ArmAckKind::None}; // ACK pré-ARM, aucune preuve admissible
+  auto confirmed=drive;
+  confirmed.arm_confirmation.ack_seq=20;
+  confirmed.arm_confirmation.ack_sent_ms=100;
+  confirmed.arm_confirmation.ack_kind=ArmAckKind::Arm;
+  check(drive.arm_confirmation.ack_kind!=confirmed.arm_confirmation.ack_kind);
+  auto neutral_ack=confirmed;
+  neutral_ack.arm_confirmation.ack_seq=21;
+  neutral_ack.arm_confirmation.ack_sent_ms=105;
+  neutral_ack.arm_confirmation.ack_kind=ArmAckKind::PostArmNeutral;
+  check(neutral_ack.arm_confirmation.arm_seq==initial.arm_request.arm_seq);
+  auto old_tuple=confirmed; old_tuple.arm_confirmation.session.car_epoch=23;
+  check(old_tuple.arm_confirmation.session.car_epoch!=confirmed.session.car_epoch);
+  auto old_request=confirmed; old_request.arm_confirmation.arm_seq=18;
+  check(old_request.arm_confirmation.arm_seq!=initial.arm_request.arm_seq);
+  auto old_epoch=confirmed; old_epoch.arm_confirmation.input_epoch=6;
+  check(old_epoch.arm_confirmation.input_epoch!=confirmed.wheel.input_epoch);
+  auto invalidated=confirmed; invalidated.arm_confirmation={};
+  check(!invalidated.arm_confirmation.valid && invalidated.arm_confirmation.ack_kind==ArmAckKind::None);
   Snapshot snapshot{};
   check(snapshot.car_state==State::Unknown && snapshot.battery_mv==0xffff);
   ImuCalRequest req{1,1,ImuAction::Begin,1};
