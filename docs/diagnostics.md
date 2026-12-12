@@ -1,5 +1,8 @@
 # Diagnostic et maintenance — v1.0
 
+**Évolution propriétaire du 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md) requis pour la prochaine cible. Les interdictions IMU distante ci-dessous décrivent le socle v4 historique uniquement ; l'extension v5 reste à geler par DEV-02 avant S1. Les autres opérations véhicule restent exclusivement locales, aucune commande d'actionneur distante.
+
+
 Point 10, 11/12/2026. Spécification de conception, aucun firmware ni matériel testé. Références : [contrats v4](contracts.md), [sécurité](safety-matrix.md), [calibration](calibration.md), [profil matériel](../hardware/BOARD_PROFILE.md), [journaux](log-format.md). Les trois firmwares démarrent sans autorisation active. Aucune commande de maintenance à distance via ESP-NOW, UART inter-cartes, CYD ou Wi-Fi. Le PC n'est utilisé que sur banc, pas en conduite.
 
 ## 1. Accès local et séparation des modes
