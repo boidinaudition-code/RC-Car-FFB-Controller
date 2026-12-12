@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "status": "partial_publication",
+  "source_commit": "4b9e3f36db9b58bf1488025cc8cdfca7b5e73dd1",
+  "policy": "Only tracked files are asserted present. Missing local pack exports block fabrication handoff, not offline software preparation. Never regenerate substitutes or claim validation without original archives.",
+  "packs": [
+    {
+      "revision": "v0.4",
+      "archive": "RC_Rustler_Integration_V04.zip",
+      "archive_sha256": "c1d7a0baca7ffbb53b745cfd820f9c10fd85b63e60e0ee30940721bc6822f944",
+      "expected": {
+        "assembly_step": 2,
+        "part_step": 11,
+        "stl": 11,
+        "scripts": [
+          "generate.py",
+          "measure.py",
+          "render.py"
+        ]
+      },
+      "published": {
+        "assembly_step": [
+          "00_assemblage_avant_H40.step",
+          "00_assemblage_avant_H55.step"
+        ],
+        "part_step": [],
+        "stl": [],
+        "scripts": []
+      }
+    },
+    {
+      "revision": "v0.5",
+      "archive": "RC_Rustler_Integration_V05_Commande.zip",
+      "archive_sha256": "1410f7841a6f4a3f636135ed0e7e4536ea7beb15805c99e572cd984d35ef9f19",
+      "expected": {
+        "assembly_step": 2,
+        "part_step": 5,
+        "stl": 5,
+        "scripts": [
+          "generate.py",
+          "render.py"
+        ]
+      },
+      "published": {
+        "assembly_step": [
+          "00_assemblage_commande.step",
+          "00_implantation_ouverte.step"
+        ],
+        "part_step": [],
+        "stl": [],
+        "scripts": []
+      }
+    }
+  ]
+}

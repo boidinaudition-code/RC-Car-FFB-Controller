@@ -25,7 +25,7 @@ Alimentation : source 5 V régulée 2–3 A partagée via distribution USB prot�
 
 ## UX 320x240 paysage
 
-La [spécification UX v0.2](ui-preview.md) complète cette section : cinq pages accessibles directement, édition, alertes et [maquettes SVG](ui/cyd-wireframes.svg). Elle précise la navigation et les tests DEV-02/06/08/14/15/16/17/21 sans modifier les limites de sécurité. MVP : tactile désactivé, même désarmé ; les champs UI sont spécifiés dans contracts.md v4.
+La [spécification UX v0.2](ui-preview.md) complète cette section : cinq pages accessibles directement, édition, alertes et [maquettes historiques SVG](ui/cyd-wireframes.svg) et [Rapides V4](ui/cyd-rapides-v4.svg). Elle précise la navigation et les tests DEV-02/06/08/14/15/16/17/21 sans modifier les limites de sécurité. MVP : tactile désactivé, même désarmé ; les champs UI sont spécifiés dans contracts.md v4.
 Style OEM sport : fond anthracite, chiffres clairs, accent cyan ; vert uniquement état prêt/actif, rouge défaut/stop, ambre avertissement. Pas d'animation bloquante ni de texte minuscule. Écran non tactile dans le MVP ; tactile éventuel hors MVP. Afficher des valeurs réellement mesurées, pas de fausse vitesse.
 
 ### Page conduite (écran par défaut)
@@ -41,7 +41,7 @@ Profils initiaux : SOFT 30 %, ROUTE 50 %, TERRE 40 % de gain, effets différenci
 Plafond initial Umax=0.05 sur banc, ensuite au maximum 0.15 après validation (cf. force-feedback.md). u_out borné par Umax * gain/100, avec arrêt immédiat prioritaire ; 100 % signifie plafond validé et non moteur pleine puissance. Gain initial 30 %. Réduction immédiate si la nouvelle limite est plus basse, montée lissée.
 
 ## Commandes DFGT (UX v0.2 approuvée, HID à valider)
-- D-pad gauche/droite : cycle Conduite, Réglages rapides, FFB avancé, Télémétrie, Système ; armé : Conduite/Télémétrie seulement. Haut/bas sélectionne les lignes. Pas de menu principal obligatoire.
+- D-pad gauche/droite : cycle Conduite, Réglages rapides, FFB avancé, Télémétrie, Système ; armé NORMAL : Conduite/Rapides/Télémétrie ; Rapides n’autorise que baisse du gain, hausse qualifiée, profil et luminosité qualifiés. En DEGRADED_CYD, aucune navigation. Haut/bas sélectionne les lignes. Pas de menu principal obligatoire.
 - Molette rouge : gain ±5 points sur Conduite (hausse armée uniquement qualifiée), ajustement en édition uniquement ailleurs. Enter : accès rapide réglages NORMAL, ouvrir/valider. Rond : retour/annulation ; Triangle : accueil immédiat. D-pad verrouillé en édition.
 - Carré : FFB OFF unidirectionnel ; réactivation explicite uniquement désarmé. START : ARM volontaire après maintien ~1 s et interverrouillages ; SELECT : désarmement immédiat ; bouton central GT : STOP prioritaire ; palettes arrière : réservées, inactives. PS : demande mode dégradé après STOP et conditions v4 ; autres boutons réservés/inactifs.
 - Le maître interprète les rapports HID, pas le CYD. Capturer tous les boutons, combinaisons et relâchements DEV-06/08 ; confirmer GT et SELECT accessibles sur débattement autorisé. Si non reconnu/inadapté, bloquer validation et soumettre remappage au propriétaire. Aucune reprise automatique. Arrêt physique obligatoire.

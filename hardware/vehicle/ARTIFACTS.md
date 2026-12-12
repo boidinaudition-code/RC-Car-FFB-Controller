@@ -15,3 +15,6 @@ Le rapport de V0.5 référence le SHA256 de l'OBJ source (1e24f812ed60ca4181cae7
 - [00_assemblage_avant_H55.step](v0.4/00_assemblage_avant_H55.step) — blob Git 9ff08cf8efa7c1638ac176fb90ae968408e84c88
 - [00_assemblage_commande.step](v0.5/00_assemblage_commande.step) — blob Git 035a668f01633501724d1b2298fe16cf34a2e604
 - [00_implantation_ouverte.step](v0.5/00_implantation_ouverte.step) — blob Git fa8ce7118d79fb13ee6c866c8af01d80f4eeea19
+
+## Manifeste contrôlé
+[artifacts-manifest.json](artifacts-manifest.json) sépare exports attendus et fichiers présents. Les archives originales n'ont pas été retrouvées lors de la correction du 12/12 ; ne pas inventer les STEP/STL/scripts, empreintes ou versions des dépendances. Leur récupération, vérification SHA256, inspection des licences et publication restent nécessaires avant transfert fabrication. Le contrôle CI signale le statut partiel sans bloquer la préparation logicielle.

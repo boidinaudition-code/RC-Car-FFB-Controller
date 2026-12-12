@@ -53,3 +53,23 @@ for(const file of tracked.filter(p=>p.endsWith('.md'))){
 }
 assert.deepEqual(broken,[],'broken local Markdown links');
 console.log(JSON.stringify({status:'abstract_preparation_only',behavioral_parameter_cases:behavioral,behavioral_assertions:assertions,base_safety_oracles_inventory_only:safety.cases.length,native_hil_oracles_inventory_only:v4.integration.length,local_links:links},null,2));
+
+// Audit 12/12: tracked artifact inventory and approved semantic invariants.
+const artifactManifest=json('hardware/vehicle/artifacts-manifest.json');
+let partial=false;
+for(const pack of artifactManifest.packs){
+ const prefix='hardware/vehicle/'+pack.revision+'/';
+ const files=tracked.filter(p=>p.startsWith(prefix)).map(p=>p.slice(prefix.length));
+ const actual={assembly_step:files.filter(p=>p.startsWith('00_')&&p.endsWith('.step')),part_step:files.filter(p=>!p.startsWith('00_')&&p.endsWith('.step')),stl:files.filter(p=>p.endsWith('.stl')),scripts:files.filter(p=>pack.expected.scripts.includes(p))};
+ for(const k of Object.keys(actual)){assert.deepEqual([...actual[k]].sort(),[...pack.published[k]].sort(),pack.revision+' '+k);const target=Array.isArray(pack.expected[k])?pack.expected[k].length:pack.expected[k];assert(actual[k].length<=target);if(actual[k].length!==target)partial=true;}
+}
+assert.equal(artifactManifest.status,partial?'partial_publication':'complete_publication');
+const dashboard=fs.readFileSync('docs/dashboard.md','utf8'),ux=fs.readFileSync('docs/ui-preview.md','utf8');
+assert(dashboard.includes('armé NORMAL : Conduite/Rapides/Télémétrie')&&!dashboard.includes('Conduite/Télémétrie seulement'));
+assert(ux.includes('Conduite ↔ Rapides')&&ux.includes('↔ Télémétrie'));
+const dispatch=json('docs/dispatch-plan.json'),tasks=json('docs/dev-tasks.json').tasks;
+for(const id of ['DEV-21','DEV-22','DEV-23','DEV-24']){assert(dispatch.tasks.find(t=>t.id===id).read_first.includes('hardware/vehicle/ROADMAP.md'));assert(/RV[2-7]/.test(tasks.find(t=>t.id===id).acceptance));}
+const bom=fs.readFileSync('hardware/BOM.csv','utf8').trim().split(/\r?\n/).map(x=>x.split(';'));
+assert(bom.every(x=>x.length===bom[0].length),'BOM column count');assert.equal(new Set(bom.slice(1).map(x=>x[0])).size,bom.length-1);
+for(const id of ['12','26','27','28'])assert(bom.some(x=>x[0]===id));
+console.log(JSON.stringify({artifact_publication:artifactManifest.status,semantic_checks:'PASS',qualification:'not executed'},null,2));

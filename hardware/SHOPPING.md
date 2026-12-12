@@ -60,3 +60,6 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 Ancienne fourchette obsolète après changement des cartes et du régulateur. Prix du lot N16R8 non communiqué. MP1584EN : 8,99 € les 10 sur capture, soit 0,899 €/module imputé (prix affiché, non facture), pas de total fictif. La BOM conserve estimations unitaires historiques pour le reste, hors livraison et lots complets. Le CYD et l'adaptateur OTG sont possédés. Les liens Amazon de recherche ne garantissent pas stock/prix. Mettre à jour à réception des factures.
 
 [Retour au README](../README.md) · [BOM CSV](BOM.csv) · [Schémas](../docs/wiring.md)
+
+## Complément intégration V0.4/V0.5 et station
+Voir [BOM mécanique véhicule](vehicle/BOM.csv) pour les quantités de vis M2/M3, rondelles, butées, sangles et colliers ; ne pas doubler les achats des lignes 12/26. Vérifier emplacement et retenue du 470 µF, fusible, NC, LED, distribution BEC et faisceaux, hors zones mobiles/chaudes. Lignes 27/28 : indicateur station indépendant et antenne/coaxial à identifier ; aucune commande ni modification de coque avant validation propriétaire. Les accessoires électriques déjà listés ne sont pas des achats supplémentaires.
