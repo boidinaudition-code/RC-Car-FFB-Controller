@@ -48,3 +48,6 @@ Le condensateur 470 µF/16 V, le 100 nF, le fusible logique et la distribution B
 Python + CadQuery 2.x, trimesh, NumPy, Shapely, Numba et Pillow. `python generate.py '/chemin/Rusty RX box.obj.txt'` puis `python render.py`. Les références et les pièces de la V0.4 restent distinctes. Notice issue du pack local, archivée dans Git le 12/12/2026.
 
 Les noms de fichiers ci-dessus décrivent le pack local. Voir [état courant et inventaire de publication](../README.md). Aucun changement firmware ou électrique implicite.
+
+### Publication des exports originaux
+Les STEP individuels et STL se trouvent dans `pieces/`, les scripts et assemblages à la racine de la révision. Les fichiers d'origine ont été publiés sans modification ; les notices de Git restent actualisées. Les anciennes alternatives de V0.4 ne sont pas le montage V0.5 courant. Le manifeste et les contrôles d'intégrité ne remplacent pas les essais physiques.

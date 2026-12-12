@@ -50,3 +50,6 @@ Python + CadQuery 2.x, trimesh, NumPy, Shapely, Numba, Pillow. `python generate.
 
 ## Statut de cette révision dans le dépôt
 La V0.5 commande remplace 06 et les modules IMU/buck V0.3 pour l'implantation privilégiée; 05 reste une alternative exclusive à la vidéo, non retenue pour le montage commun. Voir [état courant](../README.md) et [roadmap véhicule](../ROADMAP.md). Les noms de fichiers du pack ci-dessus décrivent l'archive locale; leur présence effective dans Git est donnée dans l'inventaire de publication.
+
+### Publication des exports originaux
+Les STEP individuels et STL se trouvent dans `pieces/`, les scripts et assemblages à la racine de la révision. Les fichiers d'origine ont été publiés sans modification ; les notices de Git restent actualisées. Les anciennes alternatives de V0.4 ne sont pas le montage V0.5 courant. Le manifeste et les contrôles d'intégrité ne remplacent pas les essais physiques.

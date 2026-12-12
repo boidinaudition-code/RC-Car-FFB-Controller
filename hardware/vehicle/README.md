@@ -34,3 +34,6 @@ Les packs contiennent les STEP, STL, scripts Python et rendus. Les références 
 
 ## Contrôle des archives récupérées
 Les deux archives ont été récupérées avec leurs SHA256 d'origine ; [rapport de contrôle](../../docs/reviews/vehicle-archives-2026-12-12.json) et [manifeste](artifacts-manifest.json). Les 20 STEP et 16 STL ont été inspectés numériquement. Le manifeste est l'autorité pour la disponibilité effective dans Git. Les modèles source tiers nécessaires aux mesures et à la régénération ne sont pas inclus ; la CAO demeure un prototype.
+
+### Publication des exports originaux
+Les STEP individuels et STL se trouvent dans `pieces/`, les scripts et assemblages à la racine de la révision. Les fichiers d'origine ont été publiés sans modification ; les notices de Git restent actualisées. Les anciennes alternatives de V0.4 ne sont pas le montage V0.5 courant. Le manifeste et les contrôles d'intégrité ne remplacent pas les essais physiques.

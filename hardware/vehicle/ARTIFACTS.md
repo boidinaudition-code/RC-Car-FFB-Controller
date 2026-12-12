@@ -1,6 +1,6 @@
 # Inventaire de publication véhicule — V0.4 / V0.5
 
-Les archives originales remises par le propriétaire ont été récupérées et contrôlées : leurs SHA256 correspondent aux références historiques. Le [manifeste contrôlé](artifacts-manifest.json) indique la présence effective des exports en Git, avec l'empreinte SHA256 de chacun. Ne pas confondre archives vérifiées et fichiers publiés. Les notices Git actualisées restent en place, elles ne sont pas remplacées par celles des ZIP.
+Les archives originales remises par le propriétaire ont été récupérées et contrôlées : leurs SHA256 correspondent aux références historiques. Le [manifeste contrôlé](artifacts-manifest.json) indique la présence effective des exports en Git, avec l'empreinte SHA256 de chacun. Les 39 exports manquants ont été ajoutés et comparés par identifiants de blobs Git aux octets originaux ; le manifeste indique complete_publication (46 fichiers hors notices). Ne pas confondre publication et qualification physique. Les notices Git actualisées restent en place, elles ne sont pas remplacées par celles des ZIP.
 
 | Pack | Exports attendus | Scripts | Preuves |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Les archives originales remises par le propriétaire ont été récupérées et 
 Le contrôle local indépendant de l'extraction a réimporté les 20 STEP et vérifié les 16 STL monoblocs et fermés, ainsi que les 5 scripts (syntaxe) et 2 PNG. Les rapports et assemblages déjà publiés correspondent aux octets originaux. Voir [rapport d'audit](../../docs/reviews/vehicle-archives-2026-12-12.json).
 
 ## Import exact des fichiers d'origine
-Depuis la racine du dépôt, sur la branche de revue, avec Python 3 et les deux archives originales disponibles localement :
+Si une restauration est nécessaire, depuis la racine du dépôt, avec Python 3.10+ et les deux archives originales disponibles localement :
 
 ```bash
 python tools/reference/import_vehicle_archives.py /chemin/vers/RC_Rustler_Integration_V04.zip /chemin/vers/RC_Rustler_Integration_V05_Commande.zip --apply

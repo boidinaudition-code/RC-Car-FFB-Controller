@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "status": "partial_publication",
+  "status": "complete_publication",
   "source_commit": "4b9e3f36db9b58bf1488025cc8cdfca7b5e73dd1",
   "policy": "Only tracked files are asserted present. Verified archives do not imply publication or physical qualification.",
   "archives_verified": true,
@@ -59,10 +59,40 @@
           "00_assemblage_avant_H40.step",
           "00_assemblage_avant_H55.step"
         ],
-        "part_step": [],
-        "stl": [],
-        "scripts": [],
-        "previews": [],
+        "part_step": [
+          "pieces/01_gabarit_avant_4pts.step",
+          "pieces/02_platine_moonlight_20.step",
+          "pieces/02b_platine_moonlight_25.step",
+          "pieces/03_camera_H40.step",
+          "pieces/04_camera_H55.step",
+          "pieces/05_platine_ESP_alternative.step",
+          "pieces/06_platine_RX_adaptable_NON_VALIDEE.step",
+          "pieces/07_gabarit_FPV_losange.step",
+          "pieces/08_gabarit_ESC_3pts.step",
+          "pieces/09_coupon_vis_inserts.step",
+          "pieces/10_pat_antenne_TPU.step"
+        ],
+        "stl": [
+          "pieces/01_gabarit_avant_4pts.stl",
+          "pieces/02_platine_moonlight_20.stl",
+          "pieces/02b_platine_moonlight_25.stl",
+          "pieces/03_camera_H40.stl",
+          "pieces/04_camera_H55.stl",
+          "pieces/05_platine_ESP_alternative.stl",
+          "pieces/06_platine_RX_adaptable_NON_VALIDEE.stl",
+          "pieces/07_gabarit_FPV_losange.stl",
+          "pieces/08_gabarit_ESC_3pts.stl",
+          "pieces/09_coupon_vis_inserts.stl",
+          "pieces/10_pat_antenne_TPU.stl"
+        ],
+        "scripts": [
+          "generate.py",
+          "measure.py",
+          "render.py"
+        ],
+        "previews": [
+          "apercu_avant.png"
+        ],
         "reports": [
           "measurements.json",
           "validation.json"
@@ -141,10 +171,27 @@
           "00_assemblage_commande.step",
           "00_implantation_ouverte.step"
         ],
-        "part_step": [],
-        "stl": [],
-        "scripts": [],
-        "previews": [],
+        "part_step": [
+          "pieces/01_gabarit_interface_44.step",
+          "pieces/02_socle_commande.step",
+          "pieces/03_plateau_ESP32.step",
+          "pieces/04_butee_ESP32_x4.step",
+          "pieces/05_gabarit_encombrement_superieur.step"
+        ],
+        "stl": [
+          "pieces/01_gabarit_interface_44.stl",
+          "pieces/02_socle_commande.stl",
+          "pieces/03_plateau_ESP32.stl",
+          "pieces/04_butee_ESP32_x4.stl",
+          "pieces/05_gabarit_encombrement_superieur.stl"
+        ],
+        "scripts": [
+          "generate.py",
+          "render.py"
+        ],
+        "previews": [
+          "apercu_commande.png"
+        ],
         "reports": [
           "validation.json"
         ]

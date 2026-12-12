@@ -39,5 +39,7 @@
     "reports": 3
   },
   "environment": "hardware/vehicle/requirements-audit.txt",
-  "limitations": "STEP reimport and STL topology are new local checks. The 274 historical checks were not rerun. No full regeneration, FEA, slicing, mounting or physical qualification. Scripts were compiled for syntax, not executed. Source meshes/OBJ and original environment lock not supplied. Publication state is tracked separately in artifacts-manifest.json."
+  "limitations": "STEP reimport and STL topology are new local checks. The 274 historical checks were not rerun. No full regeneration, FEA, slicing, mounting or physical qualification. Scripts were compiled for syntax, not executed. Source meshes/OBJ and original environment lock not supplied. Publication state is tracked separately in artifacts-manifest.json.",
+  "new_git_blobs_exact": 39,
+  "publication_total_original_files": 46
 }
