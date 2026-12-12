@@ -14,6 +14,15 @@ DIRECTIONS = {'S>V': 0, 'V>S': 1, 'S>C': 2, 'C>S': 3}
 inputs, expected = [], []
 for case in cases:
     radio = case['link'] == 'radio'
+    if case['name'] == 'cobs_missing_delimiter':
+        data = case['framed_hex']  # Aucun octet retiré : ce cas teste le flux, pas decode_uart.
+        witness = next(x for x in cases if x['name'] == 'snapshot_absent')
+        assert data + '00' == witness['framed_hex'], 'replay must preserve every fixture byte'
+        assert not case['expected_codec_accept']
+        # Mode 2 : aucune livraison avant 00 ; SNAPSHOT exact ensuite, puis reprise.
+        inputs.append(f'2 {DIRECTIONS[case["direction"]]} {data}')
+        expected.append((case['name'] + '/after_delimiter', True, witness['framed_hex']))
+        continue
     data = case['decoded_hex'] if radio else case['framed_hex'][:-2]
     directions = range(4) if case['expected_codec_accept'] else [DIRECTIONS[case['direction']]]
     for direction in directions:
@@ -28,6 +37,7 @@ for case in legacy:
         inputs.append(f'{0 if radio else 1} {direction} {data}')
         expected.append(('v4/' + case['name'], False, ''))
 result = subprocess.run([sys.argv[1]], input='\n'.join(inputs)+'\n', text=True, capture_output=True, check=True)
+print(result.stderr, end='')
 lines = result.stdout.splitlines()
 assert len(lines) == len(expected), (len(lines), len(expected), result.stderr)
 for line, (name, good, encoded) in zip(lines, expected):

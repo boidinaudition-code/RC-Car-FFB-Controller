@@ -1,5 +1,29 @@
 # Preuves DEV-03 — codec, hors matériel
 
+## Correctif du replay COBS après c54b2a4
+
+Les résultats ci-dessous décrivent l'implémentation initiale ; le raccordement
+CTest et les builds ont depuis été exécutés sur `c54b2a4` (dossier Kanban).
+Le correctif présent ne change que le banc natif : `cobs_missing_delimiter`
+est transmis intégralement au vrai `UartReceiver::feed`, sans retirer d'octet.
+Le probe exige zéro résultat avant `00`, un seul SNAPSHOT à son arrivée et un
+réencodage identique au témoin `snapshot_absent`. Il vérifie ensuite 125 préfixes
+tronqués, un COBS incomplet et un overflow avec suffixe ignoré : chaque rejet
+reste sans valeur et est suivi d'une reprise sur le témoin exact.
+
+Régression démontrée : l'assertion de conservation des octets échoue avec
+l'ancien `framed_hex[:-2]` (CTest exit 8), puis passe avec le replay de flux.
+CTest commun **6/6**, wire autonome ASan/UBSan **2/2** ; les 416 cas v5,
+1 360 verdicts et 151 480 corruptions/troncatures restent verts. La fixture v4
+reste intacte ; référence historique **41/41 (17/24), plus 16 mutations**.
+La graine des adverses demeure `0xdeb03`.
+
+Aucune preuve de timer produit n'est déduite des rejets du flux. Selon arbitrage
+intégrateur, l'admission ARM/RUN sans ACK admissible et la santé radio restent
+à DEV-12, les timers UART à DEV-17. Contrats, fixtures, codec et firmware
+inchangés ; revue indépendante sur la carte aval `t_6ff6686b`, aucun push.
+Les journaux et le SHA exact du candidat sont joints au handoff Kanban.
+
 Base approuvée : `aa8a5062a339c44b4d70ce82e3140503073a9202` (DEV-02 intégré).
 Branche : `dev/DEV-03-codec-radio-uart`. Moteur Hermes `openai-codex`, outils
 natifs uniquement ; aucune CLI Codex/Claude imbriquée. Date de l'essai : 12/12/2026.
