@@ -17,7 +17,7 @@ Commandes : [README du composant](../../../components/radio/README.md#vérificat
 
 `radio_adapter_test` compile le **vrai `esp_now_backend.cpp`**, en remplaçant seulement les APIs C SDK : attestations et configuration encrypt/PMK/LMK/pair/canal ; un TX en vol sans accumulation ; callback TX en échec ; filtrage MAC et destination ; vrai handshake reçu via callback→ring→poll→Session ; overflow à neuf packets invalide le tuple et purge les mouvements. Une configuration de pair devenue non chiffrée est indisponible. Ce mock ne produit ni CCMP, ni RF, ni entropie qualifiée.
 
-## Résultats de l'auteur
+## Résultats historiques de l'auteur (lot `fd55342`, avant raccord CTest)
 
 - CMake/build/CTest radio normal : **2/2 PASS**.
 - Debug ASan/UBSan : **2/2 PASS**, aucun diagnostic sanitizer.

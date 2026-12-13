@@ -22,3 +22,4 @@ add_test(NAME contracts_generated_table
 add_subdirectory(wire)
 add_subdirectory(ffb_model)
 add_subdirectory(imu)
+add_subdirectory(radio)

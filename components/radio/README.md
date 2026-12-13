@@ -61,6 +61,6 @@ ctest --test-dir build/native --output-on-failure
 node tools/reference/verify_preparation.mjs
 ```
 
-Suite radio autonome pour préserver le hotspot `tests/native/CMakeLists.txt` des lots voisins ; rattachement `add_subdirectory(radio)` et CI à coordonner avec l'intégrateur avant fusion. Les deux tests exécutent les sources de production : Session/codec réels et adaptateur IDF avec API SDK mockée. CTest racine seul ne lance donc **pas** la radio.
+La suite radio reste exécutable seule. Le CTest racine inscrit aussi `radio_session` et `radio_adapter` via `add_subdirectory(radio)`, sans remplacer les suites existantes. Les deux tests exécutent les sources de production : Session/codec réels et adaptateur IDF avec API SDK mockée.
 
 Les trois commandes de build de [toolchain.md](../../docs/toolchain.md) compilent effectivement `session.cpp` et `esp_now_backend.cpp` par découverte du composant ; elles ne démarrent aucune radio. Les preuves du candidat sont jointes à la carte DEV-12 : journaux CTest normal/sanitizers, préflight, cinq mutants rejetés et trois builds IDF. Aucun test HIL, flash, clé réelle, CI distante ou intégration des sorties n'est couvert. Revue indépendante critique Jean Vérif requise au SHA exact avant toute acceptation ; **contrat local-only, aucun push autorisé**.
