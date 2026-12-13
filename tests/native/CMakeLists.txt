@@ -21,3 +21,4 @@ add_test(NAME contracts_generated_table
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/reference/contracts_tables.py --check)
 add_subdirectory(wire)
 add_subdirectory(ffb_model)
+add_subdirectory(imu)

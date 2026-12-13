@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "provenance": "synthetic",
+  "description": "Forces spécifiques SI idéales, pas des mesures matérielles. Ordre CYD, repère véhicule X avant/Y gauche/Z haut, montage identité pour cette fixture uniquement.",
+  "faces": [
+    {"step": 2, "direction": "+Z", "accel_m_s2": [0, 0, 9.80665]},
+    {"step": 3, "direction": "-Z", "accel_m_s2": [0, 0, -9.80665]},
+    {"step": 4, "direction": "+X", "accel_m_s2": [9.80665, 0, 0]},
+    {"step": 5, "direction": "-X", "accel_m_s2": [-9.80665, 0, 0]},
+    {"step": 6, "direction": "+Y", "accel_m_s2": [0, 9.80665, 0]},
+    {"step": 7, "direction": "-Y", "accel_m_s2": [0, -9.80665, 0]}
+  ]
+}
