@@ -2,6 +2,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#ifdef DEV10_NATIVE_PROOF
+#include <atomic>
+#endif
 
 namespace rc::imu {
 namespace {
@@ -112,12 +115,45 @@ Vec AntiAlias::filter(Vec input, unsigned offset) {
 }
 Vec AntiAlias::accel(Vec v) {return filter(v,0);}
 Vec AntiAlias::gyro(Vec v) {return filter(v,3);}
+#ifdef DEV10_NATIVE_PROOF
+namespace {
+// Unique across owners, including reconstruction in the same storage. One
+// bounded attempt; contention or saturation cannot veto numeric calibration.
+std::uint64_t install_serial() {
+#ifdef DEV10_TEST_LAST_SERIAL
+  static std::atomic<std::uint64_t> last{UINT64_MAX-1};
+#else
+  static std::atomic<std::uint64_t> last{0};
+#endif
+  static_assert(decltype(last)::is_always_lock_free);
+  auto n=last.load(std::memory_order_relaxed);
+  if(n==UINT64_MAX || !last.compare_exchange_strong(n,n+1,std::memory_order_relaxed)) return 0;
+  return n+1;
+}
+}
+bool Pipeline::install(const contracts::CalibrationRecord& rec,const contracts::CalibrationContext& ctx) {
+  begin_attempt();
+  const auto* payload=std::get_if<contracts::ImuCalibrationV1>(&rec.payload);
+  if(rec.kind!=contracts::CalibrationKind::Imu || !payload || !apply(*payload,ctx)) return false;
+  if(const auto serial=install_serial()) proof_=InstalledV1{rec.revision,*payload,ctx,Ticket(serial)};
+  return true;
+}
+#endif
 void Pipeline::invalidate(Error e) {
   attitude_=false; seen_=false; flat_seen_=false; flat_count_=0; flat_sum_={};accepted_intervals_=0;
   filter_.reset(); latest_={}; error_=e;
 }
 bool Pipeline::calibration(const contracts::ImuCalibrationV1& record, const contracts::CalibrationContext& context) {
+  begin_attempt();
+  return apply(record,context);
+}
+void Pipeline::begin_attempt() {
+#ifdef DEV10_NATIVE_PROOF
+  proof_.reset();
+#endif
   calibrated_=false; invalidate(Error::Calibration);
+}
+bool Pipeline::apply(const contracts::ImuCalibrationV1& record, const contracts::CalibrationContext& context) {
   if(!context.identity_attested||context.invalidation_marker||record.hardware.bytes!=context.current_identity.bytes||
      !context.attested_transform||*context.attested_transform!=record.transform||!proper_rotation(record.transform)) return false;
   r_=record.transform;
