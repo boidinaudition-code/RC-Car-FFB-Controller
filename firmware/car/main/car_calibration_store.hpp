@@ -1,6 +1,7 @@
 #pragma once
 #include "settings/storage.hpp"
 
+namespace rc::settings { class ImuRamGuard; }
 namespace rc::car {
 using namespace contracts;
 // Backend NVS voiture uniquement. open/load/work sont réservés au worker,
@@ -74,6 +75,7 @@ class CarCalibrationStore final : public CalibrationStore {
   } read_;
   void advance(Transition);
   void remember(ReadOrigin,bool);
+  RamFacts facts_locked(const settings::ImuRamGuard&) const;
   settings::CalibrationJournal* journal(CalibrationKind);
   const settings::CalibrationJournal* journal(CalibrationKind) const;
   mutable std::mutex mutex_;

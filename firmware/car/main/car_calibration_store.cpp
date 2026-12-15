@@ -100,6 +100,9 @@ std::optional<RamFacts> CarCalibrationStore::capture_imu_ram() const {
   if(!store) return {};
   settings::ImuRamGuard guard(imu_);
   if(!guard.flag) return {};
+  return facts_locked(guard);
+}
+RamFacts CarCalibrationStore::facts_locked(const settings::ImuRamGuard& guard) const {
   RamFacts f{}; guard.copy(f);
   f.supplied=supplied_; f.global=result_; f.global_job=job_; f.global_inner=inner_;
   f.global_kind=kind_; f.global_phase=phase_; f.has_accepted_operation=seq_!=0;
@@ -128,9 +131,13 @@ std::optional<RamFacts> CarCalibrationStore::capture_imu_ram() const {
   return f;
 }
 TicketCheck CarCalibrationStore::check_imu_ticket(Ticket ticket) const {
-  auto capture=capture_imu_ram(); if(!capture) return TicketCheck::Unavailable;
-  if(!capture->qualified_record) return TicketCheck::NotCurrent;
-  const auto t=capture->qualified_record->ticket;
+  std::unique_lock<std::mutex> store(mutex_,std::try_to_lock);
+  if(!store) return TicketCheck::Unavailable;
+  settings::ImuRamGuard guard(imu_);
+  if(!guard.flag) return TicketCheck::Unavailable;
+  const auto f=facts_locked(guard);
+  if(!f.qualified_record) return TicketCheck::NotCurrent;
+  const auto t=f.qualified_record->ticket;
   return t.incarnation==ticket.incarnation && t.generation==ticket.generation?TicketCheck::Current:TicketCheck::NotCurrent;
 }
 settings::CalibrationJournal* CarCalibrationStore::journal(CalibrationKind k) {

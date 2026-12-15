@@ -18,7 +18,31 @@ s::Blob record(std::uint32_t rev,CalibrationContext c=context(),int accel=-7,int
   assert(n.value==80); b.size=*n.value; return b;
 }
 void seed(Io& io,const char* key,const s::Blob& b) {io.durable[key]={b.bytes.begin(),b.bytes.begin()+b.size};}
+void rejected_loads() {
+  enum class Input {Absent, Short, Crc, Identity, Transform, Conflict, ReadError};
+  struct Case {Input input; RecordValidity validity; Reject cause;};
+  using V=RecordValidity;
+  for(auto p:{Case{Input::Absent,V::Absent,Reject::Length},Case{Input::Short,V::Invalid,Reject::Length},
+              Case{Input::Crc,V::Invalid,Reject::Crc},Case{Input::Identity,V::Invalid,Reject::Identity},
+              Case{Input::Transform,V::Invalid,Reject::Identity},Case{Input::Conflict,V::Ambiguous,Reject::Revision},
+              Case{Input::ReadError,V::Uncertain,Reject::Uncertain}}) {
+    Io io; auto c=context(); auto a=record(1);
+    if(p.input==Input::Short) --a.size;
+    if(p.input==Input::Crc) a.bytes[79]^=1;
+    if(p.input==Input::Identity) ++c.current_identity.bytes[0];
+    if(p.input==Input::Transform) c.attested_transform=std::array<std::int8_t,9>{0,-1,0,1,0,0,0,0,1};
+    if(p.input==Input::Conflict) seed(io,"imu_b",record(1,c,8));
+    if(p.input!=Input::Absent) seed(io,"imu_a",a);
+    if(p.input==Input::ReadError) io.fail_at=5; // vehicle flag/A/B, IMU flag, IMU A
+    CarCalibrationStore store(io);
+    assert(store.capture_imu_ram()->obstacles & NotLoaded);
+    store.load(context(),c); const auto f=store.capture_imu_ram().value();
+    assert(f.validity==p.validity && f.cause==p.cause && !f.slot && !f.revision);
+    assert(!(f.obstacles & NotLoaded) && (f.obstacles & SelectionNotValid) && !f.qualified_record);
+  }
+}
 void s1() {
+  rejected_loads();
   struct Pair {std::optional<unsigned> a,b; std::optional<Slot> selected;};
   for(auto p:{Pair{1,{},Slot::A},Pair{{},1,Slot::B},Pair{3,2,Slot::A},Pair{2,3,Slot::B},Pair{4,4,Slot::A},Pair{0xffffffffu,0,Slot::B},Pair{0,0x80000000u,{}}}) {
     Io io; if(p.a) seed(io,"imu_a",record(*p.a)); if(p.b) seed(io,"imu_b",record(*p.b));
@@ -61,7 +85,40 @@ void s4(){for(int phase=0;phase<6;++phase){Gate io;seed(io,"imu_a",record(1));Ca
   assert(store.request_commit(imu,record(2).view()).value);for(int i=0;i<phase;++i)store.work();io.armed=true;
   auto worker=std::async(std::launch::async,[&]{store.work();});io.entered.get_future().wait();assert(!store.capture_imu_ram());
   assert(store.check_imu_ticket(a.ticket)==TicketCheck::Unavailable);io.resume.set_value();worker.get();}}
-void s5(){for(int failure=-1;failure<6;++failure)for(bool durable:{false,true}){Io io;seed(io,"imu_a",record(1));CarCalibrationStore store(io);store.load(context(),context());
+// Après Clear, le journal compare à la dernière révision ; S doit aussi
+// comparer à la frontière durable. L'ordre série n'est pas transitif.
+void baseline_after_clear() {
+  for (auto rev : {0x80000001u, 0x80000000u}) {
+    Io io; seed(io,"imu_a",record(1)); CarCalibrationStore store(io);
+    store.load(context(),context());
+    auto finish=[&](auto request,int steps) {
+      assert(request.value);
+      for(int i=0;i<steps;++i) {
+        assert(store.poll(*request.value).state==CommitState::Pending);
+        store.work();
+      }
+      assert(store.poll(*request.value).state==CommitState::Verified);
+    };
+    finish(store.request_invalidation(imu),3);
+    const auto invalid=store.capture_imu_ram().value();
+    assert(invalid.marker.present && invalid.marker.verified && invalid.marker.baseline==invalid.revision && invalid.revision==1);
+    assert(!invalid.qualified_record && (invalid.obstacles & MarkerPresent));
+    finish(store.request_commit(imu,record(2).view()),6);
+    finish(store.request_commit(imu,record(rev).view()),3);
+    const auto f=store.capture_imu_ram().value();
+    assert(f.revision==rev && f.validity==RecordValidity::Valid && !f.baseline);
+    assert(!f.marker.present && f.marker.verified && f.marker.baseline==1);
+    if(rev==0x80000001u) {
+      assert(!f.qualified_record);
+      assert(f.obstacles==BaselineNotSatisfied);
+    } else {
+      assert(f.qualified_record && s::equal(f.qualified_record->record,record(rev)));
+      assert(store.check_imu_ticket(f.qualified_record->ticket)==TicketCheck::Current);
+    }
+    assert(invalid.obstacles & BaselineNotSatisfied);
+  }
+}
+void s5(){baseline_after_clear();for(int failure=-1;failure<6;++failure)for(bool durable:{false,true}){Io io;seed(io,"imu_a",record(1));CarCalibrationStore store(io);store.load(context(),context());
   assert(store.request_invalidation(imu).value);for(int i=0;i<3;++i)store.work();auto original=io.durable;
   auto h=store.request_commit(imu,record(2).view()).value.value();io.fail_at=failure<0?-1:io.operations+failure+1;
   io.persist_on_failure=durable;io.persist_on_write=durable && (failure==0 || failure==3);
