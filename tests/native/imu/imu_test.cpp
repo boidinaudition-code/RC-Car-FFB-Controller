@@ -320,20 +320,28 @@ void service_cyd_test() {
 void service_review_silence_tests() {
   const char* entries[]={"tick","acquire","imu_status","imu_ready","capture_sample"};
   unsigned failures=0;
-  for(unsigned entry=0;entry<5;++entry) {
+  for(bool observe:{false,true}) for(unsigned entry=0;entry<5;++entry) {
     Bus bus; Lsm6dsox driver(bus); Pipeline pipe; Calibration measurement;
     Service service(driver,pipe,measurement);
     CHECK(service.configure(0)==Error::None);
     c::ImuCalibrationV1 record{};record.transform=kIdentity;
     record.accel_bias_um_s2={1000,-2000,3000};
     c::CalibrationContext context{};context.identity_attested=true;context.attested_transform=kIdentity;
-    CHECK(pipe.calibration(record,context));
+    CHECK(pipe.install({c::CalibrationKind::Imu,42,record},context));
+    const auto initial=observe ? pipe.installed() : std::nullopt;
+    const auto observe_install=[&] {
+      if(observe) {
+        const auto snapshot=pipe.installed();
+        CHECK(initial && snapshot && snapshot->revision==42 && pipe.current(initial->ticket));
+      }
+    };
     const auto old_accel=pipe.raw_accel_bias_m_s2(),old_gyro=pipe.raw_gyro_bias_rad_s();
     CHECK(measurement.start(kIdentity,c::Fingerprint{0x42},true));
     unsigned n=0;
     const auto block=[&](Vec a,Vec w={},unsigned count=625) {
       while(count--) {
         const auto t=raw(n);bus.pair_si(n%4,a,w);++n;
+        observe_install();
         CHECK(service.acquire(t,t.acquired_us,true)==Error::None);
       }
     };
@@ -346,6 +354,7 @@ void service_review_silence_tests() {
     CHECK(service.capture_imu(last,1,true));
     bus.regs[0x3a]=0;CHECK(bus.fifo.empty());
     const auto poll=[&](std::uint64_t now) {
+      observe_install();
       switch(entry) {
         case 0: service.tick(now,true);break;
         case 1: CHECK(service.acquire(raw(n),now,true)==Error::Stale);break;

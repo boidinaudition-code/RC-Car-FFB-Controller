@@ -3,6 +3,8 @@ project(board_profile_test LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 enable_testing()
+# Les oracles natifs utilisent assert, y compris dans le build optimisé.
+add_compile_options(-UNDEBUG)
 add_executable(board_profile_test board_profile_test.cpp)
 target_include_directories(board_profile_test PRIVATE ../../components/board_profile/include)
 add_test(NAME board_profile COMMAND board_profile_test)
@@ -23,3 +25,34 @@ add_subdirectory(wire)
 add_subdirectory(ffb_model)
 add_subdirectory(imu)
 add_subdirectory(radio)
+
+# Codec pur uniquement : aucun stockage, adaptateur NVS ou consommateur runtime.
+foreach(target codec_validation_test codec_probe codec_context_test)
+  add_executable(${target} settings/${target}.cpp)
+  target_include_directories(${target} PRIVATE ../../components/contracts/include ../../components/settings/include)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+endforeach()
+add_test(NAME settings_codec_validation COMMAND codec_validation_test)
+add_test(NAME settings_codec_context COMMAND codec_context_test)
+add_test(NAME settings_codec_fixtures
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/settings/check_codecs.py $<TARGET_FILE:codec_probe>)
+
+# Journal pur et BlobIo synthétique hôte seulement, sans stockage actif.
+find_package(Threads REQUIRED)
+foreach(target storage_test invalidation_test calibration_storage_probe blocked_worker_test journal_proof_test)
+  add_executable(${target} settings/${target}.cpp)
+  target_include_directories(${target} PRIVATE ../../components/contracts/include ../../components/settings/include)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+  target_link_libraries(${target} PRIVATE Threads::Threads)
+endforeach()
+add_test(NAME settings_storage COMMAND storage_test)
+add_test(NAME settings_invalidation COMMAND invalidation_test)
+add_test(NAME settings_blocked_worker COMMAND blocked_worker_test)
+add_test(NAME settings_journal_proof COMMAND journal_proof_test)
+add_test(NAME settings_journal_fixtures
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/settings/check_codecs.py
+          $<TARGET_FILE:codec_probe> $<TARGET_FILE:calibration_storage_probe>)
+set_tests_properties(settings_blocked_worker PROPERTIES TIMEOUT 10)
+
+# Store voiture disponible pour tests seulement, hors du CMake firmware.
+add_subdirectory(car_calibration)

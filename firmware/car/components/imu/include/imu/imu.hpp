@@ -73,6 +73,35 @@ struct Reading {
 };
 class Pipeline {
  public:
+#ifdef DEV10_NATIVE_PROOF
+  // Process-local value, not serializable as a protocol or persistent identity.
+  class Ticket {
+    friend class Pipeline;
+    std::uint64_t serial_;
+    explicit Ticket(std::uint64_t serial):serial_(serial) {}
+  };
+  struct InstalledV1 {
+    static constexpr auto kind=contracts::CalibrationKind::Imu;
+    std::uint32_t revision;
+    contracts::ImuCalibrationV1 payload;
+    contracts::CalibrationContext context;
+    Ticket ticket;
+  };
+  Pipeline()=default;
+  Pipeline(const Pipeline&)=delete;
+  Pipeline& operator=(const Pipeline&)=delete;
+  bool install(const contracts::CalibrationRecord&, const contracts::CalibrationContext&);
+  std::optional<InstalledV1> installed() const { return proof_; }
+  bool current(Ticket t) const { return proof_ && proof_->ticket.serial_==t.serial_; }
+  enum class Check { Unavailable, Withdrawn, Current };
+  // Caller supplies null when no exclusive owner turn is available. This
+  // does not acquire ownership, try a lock, or consult a cached snapshot.
+  static Check check(const Pipeline* owner, Ticket t) {
+    if(!owner) return Check::Unavailable;
+    return owner->current(t) ? Check::Current : Check::Withdrawn;
+  }
+  void context_lost() { proof_.reset(); }
+#endif
   bool calibration(const contracts::ImuCalibrationV1& record,
                    const contracts::CalibrationContext& context);
   // Volatile attitude must be acquired at flat +Z for 3 continuous seconds.
@@ -88,6 +117,11 @@ class Pipeline {
   std::optional<Vec> raw_gyro_bias_rad_s() const { return calibrated_?std::optional<Vec>(bw_):std::nullopt; }
  private:
   Transform r_{}; Vec ba_{}, bw_{}, up_{}, flat_sum_{};
+  void begin_attempt();
+  bool apply(const contracts::ImuCalibrationV1&,const contracts::CalibrationContext&);
+#ifdef DEV10_NATIVE_PROOF
+  std::optional<InstalledV1> proof_;
+#endif
   std::array<Vec,1002> flat_accel_{},flat_gyro_{};
   bool calibrated_{}, attitude_{}, seen_{}, flat_seen_{};
   std::uint64_t last_us_{}, warm_us_{}, flat_first_{}, flat_last_{}, accepted_intervals_{};
