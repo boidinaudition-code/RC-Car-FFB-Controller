@@ -244,7 +244,7 @@ visiblement secondaire au bandeau rouge et à la raison principale. Ne pas dépl
 bandeau, raison, états, masques, FFB OFF, réarmement manuel ou arrêt indépendant.
 Sous écran nominal, pas de message d’anomalie (pas de certificat « capteur OK »).
 Sous STOP, bandeau/raison restent STOP ; seule R peut contenir le constat passif.
-Sous perte de liaison connue, R = « Diagnostic véhicule inconnu ».
+Sous perte de liaison connue, R = « État inconnu », y compris sous le bandeau STOP.
 
 Ordre exclusif, après validation de la preuve et du snapshot :
 
