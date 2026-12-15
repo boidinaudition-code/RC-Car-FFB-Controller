@@ -23,3 +23,14 @@ add_subdirectory(wire)
 add_subdirectory(ffb_model)
 add_subdirectory(imu)
 add_subdirectory(radio)
+
+# Codec pur uniquement : aucun stockage, adaptateur NVS ou consommateur runtime.
+foreach(target codec_validation_test codec_probe codec_context_test)
+  add_executable(${target} settings/${target}.cpp)
+  target_include_directories(${target} PRIVATE ../../components/contracts/include ../../components/settings/include)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+endforeach()
+add_test(NAME settings_codec_validation COMMAND codec_validation_test)
+add_test(NAME settings_codec_context COMMAND codec_context_test)
+add_test(NAME settings_codec_fixtures
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/settings/check_codecs.py $<TARGET_FILE:codec_probe>)
