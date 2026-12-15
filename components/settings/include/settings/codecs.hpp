@@ -107,12 +107,19 @@ public:
     Fingerprint fp{}; std::copy_n(p,32,fp.bytes.begin());
     CalibrationRecord r{kind,get(b.data+4,4),WheelCalibrationV1{}};
     switch(kind) {
-    case CalibrationKind::Wheel:
+    case CalibrationKind::Wheel: {
       if(p[46]>1) return fail(Reject::Value);
-      r.payload=WheelCalibrationV1{fp,static_cast<std::uint16_t>(get(p+32,2)),signed32(p+34),signed32(p+38),signed32(p+42),p[46]!=0,p[47]}; break;
-    case CalibrationKind::Pedals:
+      auto& v=r.payload.emplace<WheelCalibrationV1>();
+      v.hid=fp; v.range_deg=static_cast<std::uint16_t>(get(p+32,2));
+      v.raw_min=signed32(p+34); v.center=signed32(p+38); v.raw_max=signed32(p+42);
+      v.invert=p[46]!=0; v.deadzone_pct=p[47]; break;
+    }
+    case CalibrationKind::Pedals: {
       if(p[49]) return fail(Reject::Reserved);
-      r.payload=PedalCalibrationV1{fp,signed32(p+32),signed32(p+36),signed32(p+40),signed32(p+44),p[48]}; break;
+      auto& v=r.payload.emplace<PedalCalibrationV1>();
+      v.hid=fp; v.accel_released=signed32(p+32); v.accel_pressed=signed32(p+36);
+      v.brake_released=signed32(p+40); v.brake_pressed=signed32(p+44); v.deadzone_pct=p[48]; break;
+    }
     case CalibrationKind::Vehicle:
       r.payload=VehicleCalibrationV1{fp,static_cast<std::uint16_t>(get(p+32,2)),static_cast<std::uint16_t>(get(p+34,2)),static_cast<std::uint16_t>(get(p+36,2)),static_cast<std::uint16_t>(get(p+38,2)),static_cast<std::uint16_t>(get(p+40,2)),static_cast<std::uint16_t>(get(p+42,2)),static_cast<BrakeMode>(p[44]),p[45],static_cast<std::uint16_t>(get(p+46,2))}; break;
     case CalibrationKind::Imu: {

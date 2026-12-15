@@ -3,6 +3,8 @@ project(board_profile_test LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 enable_testing()
+# Les oracles natifs utilisent assert, y compris dans le build optimisé.
+add_compile_options(-UNDEBUG)
 add_executable(board_profile_test board_profile_test.cpp)
 target_include_directories(board_profile_test PRIVATE ../../components/board_profile/include)
 add_test(NAME board_profile COMMAND board_profile_test)
