@@ -51,3 +51,6 @@ add_test(NAME settings_journal_fixtures
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/settings/check_codecs.py
           $<TARGET_FILE:codec_probe> $<TARGET_FILE:calibration_storage_probe>)
 set_tests_properties(settings_blocked_worker PROPERTIES TIMEOUT 10)
+
+# Store voiture disponible pour tests seulement, hors du CMake firmware.
+add_subdirectory(car_calibration)
