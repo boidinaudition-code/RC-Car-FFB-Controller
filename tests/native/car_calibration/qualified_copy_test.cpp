@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdio>
 #include <future>
+#include <type_traits>
 using namespace rc::contracts;
 using namespace rc::car;
 namespace s=rc::settings;
@@ -296,5 +297,137 @@ void response_order(bool ticket,bool pending) {
 }
 void s4(){worker_boundaries();for(size_t i=0;i<4;++i) assert(contention(i,false)==contention(i,true));
   for(bool ticket:{false,true}) for(bool pending:{false,true}) response_order(ticket,pending);}
-int main(int argc,char** argv){assert(argc==2);void(*tests[])()={s1,s2,s3,s4,s5,s6};auto n=argv[1][0]-'1';assert(n>=0 && n<6);tests[n]();
+namespace rc::car {
+void s6_approach_incarnation_limit(); // Aucun point d'entrée dans le header produit.
+void s6_with_store(settings::BlobIo&,void (*)(CarCalibrationStore&));
+static_assert(!std::is_copy_constructible_v<CarCalibrationStore> && !std::is_move_constructible_v<CarCalibrationStore>);
+struct S6Limits {
+  static void seed_fresh(CarCalibrationStore& store) {
+    assert(store.generation_==0);
+    store.generation_=UINT64_MAX-5;
+  }
+};
+}
+// Un load, puis quatre transitions Vehicle à contenu IMU constant : MAX est
+// encore qualifiable au terminal. Le Record suivant franchit la borne.
+auto limits_run(CarCalibrationStore& store,TraceIo& io,bool observe,bool near_generation,
+                bool no_incarnation,Ticket& initial,const std::vector<Ticket>& prior) {
+  const auto a=record(1), b=record(2);
+  seed(io,"imu_a",a);
+  store.load(context(),context());
+  const auto first=near_generation ? UINT64_MAX-4 : std::uint64_t{1};
+  Ticket last{};
+  auto probe=[&](unsigned step,bool pending) {
+    if(!observe) return;
+    const auto f=store.capture_imu_ram().value();
+    const bool exhausted=near_generation && step>4;
+    assert(f.generation==(exhausted?UINT64_MAX:first+step));
+    assert(bool(f.obstacles & GenerationExhausted)==exhausted);
+    assert(bool(f.obstacles & IncarnationUnavailable)==no_incarnation);
+    assert(bool(f.qualified_record)==(!pending && !exhausted && !no_incarnation));
+    if(!pending) {
+      assert(f.obstacles==(exhausted?unsigned(GenerationExhausted):no_incarnation?unsigned(IncarnationUnavailable):0u));
+      assert(f.revision==(step<8?1u:step==8?2u:3u));
+    }
+    for(auto t:prior) assert(store.check_imu_ticket(t)==TicketCheck::NotCurrent);
+    if(step>0) assert(store.check_imu_ticket(initial)==TicketCheck::NotCurrent);
+    if(step>4) assert(store.check_imu_ticket(last)==TicketCheck::NotCurrent);
+    if(f.qualified_record) {
+      const auto t=f.qualified_record->ticket;
+      assert(t.incarnation && t.generation==f.generation && store.check_imu_ticket(t)==TicketCheck::Current);
+      assert(s::equal(f.qualified_record->record,record(*f.revision)));
+      if(step==0) initial=t;
+      if(step==4) {assert(t.incarnation==initial.incarnation); last=t;}
+    }
+  };
+  std::vector<unsigned> results;
+  auto finish=[&](auto request,unsigned start) {
+    assert(request.error==Reject::None && request.value);
+    const auto h=*request.value;
+    for(unsigned i=0;i<4;++i) {
+      probe(start+i,i!=3);
+      const auto r=store.poll(h);
+      assert(r.handle.value==h.value && r.state==(i==3?CommitState::Verified:CommitState::Pending));
+      results.insert(results.end(),{h.value,unsigned(r.state),unsigned(r.cause),r.verified_revision.has_value(),r.verified_revision.value_or(0)});
+      for(auto k:{imu,vehicle}) {
+        const auto c=store.config_check(k);
+        results.insert(results.end(),{unsigned(c.kind),unsigned(c.validity),unsigned(c.cause),c.marker_present,c.revision.has_value(),c.revision.value_or(0)});
+      }
+      if(i!=3) store.work();
+    }
+  };
+  probe(0,false);
+  finish(store.request_invalidation(vehicle),1);
+  const auto stale=store.request_commit(imu,a.view());
+  assert(stale.error==Reject::Revision && !stale.value);
+  auto* mutex=s::S4Locks::of(store)[0];
+  Rendezvous gate;
+  auto holder=std::async(std::launch::async,[&]{std::lock_guard<std::mutex> hold(*mutex); gate.hold();});
+  gate.entered.get_future().wait();
+  const auto busy=store.request_commit(imu,b.view());
+  assert(busy.error==Reject::Busy && !busy.value);
+  if(observe) assert(!store.capture_imu_ram() && store.check_imu_ticket(last)==TicketCheck::Unavailable);
+  gate.release.set_value(); holder.get(); store.work(); // worker inactif
+  if(observe && !no_incarnation) assert(store.check_imu_ticket(last)==TicketCheck::Current);
+  probe(4,false);
+  finish(store.request_commit(imu,b.view()),5);
+  finish(store.request_commit(imu,record(3).view()),9);
+  // Le doute au prochain write reste visible même quand S est déjà fermé.
+  const auto h=store.request_commit(imu,record(4).view()).value.value();
+  io.fail_at=io.operations+1;
+  store.work();
+  const auto failed=store.poll(h);
+  assert(failed.handle.value==h.value && failed.state==CommitState::Uncertain && !failed.verified_revision);
+  const auto refused=store.request_invalidation(vehicle);
+  assert(!refused.value && refused.error==Reject::Uncertain);
+  results.insert(results.end(),{h.value,unsigned(failed.state),unsigned(failed.cause),unsigned(refused.error)});
+  if(observe) {
+    const auto f=store.capture_imu_ram().value();
+    assert(!f.qualified_record && (f.obstacles & GlobalUncertain));
+    assert(bool(f.obstacles & GenerationExhausted)==near_generation);
+    assert(bool(f.obstacles & IncarnationUnavailable)==no_incarnation);
+    assert(store.check_imu_ticket(last)==TicketCheck::NotCurrent);
+  }
+  return std::make_tuple(results,io.trace,io.staged,io.durable);
+}
+void generation_limits() {
+  auto run=[](bool near,bool observe) {
+    TraceIo io; CarCalibrationStore store(io); Ticket initial{};
+    if(near) S6Limits::seed_fresh(store);
+    return limits_run(store,io,observe,near,false,initial,{});
+  };
+  const auto witness=run(false,false);
+  assert(run(true,false)==witness && run(true,true)==witness);
+}
+void incarnation_limits(bool observe) {
+  // Deux sites d'appel / deux TU, deux caches égaux, deux stores vivants.
+  if(observe) {
+    TraceIo io; seed(io,"imu_a",record(1)); CarCalibrationStore owner(io);
+    owner.load(context(),context()); const auto t=owner.capture_imu_ram()->qualified_record.value().ticket;
+    static Ticket peer{};
+    s6_with_store(io,[](CarCalibrationStore& other) {
+      other.load(context(),context()); peer=other.capture_imu_ram()->qualified_record.value().ticket;
+    });
+    assert(peer.generation==t.generation && peer.incarnation==t.incarnation+1);
+    assert(owner.check_imu_ticket(peer)==TicketCheck::NotCurrent && owner.check_imu_ticket(t)==TicketCheck::Current);
+  }
+  TraceIo nominal; CarCalibrationStore normal(nominal); Ticket ignored{};
+  const auto witness=limits_run(normal,nominal,false,false,false,ignored,{});
+  s6_approach_incarnation_limit();
+  std::optional<CarCalibrationStore> store; std::vector<Ticket> prior;
+  for(unsigned i=0;i<4;++i) {
+    TraceIo io; store.emplace(io); Ticket initial{};
+    assert(limits_run(*store,io,observe,false,i>=2,initial,prior)==witness);
+    if(observe && i<2) {
+      assert(initial.incarnation==UINT64_MAX-1+i && initial.generation==1);
+      prior.push_back(initial);
+    }
+    store.reset(); // même emplacement ; aucun ticket importé d'un autre processus
+  }
+}
+int main(int argc,char** argv){
+  if(argc==3){assert(std::string(argv[1])=="6"); const std::string mode=argv[2];
+    assert(mode=="observed" || mode=="silent"); incarnation_limits(mode=="observed"); return 0;}
+  assert(argc==2);void(*tests[])()={s1,s2,s3,s4,s5,s6};auto n=argv[1][0]-'1';assert(n>=0 && n<6);tests[n]();
+  if(n==5) generation_limits();
   if(n==4)for(bool fault:{false,true}) assert(scenario(false,fault)==scenario(true,fault));}

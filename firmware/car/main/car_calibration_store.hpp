@@ -65,6 +65,9 @@ class CarCalibrationStore final : public CalibrationStore {
   std::optional<RamFacts> capture_imu_ram() const;
   TicketCheck check_imu_ticket(Ticket) const;
  private:
+#ifdef RC_NATIVE_S6
+  friend struct S6Limits;
+#endif
 #ifdef RC_NATIVE_S4
   friend struct settings::S4Locks;
 #endif

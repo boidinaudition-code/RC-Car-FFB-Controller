@@ -38,6 +38,18 @@ std::uint64_t allocate_incarnation() {
   return last_incarnation==UINT64_MAX?0:++last_incarnation;
 }
 }
+#ifdef RC_NATIVE_S6
+// Second site de construction, dans une autre unité que le client du test.
+void s6_with_store(settings::BlobIo& io,void (*visit)(CarCalibrationStore&)) {
+  CarCalibrationStore store(io);
+  visit(store);
+}
+// Harnais mono-thread, avant la série de reconstructions ; jamais de reset.
+void s6_approach_incarnation_limit() {
+  std::lock_guard<std::mutex> lock(incarnation_mutex);
+  if(last_incarnation < UINT64_MAX-2) last_incarnation=UINT64_MAX-2;
+}
+#endif
 bool CarBlobIo::allowed_key(const char* key) {
   if(!key) return false;
   for(const char* k:{"vehicle_a","vehicle_b","vehicle_invalid","imu_a","imu_b","imu_invalid"})
