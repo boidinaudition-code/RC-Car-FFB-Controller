@@ -59,6 +59,9 @@ void run_imu_bench(I2c& bus, unsigned address, int64_t (*now_us)(), void (*delay
         if (std::abs(g) >= 0.98*32768 || std::abs(a) >= 0.98*32768) e = Error::Saturation;
         gyro[i] = g * 0.070 * kPi / 180;
         accel[i] = a * 0.000488 * kGravity;
+        // Same physical limits as sample_error(), without claiming FIFO timing.
+        if (std::abs(gyro[i]) >= 0.98*2000*kPi/180 || std::abs(accel[i]) >= 0.98*16*kGravity)
+          e = Error::Saturation;
       }
       if (now_us() - start >= 50000) e = Error::Stale;
     }

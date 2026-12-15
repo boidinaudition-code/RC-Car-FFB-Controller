@@ -41,6 +41,17 @@ struct Registers : I2c {
       if (scenario == "loss" && windows == 2 && r == 0x28) return Error::Timeout;
       const uint8_t data[]{0xe8, 3, 0x18, 0xfc, uint8_t(r == 0x28 ? 2 : 1), 0};
       std::memcpy(out, data, n);
+      if (r == 0x22 && (scenario == "gyro_pos" || scenario == "gyro_neg")) {
+        const int sign = scenario == "gyro_pos" ? 1 : -1;
+        const uint16_t x = static_cast<uint16_t>(sign * (windows < 2 ? 27999 : 28000));
+        out[0] = static_cast<uint8_t>(x); out[1] = static_cast<uint8_t>(x >> 8);
+      }
+      if (windows == 2 && r == 0x22 && scenario == "gyro_2100") {
+        out[0] = 0x30; out[1] = 0x75;
+      }
+      if (windows == 2 && r == 0x28 && scenario == "accel_rail") {
+        out[4] = 0x71; out[5] = 0x7d; // +32113: raw rail, still below 15.68 g
+      }
     } else { assert(n == 1); *out = regs[r]; }
     return Error::None;
   }
