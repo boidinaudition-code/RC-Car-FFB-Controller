@@ -64,7 +64,24 @@ void s2() {
     assert(store.check_imu_ticket(f->qualified_record->ticket)==TicketCheck::Current && io.operations==before);
   }
 }
+void vehicle_uncertain_with_valid_imu() {
+  Io io; seed(io,"imu_a",record(1)); CarCalibrationStore store(io);
+  store.load(context(),context());
+  const auto initial=store.capture_imu_ram().value().qualified_record.value();
+  const auto h=store.request_invalidation(vehicle).value.value();
+  io.fail_at=io.operations+1; // Premier write de l'invalidation Vehicle.
+  store.work();
+  assert(store.poll(h).state==CommitState::Uncertain);
+  assert(store.request_invalidation(imu).error==Reject::Uncertain);
+  const auto f=store.capture_imu_ram().value();
+  assert(f.global_job==RamJob::None && f.validity==RecordValidity::Valid);
+  assert(f.slot==Slot::A && f.revision==1 && f.origin==ReadOrigin::InitialLoad);
+  assert(store.check_imu_ticket(initial.ticket)==TicketCheck::NotCurrent);
+  assert(!f.qualified_record);
+  assert(f.obstacles==GlobalUncertain);
+}
 void s3() {
+  vehicle_uncertain_with_valid_imu();
   Io io;seed(io,"imu_a",record(1)); CarCalibrationStore store(io);store.load(context(),context());
   auto a=store.capture_imu_ram().value().qualified_record.value(); auto h=store.request_invalidation(vehicle);assert(h.value);
   assert(!store.capture_imu_ram()->qualified_record && store.check_imu_ticket(a.ticket)==TicketCheck::NotCurrent);
