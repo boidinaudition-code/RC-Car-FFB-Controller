@@ -64,4 +64,28 @@ Sur Adafruit #4438 adresse 0x6A par défaut ; tester WHO_AM_I et données, évit
 [Platine commande V0.5](../hardware/vehicle/README.md) en PETG non chargé : IMU et MP1584EN au niveau inférieur, ESP32 au-dessus sur plateau démontable. IMU fixée rigidement au socle, sans suspension souple; repérer X avant, Y gauche, Z haut (repère droit), mesurer orientation et tenir compte du bras de levier. La position exacte sur le véhicule n'est pas validée. Fixer et isoler les faisceaux et condensateurs sans traction sur les pattes; accès arrêt NC/LED et coupure traction à contrôler. Pas près du moteur ou sur carrosserie souple. Antenne ESP32 dégagée, éloignée ESC, moteur, câbles puissance, batterie et VTX. Ne pas enfermer antenne sous métal. Vérifier température et humidité ; prototype non étanche. Ne jamais bloquer la ventilation ESC. La platine vidéo V0.4 conserve le Moonlight indépendant : rail 7,4–25,2 V annoncé, NiMH 7,2 V nominal en dessous de la limite; ne jamais le raccorder au buck logique 5 V. Tester les deux gabarits simultanément avant montage.
 
 ## Tableau de bord v0.5
+
+### Architecture générale bidirectionnelle
+
 UART 115200 8N1 : S3 GPIO17 TX → CYD GPIO22 RX, S3 GPIO18 RX ← CYD GPIO27 TX, GND commun. Vérifier CN1/P3 selon révision CYD. Alimentation 5 V séparée, aucun 5 V sur GPIO. Ne pas relier les rails 3V3. Pas de GPIO35/36/37 ni lignes mémoire internes GPIO26–34. Réserver GPIO19/20 à l'USB natif, éviter strapping. Voir [dashboard.md](dashboard.md) et [profil matériel](../hardware/BOARD_PROFILE.md).
+
+### Banc : repérage passif des deux fils
+
+Sur ce banc, seule la direction **station → CYD** est prévue. Le tableau décrit le montage visé, pas un câblage vérifié. Utiliser uniquement le connecteur d’extension du CYD portant les marquages `GND`, `IO22`, `IO27` et `3.3V`. Cette liste ne donne **ni l’ordre physique des contacts ni la couleur des fils**. Ne pas utiliser le connecteur `VIN/TX/RX/GND`.
+
+| Station ESP32-S3 | CYD | Couleur du fil relevée par continuité sur cet exemplaire |
+|---|---|---|
+| GND | GND (masse commune) | À noter : ______ |
+| GPIO17 (TXD1, sortie) | IO22 (RX prévu, entrée) | À noter : ______ |
+
+Aucune autre liaison : laisser IO27 et GPIO18 libres (pas de retour CYD → station). Ne relier ni VIN, ni 5 V, ni 3V3 entre les cartes. Les **3,3 V** désignent le niveau logique prévu du signal, pas un fil d’alimentation.
+
+**Repérage avant tout raccordement à la station :**
+
+1. Retirer les deux câbles USB et toute autre alimentation. Laisser la station et les actionneurs déconnectés. Brancher le faisceau uniquement sur l’extension du CYD ; garder ses extrémités libres et séparées.
+2. Régler le multimètre en continuité. Poser une pointe sur la pastille identifiée **GND** du CYD et sonder chaque fil libre avec l’autre pointe. Noter dans le tableau la couleur du seul fil en continuité.
+3. Refaire la mesure depuis la pastille identifiée **IO22**. Noter la couleur du seul fil en continuité : il doit être distinct du fil GND. Laisser les autres fils isolés.
+
+Si une pastille n’est pas accessible ou identifiable, si aucun fil ou plusieurs fils répondent, ou si un doute subsiste, **s’arrêter sans rien raccorder à la station**. Le repérage s’arrête au relevé des deux fils, sans mise sous tension ni essai d’actionneur.
+
+La spécification série est **115200 bit/s, 8N1** (8 bits de données, sans parité, 1 bit d’arrêt), en logique 3,3 V. Ni la continuité, ni les niveaux, ni le débit n’ont été mesurés ici. Romain a observé la mire avec le profil ST7789/BGR sur le CYD seul. Ce firmware de mire n’utilise pas la liaison station–CYD : l’image ne valide ni le routage externe ni la référence exacte du contrôleur d’écran.

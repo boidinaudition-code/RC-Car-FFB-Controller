@@ -14,7 +14,7 @@ Sur le banc, la photo #597 (HW-06) et le recoupement #598 montrent le format mic
 | BL | 21 | actif haut après transfert |
 | RESET | −1 | pas de GPIO dédié ; reset logiciel |
 
-Ces sources documentent un profil, pas la continuité sur l’exemplaire. HW-06 UART reste indépendant et non qualifié.
+Ces sources documentent un profil, pas la continuité sur l’exemplaire. HW-06 UART reste indépendant et non qualifié. Pour identifier les fils de l’extension, suivre le [repérage passif hors tension](../../docs/wiring.md#banc--repérage-passif-des-deux-fils), séparément de l’essai de mire.
 
 ## Construction hors matériel
 
