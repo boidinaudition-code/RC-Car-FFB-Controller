@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+set(COMPONENTS main esp_psram)
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../components/imu" "${CMAKE_CURRENT_LIST_DIR}/../../../components/board_profile")
+set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/../sdkconfig.defaults;${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(car_imu_bench)

@@ -2,6 +2,8 @@
 
 Les trois applications sont des fondations sans initialisation de périphérique ni sortie motrice. Elles ne constituent pas un firmware de conduite et ne doivent pas être flashées sur matériel non qualifié.
 
+Le [profil voiture de banc IMU vers USB](../firmware/car/bench/README.md) est une quatrième cible, distincte et volontaire ; la commande de build voiture ordinaire reste inerte.
+
 ## Versions et dépendances
 
 - ESP-IDF **v5.4.2**, commit `f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0` ; image CI `espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082` (manifest multi-architecture). Toolchain Xtensa et RISC-V IDF : `esp-14.2.0_20241119` ; ULP `2.38_20240113`.
