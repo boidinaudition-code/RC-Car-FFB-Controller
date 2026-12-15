@@ -19,6 +19,9 @@ target_include_directories(notice_e2e PRIVATE ../../../firmware/car/main ../../.
 target_link_libraries(notice_e2e PRIVATE imu_under_test wire_codec Threads::Threads)
 target_compile_options(notice_e2e PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME diagnostic_volant_e2e COMMAND notice_e2e)
+foreach(region reason remote)
+  add_test(NAME diagnostic_pixels_${region} COMMAND notice_e2e ${region})
+endforeach()
 target_compile_definitions(car_calibration_qualified_copy_test PRIVATE RC_NATIVE_S4 RC_NATIVE_S6)
 # Instrumentation ELF du seul binaire hôte ; aucune substitution du mutex.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8)

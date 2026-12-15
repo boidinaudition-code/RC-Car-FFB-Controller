@@ -52,7 +52,7 @@ void check_region(const Pixels& actual,std::string_view text){
 using Buffer=std::array<uint8_t,kMaxCobsBytes+1>;
 // Reprise de probe_pixels.cpp : le refus vient du panneau, pas du renderer.
 void partial_pixels(){
-  Snapshot stop; stop.reason=Reason::Stop;
+  Snapshot stop; stop.reason=Reason::Stop;stop.flags=2;stop.validity=1;
   d::StripeBuffer stripe;
   const d::SnapshotView fault{&stop,nullptr,wire::DatedNotice{ImuNotice::SensorFault,160000}};
   Pixels panel; panel.advance(159999);
@@ -90,11 +90,54 @@ wire::RadioObservation radio(wire::RadioObservation f,Direction dir){Buffer b;au
 wire::UartObservation uart(wire::UartObservation f,Direction dir){Buffer b;auto n=wire::encode(f,dir,{b.data(),b.size()}).value.value();
   assert(b[n-1]==0);assert(wire::Codec{}.decode_uart({b.data(),n-1},dir).error==Reject::Type);
   return wire::uart_observation({b.data(),n-1},dir).value.value();}
-UartFrame snapshot(const safety::CarOutput& out){Snapshot snap; snap.flags=2;snap.validity=1;snap.car_state=out.safety.state;
-  snap.reason=out.safety.reason;snap.car_fault=out.safety.fault_mask;snap.wheel_range_deg=270;
+UartFrame roundtrip(Snapshot snap){
   UartFrame f{{UartType::Snapshot,1,3,42},snap};Buffer b;wire::Codec codec;
   auto n=codec.encode_uart(f,Direction::StationToCyd,{b.data(),b.size()}).value.value();
   return codec.decode_uart({b.data(),n-1},Direction::StationToCyd).value.value();}
+UartFrame snapshot(const safety::CarOutput& out){Snapshot snap; snap.flags=2;snap.validity=1;snap.car_state=out.safety.state;
+  snap.reason=out.safety.reason;snap.car_fault=out.safety.fault_mask;snap.wheel_range_deg=270;
+  return roundtrip(snap);}
+
+// Oracle RGB565 adapté de pixel_review.cpp : Canvas dessine la référence dans le corps libre.
+void check_text(const Pixels& panel,d::Rect r,std::string_view text,unsigned scale=1,bool chrome=false){
+  static d::Rect ref_rect; static unsigned ref_scale; static bool on_panel;
+  ref_rect={r.x,48,r.w,r.h};ref_scale=scale;on_panel=chrome;expected=text;
+  d::Pages pages{[](d::Canvas& c,const d::View&){
+    if(on_panel)c.fill(ref_rect,d::kPanel);
+    c.text(ref_rect,expected,d::kWhite,ref_scale);
+  }};
+  Pixels ref; Snapshot base; d::StripeBuffer stripe;
+  assert(d::render_frame({&base},pages,stripe,ref.sink()));
+  for(int i=0;i<r.h;++i){auto row=panel.px.begin()+320*(r.y+i)+r.x;
+    assert(std::equal(row,row+r.w,ref.px.begin()+320*(ref_rect.y+i)+r.x));}
+}
+void review_pixels(bool reason){
+  Pixels panel; d::StripeBuffer stripe;
+  for(bool stop:{false,true})for(bool valid:{true,false})for(bool sensor:{true,false}){
+    Snapshot s; s.wheel_range_deg=270;s.validity=valid;s.car_state=valid?State::Armed:State::Unknown;
+    s.ui_mode=unsigned(d::UiMode::Fault);s.reason=Reason::Imu;
+    if(stop)s.local_fault=unsigned(Fault::StopGt);
+    for(bool radio_ok:{true,false}){ // transition sur le même panneau ; seul RADIO_OK change
+      s.flags=radio_ok?2:0;
+      auto frame=roundtrip(s);const auto& snap=std::get<Snapshot>(frame.payload);
+      const auto notice=wire::DatedNotice{sensor?ImuNotice::SensorFault:ImuNotice::Unknown,160000};
+      assert(d::render_frame({&snap,nullptr,notice},{},stripe,panel.sink()));
+      if(reason) check_text(panel,{10,48,300,18},stop?"Arrêt demandé":"Défaut IMU",2);
+      else {
+        check_text(panel,{100,76,138,9},!radio_ok?"État inconnu":valid?"ARMÉ":"--");
+        check_region(panel,radio_ok && valid && sensor?"Défaut capteur":"État inconnu");
+      }
+    }
+  }
+  if(!reason)for(bool degraded:{false,true})for(bool radio_ok:{true,false}){
+    Snapshot s;s.wheel_range_deg=270;s.validity=1;s.car_state=State::Armed;s.flags=radio_ok?2:0;
+    if(degraded){s.operating_mode=OperatingMode::DegradedCyd;s.live_adjustment_flags=8;}
+    auto frame=roundtrip(s);
+    assert(d::render_frame({&std::get<Snapshot>(frame.payload)},{},stripe,panel.sink()));
+    if(degraded)check_text(panel,{100,76,138,9},radio_ok?"ARMÉ":"État inconnu");
+    else check_text(panel,{128,9,54,9},radio_ok?"ARMÉ":"--",1,true);
+  }
+}
 
 enum class Case { Empty,Crc,Timeout,NoSample,BeforeProbe,Ambiguous,Nominal };
 void run(Case test,std::string_view label){
@@ -167,6 +210,7 @@ void run(Case test,std::string_view label){
   assert(!screen.accept(delivered,160000));draw();check_region(panel,test==Case::Nominal?"":"État inconnu");
 }
 }
-int main(){partial_pixels();run(Case::Empty,"Calibration obligatoire");run(Case::Crc,"Calibration obligatoire");
+int main(int argc,char** argv){if(argc==2){review_pixels(std::string_view(argv[1])=="reason");return 0;}
+  partial_pixels();run(Case::Empty,"Calibration obligatoire");run(Case::Crc,"Calibration obligatoire");
   run(Case::Timeout,"Défaut capteur");run(Case::NoSample,"État inconnu");run(Case::BeforeProbe,"État inconnu");
   run(Case::Ambiguous,"État inconnu");run(Case::Nominal,"");}

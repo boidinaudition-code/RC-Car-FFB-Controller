@@ -1,10 +1,12 @@
 # Store voiture inerte — mandat t_e6d2c254
 
-Périmètre PC seulement. `firmware/car/main/car_calibration_store.hpp/.cpp`
-sont repris octet pour octet de DEV-13, commit
-`4996522bd809ab1bc526cb680a5bdef528d31cb2`, bundle historique
-`DEV-13-assemblage.bundle`. Le journal/codec et les contrats de la base
-`e91f8794ecb6a939166c3051ad5d276dd7c54f36` restent inchangés.
+Périmètre PC seulement. Au commit d’import `31066f7e`, les deux fichiers
+`firmware/car/main/car_calibration_store.hpp/.cpp` étaient identiques octet pour
+octet à ceux de DEV-13 (`4996522bd809ab1bc526cb680a5bdef528d31cb2`, bundle
+historique `DEV-13-assemblage.bundle`). Cet import ne modifiait ni le journal/codec
+ni les contrats de la base `e91f8794ecb6a939166c3051ad5d276dd7c54f36`.
+La capture du cache, les gardes, la provenance de la copie et le suivi par
+ticket/génération sont des ajouts locaux postérieurs, pas du code de DEV-13.
 Aucun enregistrement dans le CMake firmware, aucun consommateur actif.
 
 Provenance des tests :

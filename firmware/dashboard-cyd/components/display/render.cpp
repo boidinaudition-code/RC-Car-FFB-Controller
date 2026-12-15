@@ -69,19 +69,19 @@ bool draw_special(Canvas& c, SnapshotView input) {
     return true;
   }
   const auto& s = *input.snapshot;
-  const bool car_valid = (s.validity & kCarValid) != 0;
+  const bool linked = wire::radio_link_ok(s);
+  const bool car_valid = linked && (s.validity & kCarValid);
   // Signaux d'affichage rapportés : aucun masque bloquant, autorisation ou latch calculé.
   const bool stop = s.reason == Reason::Stop || (s.local_fault & kStopBits) ||
-                    (car_valid && (s.car_fault & kStopBits));
+                    ((s.validity & kCarValid) && (s.car_fault & kStopBits));
   const bool failsafe = s.local_state == State::Failsafe ||
                         (car_valid && s.car_state == State::Failsafe);
   const bool lost = wire::known_link_loss(s);
   if (stop || failsafe || lost || View{s, nullptr}.mode() == UiMode::Fault) {
     header(c, kRed, stop ? "STOP" : (failsafe ? "Défaut / FAILSAFE" : "Défaut"));
-    c.text({10, 48, 300, 18}, stop && (lost || s.reason == Reason::None)
-        ? reason_label(Reason::Stop) : reason_label(s.reason), kWhite, 2);
+    c.text({10, 48, 300, 18}, reason_label(stop ? Reason::Stop : s.reason), kWhite, 2);
     c.text({10, 76, 80, 9}, "Véhicule :", kMuted);
-    c.text({100, 76, 138, 9}, lost ? "État inconnu" : (car_valid ? state_label(s.car_state) : kUnknown), kWhite);
+    c.text({100, 76, 138, 9}, !linked ? "État inconnu" : (car_valid ? state_label(s.car_state) : kUnknown), kWhite);
     fault_details(c, s, car_valid);
     c.text({10, 138, 300, 18}, (s.flags & kFfbEnabled) ? "FFB autorisé signalé" : "FFB OFF", kWhite, 2);
     std::string_view label="État inconnu";
@@ -99,7 +99,7 @@ bool draw_special(Canvas& c, SnapshotView input) {
     header(c, kAmber, "Mode dégradé CYD");
     c.text({10, 48, 300, 18}, "FFB OFF", kWhite, 2);
     c.text({10, 76, 80, 9}, "Véhicule :", kMuted);
-    c.text({100, 76, 138, 9}, car_valid ? state_label(s.car_state) : kUnknown, kWhite);
+    c.text({100, 76, 138, 9}, !linked ? "État inconnu" : (car_valid ? state_label(s.car_state) : kUnknown), kWhite);
     fault_details(c, s, car_valid);
     c.text({10, 135, 300, 9}, (s.flags & (1u << 5)) ? "Écran rétabli" : "CYD non confirmé", kMuted);
     c.text({10, 154, 300, 18}, "SELECT : Désarmement", kWhite, 2);
@@ -110,19 +110,20 @@ bool draw_special(Canvas& c, SnapshotView input) {
 
 void draw_chrome(Canvas& c, const View& view) {
   const auto& s = view.snapshot;
+  const bool car_valid = wire::radio_link_ok(s) && (s.validity & kCarValid);
   c.fill({0, 0, kWidth, 28}, kPanel);
   c.text({8, 9, 94, 9}, state_label(s.local_state), kWhite);
   c.text({104, 9, 24, 9}, "V :", kMuted);
-  c.text({128, 9, 54, 9}, !(s.validity & kCarValid) ? kUnknown :
+  c.text({128, 9, 54, 9}, !car_valid ? kUnknown :
       s.car_state == State::ArmPending ? "ARM ATT." : state_label(s.car_state), kWhite);
   c.text({188, 9, 66, 9}, (s.flags & kRadioOk) ? "RADIO OK" : "RADIO NOK", kMuted);
   c.text({260, 9, 56, 9}, (s.flags & kFfbEnabled) ? "FFB ON" : "FFB OFF", kWhite);
   c.fill({0, kFooter + 1, kWidth, kHeight - kFooter - 1}, kPanel);
-  if (s.local_fault || ((s.validity & kCarValid) && s.car_fault)) {
+  if (s.local_fault || (car_valid && s.car_fault)) {
     c.text({8, 224, 52, 9}, "Défaut S", kAmber);
     c.text({63, 224, 66, 9}, integer(true, s.local_fault).view(), kWhite);
     c.text({154, 224, 52, 9}, "Défaut V", kAmber);
-    c.text({209, 224, 66, 9}, integer(s.validity & kCarValid, s.car_fault).view(), kWhite);
+    c.text({209, 224, 66, 9}, integer(car_valid, s.car_fault).view(), kWhite);
     return;
   }
   switch (view.mode()) {
@@ -160,7 +161,7 @@ contracts::Page View::page() const {
 
 bool render_frame(SnapshotView input, const Pages& pages, StripeBuffer& stripe, StripeSink sink) {
   if (!sink.write) return false;
-  if (input.snapshot && wire::known_link_loss(*input.snapshot)) input.notice.reset();
+  if (!input.snapshot || !wire::radio_link_ok(*input.snapshot) || !(input.snapshot->validity & kCarValid)) input.notice.reset();
   const bool dated=input.notice && input.notice->notice!=ImuNotice::Unknown;
   const auto deadline=dated?std::optional{input.notice->deadline_us}:std::nullopt;
   if(!sink.notice_deadline || !sink.notice_deadline(sink.context,deadline)) input.notice.reset();

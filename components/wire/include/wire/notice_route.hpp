@@ -31,6 +31,9 @@ inline bool known_link_loss(const contracts::Snapshot& s) {
     unsigned(F::SessionLost)|unsigned(F::ProtocolMismatch);
   return s.reason==contracts::Reason::Link || s.reason==contracts::Reason::Session || ((s.local_fault|s.car_fault)&veto);
 }
+inline bool radio_link_ok(const contracts::Snapshot& s) {
+  return (s.flags & 2u) && !known_link_loss(s);
+}
 class NoticeWindow {
  public:
   explicit NoticeWindow(NoticeSession s):s_(s) {}
@@ -51,7 +54,7 @@ class NoticeWindow {
     const auto* s=std::get_if<contracts::Snapshot>(&frame.payload);
 
     if(!fresh(now) || !s || frame.header.type!=contracts::UartType::Snapshot || frame.header.station_boot!=s_.station ||
-       frame.header.cyd_epoch!=s_.cyd || !(s->flags&2) || !(s->validity&1) || known_link_loss(*s) ||
+       frame.header.cyd_epoch!=s_.cyd || !radio_link_ok(*s) || !(s->validity&1) ||
        (s->page==5 && s->subpage==5) || s->operating_mode!=contracts::OperatingMode::Normal ||
        (result_ && frame.header.seq!=result_->snapshot_seq)) cancel();
     if(!result_) return {};
