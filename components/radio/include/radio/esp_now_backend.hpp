@@ -17,6 +17,11 @@ class EspNowBackend final : public Backend {
   bool fresh_nonce(std::uint64_t&) override;
   bool try_send(Bytes) override;
   void poll(Session&, std::uint32_t now_ms);
+#ifdef RC_ISOLATED_IMU_BENCH
+  // Only present in the exclusive bench image; no Session consumes this queue.
+  std::optional<Packet> bench_receive() { return ingress_.pop(); }
+  bool bench_loss() { return ingress_.take_loss(); }
+#endif
   std::uint32_t rx_rejected() const { return ingress_.rejected(); }
   std::uint32_t rx_dropped() const { return ingress_.dropped(); }
   std::uint32_t tx_failed() const { return tx_failed_.load(std::memory_order_relaxed); }
