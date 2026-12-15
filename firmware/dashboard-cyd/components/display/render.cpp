@@ -180,7 +180,7 @@ bool render_frame(SnapshotView input, const Pages& pages, StripeBuffer& stripe, 
       }
     }
     if (!sink.write(sink.context, y, stripe.data(), stripe.size())) {
-      if(sink.notice_deadline) sink.notice_deadline(sink.context,std::nullopt);
+      // Some stripes may already be visible. Their deadline stays armed.
       return false;
     }
   }

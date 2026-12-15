@@ -59,7 +59,11 @@ struct StripeSink {
   // active=false retires/erases an old result before an ordinary/STOP frame.
   bool (*result_deadline)(void*, std::uint32_t deadline_ms, bool active){};
   // Independent pixel owner of (10,160,300,18), same clock as probe t0.
-  // nullopt retires the region. Unsupported by default, including target.
+  // Accept a deadline only if visible and partially written notice pixels will
+  // be erased by that time without another frame, including on write failure.
+  // On replacement, refusal or nullopt: erase old pixels before disarming or
+  // extending their deadline. Never publish expired stripes. Unsupported by
+  // default (including target); return false if retirement is not guaranteed.
   bool (*notice_deadline)(void*, std::optional<std::uint64_t>){};
 };
 class Canvas;

@@ -25,9 +25,17 @@ struct Bus final : imu::I2c {
 struct Pixels {
   std::array<d::Color,d::kWidth*d::kHeight> px{};
   std::optional<uint64_t> expiry; uint64_t now{};
-  void advance(uint64_t t){now=t; if(expiry && t>=*expiry)
-    for(int y=160;y<178;++y)std::fill_n(px.begin()+320*y+10,300,d::kBackground);}
-  static bool lease(void* u,std::optional<uint64_t> t){auto& p=*static_cast<Pixels*>(u);p.expiry=t;return !t || p.now<*t;}
+  void erase_notice(){
+    for(int y=160;y<178;++y)std::fill_n(px.begin()+320*y+10,300,d::kBackground);
+  }
+  void advance(uint64_t t){now=t; if(expiry && t>=*expiry)erase_notice();}
+  static bool lease(void* u,std::optional<uint64_t> t){
+    auto& p=*static_cast<Pixels*>(u);
+    if(p.expiry && p.expiry!=t)p.erase_notice();
+    if(t && p.now>=*t){p.erase_notice();p.expiry.reset();return false;}
+    p.expiry=t;
+    return true;
+  }
   static bool write(void* u,int y,const d::Color* b,size_t n){auto& p=*static_cast<Pixels*>(u);
     std::copy_n(b,n,p.px.begin()+320*y);p.advance(p.now);return true;}
   d::StripeSink sink(){return {this,write,nullptr,lease};}
@@ -42,6 +50,39 @@ void check_region(const Pixels& actual,std::string_view text){
     std::fprintf(stderr,"R: attendu '%.*s', pixel %d,%d\n",int(text.size()),text.data(),x,y);std::abort();}
 }
 using Buffer=std::array<uint8_t,kMaxCobsBytes+1>;
+// Reprise de probe_pixels.cpp : le refus vient du panneau, pas du renderer.
+void partial_pixels(){
+  Snapshot stop; stop.reason=Reason::Stop;
+  d::StripeBuffer stripe;
+  const d::SnapshotView fault{&stop,nullptr,wire::DatedNotice{ImuNotice::SensorFault,160000}};
+  Pixels panel; panel.advance(159999);
+  auto sink=panel.sink();
+  sink.write=[](void* u,int y,const d::Color* b,size_t n){
+    return y<d::kHeight-d::kStripeRows && Pixels::write(u,y,b,n);
+  };
+  assert(!d::render_frame(fault,{},stripe,sink));
+  check_region(panel,"Défaut capteur");
+  panel.advance(160000); // ni trame ni rendu de secours
+  check_region(panel,"");
+
+  for(int mode=0;mode<3;++mode){
+    Pixels old; old.advance(159999);
+    assert(d::render_frame(fault,{},stripe,old.sink()));
+    check_region(old,"Défaut capteur");
+    auto early=old.sink();
+    early.write=[](void*,int,const d::Color*,size_t){return false;};
+    d::SnapshotView next{nullptr}; // station indisponible
+    if(mode==1)next={&stop,nullptr,wire::DatedNotice{ImuNotice::CalibrationRequired,200000}};
+    if(mode==2)early.write=nullptr;
+    assert(!d::render_frame(next,{},stripe,early));
+    old.advance(160000);
+    check_region(old,""); // une nouvelle échéance ne peut prolonger les anciens pixels
+  }
+  Pixels refusing; refusing.advance(159999); sink=refusing.sink();
+  sink.notice_deadline=[](void*,std::optional<uint64_t>){return false;};
+  assert(d::render_frame(fault,{},stripe,sink));
+  check_region(refusing,"État inconnu");
+}
 wire::RadioObservation radio(wire::RadioObservation f,Direction dir){Buffer b;auto n=wire::encode(f,dir,{b.data(),b.size()}).value.value();
   assert(wire::Codec{}.decode_radio({b.data(),n},dir).error==Reject::Type);
   auto result=wire::radio_observation({b.data(),n},dir).value.value(); b[8]^=1;
@@ -112,6 +153,6 @@ void run(Case test,std::string_view label){
   assert(!screen.accept(delivered,160000));draw();check_region(panel,test==Case::Nominal?"":"État inconnu");
 }
 }
-int main(){run(Case::Empty,"Calibration obligatoire");run(Case::Crc,"Calibration obligatoire");
+int main(){partial_pixels();run(Case::Empty,"Calibration obligatoire");run(Case::Crc,"Calibration obligatoire");
   run(Case::Timeout,"Défaut capteur");run(Case::NoSample,"État inconnu");run(Case::BeforeProbe,"État inconnu");
   run(Case::Ambiguous,"État inconnu");run(Case::Nominal,"");}
