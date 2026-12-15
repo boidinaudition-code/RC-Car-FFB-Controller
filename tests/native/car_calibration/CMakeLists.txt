@@ -1,5 +1,5 @@
 # Store inerte sur PC uniquement : aucun SDK, service, runtime ou actionneur.
-foreach(target store_test probe proof_test qualified_copy_test)
+foreach(target store_test probe proof_test qualified_copy_test correlation_test)
   add_executable(car_calibration_${target}
     ${target}.cpp ../../../firmware/car/main/car_calibration_store.cpp)
   target_include_directories(car_calibration_${target} PRIVATE
@@ -8,6 +8,9 @@ foreach(target store_test probe proof_test qualified_copy_test)
   target_compile_options(car_calibration_${target} PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
   target_link_libraries(car_calibration_${target} PRIVATE Threads::Threads)
 endforeach()
+target_link_libraries(car_calibration_correlation_test PRIVATE imu_under_test)
+add_test(NAME car_calibration_correlation COMMAND car_calibration_correlation_test)
+set_tests_properties(car_calibration_correlation PROPERTIES TIMEOUT 15)
 target_compile_definitions(car_calibration_qualified_copy_test PRIVATE RC_NATIVE_S4 RC_NATIVE_S6)
 # Instrumentation ELF du seul binaire hôte ; aucune substitution du mutex.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
