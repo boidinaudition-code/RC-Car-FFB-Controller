@@ -26,7 +26,7 @@ int signed_word(const uint8_t* b) {
   return value >= 32768 ? value - 65536 : value;
 }
 }
-void run_imu_bench(I2c& bus, unsigned address, int64_t (*now_us)(), void (*delay_ms)(unsigned)) {
+void run_imu_bench(I2c& bus, unsigned address, int64_t (*now_us)(), void (*delay_ms)(unsigned), BenchSample publish) {
   Lsm6dsox sensor(bus);
   auto e = sensor.configure();
   std::printf("bench probe addr=0x%02x who_am_i=", address);
@@ -65,7 +65,8 @@ void run_imu_bench(I2c& bus, unsigned address, int64_t (*now_us)(), void (*delay
       }
       if (now_us() - start >= 50000) e = Error::Stale;
     }
-    if (e == Error::None)
+    if (publish) publish(start, e == Error::None ? &accel : nullptr, e == Error::None ? &gyro : nullptr);
+    else if (e == Error::None)
       std::printf("bench accel_m_s2=%.5f,%.5f,%.5f gyro_rad_s=%.5f,%.5f,%.5f\n",
                   accel[0], accel[1], accel[2], gyro[0], gyro[1], gyro[2]);
     else std::printf("bench error=%s sample=none\n", bench_error(e));
