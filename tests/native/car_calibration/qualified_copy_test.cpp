@@ -44,24 +44,68 @@ void rejected_loads() {
 }
 void s1() {
   rejected_loads();
+  for(bool read_error:{false,true}) {
+    Io io; seed(io,"imu_a",record(1)); io.durable["imu_invalid"]={0};
+    if(read_error) io.fail_at=4;
+    CarCalibrationStore store(io); store.load(context(),context());
+    const auto f=store.capture_imu_ram().value();
+    assert(f.validity==RecordValidity::Valid && f.cause==Reject::None && f.revision==1);
+    assert(f.marker.present && !f.marker.verified && !f.qualified_record);
+    assert(f.obstacles==(MarkerPresent|MarkerUnverified));
+  }
+  for(auto error:{Reject::Magic,Reject::Version,Reject::Type,Reject::Reserved,Reject::Value}) {
+    Io io; auto b=record(1);
+    if(error==Reject::Value) b.bytes[44]=0; // matrice impropre
+    else ++b.bytes[error==Reject::Magic?0:error==Reject::Version?2:error==Reject::Type?3:10];
+    s::put(b.bytes.data()+78,s::crc16({b.bytes.data(),78}),2);
+    seed(io,"imu_a",b); CarCalibrationStore store(io); store.load(context(),context());
+    const auto f=store.capture_imu_ram().value();
+    assert(f.validity==RecordValidity::Invalid && f.cause==error && !f.slot && !f.qualified_record);
+  }
   struct Pair {std::optional<unsigned> a,b; std::optional<Slot> selected;};
   for(auto p:{Pair{1,{},Slot::A},Pair{{},1,Slot::B},Pair{3,2,Slot::A},Pair{2,3,Slot::B},Pair{4,4,Slot::A},Pair{0xffffffffu,0,Slot::B},Pair{0,0x80000000u,{}}}) {
     Io io; if(p.a) seed(io,"imu_a",record(*p.a)); if(p.b) seed(io,"imu_b",record(*p.b));
     CarCalibrationStore store(io); store.load(context(),context()); auto f=store.capture_imu_ram();
     assert(f && f->slot==p.selected && bool(f->qualified_record)==bool(p.selected));
-    if(p.selected) assert(s::equal(f->qualified_record->record,record(*(p.selected==Slot::A?p.a:p.b))));
+    if(p.selected) {
+      assert(f->kind==imu && f->validity==RecordValidity::Valid && f->cause==Reject::None);
+      assert(f->revision==(p.selected==Slot::A?p.a:p.b));
+      assert(s::equal(f->qualified_record->record,record(*(p.selected==Slot::A?p.a:p.b))));
+    }
     else assert(f->validity==RecordValidity::Ambiguous && f->cause==Reject::Revision);
   }
 }
 void s2() {
+  for(bool identity_missing:{true,false}) {
+    Io io; seed(io,"imu_a",record(1)); auto c=context();
+    if(identity_missing) c.identity_attested=false; else c.attested_transform.reset();
+    CarCalibrationStore store(io); store.load(context(),c); const auto f=store.capture_imu_ram().value();
+    assert(!f.qualified_record && f.cause==Reject::Identity && (f.obstacles & ContextNotAttested));
+    for(const auto* copy:{&f.supplied,&f.effective}) {
+      assert(copy->identity_attested==c.identity_attested && copy->attested_transform==c.attested_transform);
+      assert(!copy->confirmed_range_deg);
+    }
+  }
   for(int n=0;n<6;++n) {Io io; auto c=context(); if(n==1)c.current_identity.bytes[23]=42;
     if(n==2)c.attested_transform=std::array<std::int8_t,9>{0,-1,0,1,0,0,0,0,1};
     auto b=record(n==3?8:7,c,n==4?800:-7,n==5?-900:9); seed(io,"imu_a",b);
-    c.invalidation_marker=true; c.confirmed_range_deg=270; CarCalibrationStore store(io);store.load(c,c);
+    c.invalidation_marker=true; c.confirmed_range_deg=270; c.evidence_approved=true;
+    CarCalibrationStore store(io);store.load(context(),c);
     io.durable.clear(); const auto before=io.operations; auto f=store.capture_imu_ram();
     assert(f && f->qualified_record && s::equal(f->qualified_record->record,b));
     assert(f->supplied.invalidation_marker && !f->effective.invalidation_marker && f->effective.confirmed_range_deg==270);
     assert(f->effective.current_identity.bytes==c.current_identity.bytes && f->effective.attested_transform==c.attested_transform);
+    for(const auto* copy:{&f->supplied,&f->effective}) {
+      assert(copy->identity_attested && copy->evidence_approved==c.evidence_approved);
+      assert(copy->confirmed_range_deg==c.confirmed_range_deg && copy->attested_transform==c.attested_transform);
+      assert(copy->current_identity.bytes==c.current_identity.bytes);
+    }
+    const auto decoded=s::CalibrationV1{}.decode_calibration(f->qualified_record->record.view(),imu,f->effective).value.value();
+    const auto& p=std::get<ImuCalibrationV1>(decoded.payload);
+    assert(decoded.kind==imu && decoded.revision==(n==3?8u:7u));
+    assert(p.hardware.bytes==c.current_identity.bytes && p.transform==*c.attested_transform);
+    assert((p.accel_bias_um_s2==std::array<int32_t,3>{n==4?800:-7,2,-3}));
+    assert((p.gyro_bias_urad_s==std::array<int32_t,3>{4,-5,n==5?-900:9}));
     assert(store.check_imu_ticket(f->qualified_record->ticket)==TicketCheck::Current && io.operations==before);
   }
 }
@@ -73,6 +117,11 @@ void vehicle_uncertain_with_valid_imu() {
   io.fail_at=io.operations+1; // Premier write de l'invalidation Vehicle.
   store.work();
   assert(store.poll(h).state==CommitState::Uncertain);
+  for(auto k:{imu,vehicle}) {
+    const auto r=store.request_commit(k,record(2).view());
+    const auto i=store.request_invalidation(k);
+    assert(!r.value && r.error==Reject::Uncertain && !i.value && i.error==Reject::Uncertain);
+  }
   assert(store.request_invalidation(imu).error==Reject::Uncertain);
   const auto f=store.capture_imu_ram().value();
   assert(f.global_job==RamJob::None && f.validity==RecordValidity::Valid);
@@ -81,7 +130,63 @@ void vehicle_uncertain_with_valid_imu() {
   assert(!f.qualified_record);
   assert(f.obstacles==GlobalUncertain);
 }
+s::Blob vehicle_record() {
+  VehicleCalibrationV1 p{{},1000,1500,2000,1500,1800,0xffff,BrakeMode::NeutralOnly,20,50};
+  s::Blob b; b.size=s::CalibrationV1{}.encode_calibration({vehicle,7,p},context(),{b.bytes.data(),80}).value.value();
+  return b;
+}
+void cross_jobs() {
+  Io io; const auto a=record(1); seed(io,"imu_a",a);
+  auto c=context(); c.invalidation_marker=true; c.confirmed_range_deg=270;
+  CarCalibrationStore store(io); store.load(context(),c);
+  auto initial=store.capture_imu_ram().value(); const auto saved=initial.qualified_record.value();
+  assert(!initial.has_accepted_operation && !initial.global.handle.value && initial.initial_load_generation==initial.generation);
+  auto read_handle=initial.read_handle; auto load_generation=initial.initial_load_generation;
+  unsigned revision=1; Slot slot=Slot::A; bool closed=false;
+  auto run=[&](CalibrationKind k,RamJob job,const s::Blob& b,bool clear,unsigned next_revision) {
+    const auto before=store.capture_imu_ram().value();
+    const auto h=(job==RamJob::Record?store.request_commit(k,b.view()):store.request_invalidation(k)).value.value();
+    const unsigned end=clear?6:3;
+    for(unsigned phase=0;phase<=end;++phase) {
+      const auto f=store.capture_imu_ram().value(); const bool done=phase==end;
+      const auto expected_job=done?RamJob::None:(phase>=3?RamJob::Clear:job);
+      assert(f.has_accepted_operation && f.global_kind==k && f.global_job==expected_job && f.global_phase==phase);
+      assert(f.local_job==(k==imu?expected_job:RamJob::None));
+      assert(f.global.handle.value==h.value && f.transition_handle.value==h.value && f.global.cause==Reject::None);
+      assert(f.global.state==(done?CommitState::Verified:CommitState::Pending));
+      assert(f.transition==(done?Transition::Terminal:phase?Transition::WorkerProgress:Transition::AcceptedJob));
+      assert(f.generation==before.generation+1+phase);
+      if(k==imu && job==RamJob::Record && phase==3) {
+        read_handle=h; load_generation=0; revision=next_revision; slot=slot==Slot::A?Slot::B:Slot::A; closed=clear;
+      }
+      assert(f.origin==(read_handle.value?ReadOrigin::ImuRecordReadback:ReadOrigin::InitialLoad));
+      assert(f.read_handle.value==read_handle.value && f.initial_load_generation==load_generation);
+      assert(f.read_revision==revision && f.read_slot==slot && f.slot==slot && f.revision==revision);
+      assert(f.supplied.invalidation_marker && !f.effective.invalidation_marker);
+      for(const auto* copy:{&f.supplied,&f.effective}) {
+        assert(copy->confirmed_range_deg==c.confirmed_range_deg && copy->attested_transform==c.attested_transform);
+        assert(copy->current_identity.bytes==c.current_identity.bytes && copy->identity_attested && !copy->evidence_approved);
+      }
+      assert(f.clear_required==closed && f.clear_verified==(closed && !(k==imu && expected_job==RamJob::Clear)));
+      assert(s::equal(saved.record,a) && store.check_imu_ticket(saved.ticket)==TicketCheck::NotCurrent);
+      if(before.qualified_record) assert(store.check_imu_ticket(before.qualified_record->ticket)==TicketCheck::NotCurrent);
+      assert(bool(f.obstacles & GlobalJob)==!done);
+      if(done && !(k==imu && job==RamJob::Invalidate)) {
+        assert(f.qualified_record && s::equal(f.qualified_record->record,record(revision)));
+        assert(store.check_imu_ticket(f.qualified_record->ticket)==TicketCheck::Current);
+      } else assert(!f.qualified_record);
+      if(!done) store.work();
+    }
+  };
+  run(vehicle,RamJob::Invalidate,{},false,0); // décale handle externe et handles locaux IMU
+  run(imu,RamJob::Record,record(2),false,2);
+  run(imu,RamJob::Invalidate,{},false,0);
+  run(imu,RamJob::Record,record(3),true,3);
+  run(vehicle,RamJob::Record,vehicle_record(),true,7);
+  run(vehicle,RamJob::Invalidate,{},false,0);
+}
 void s3() {
+  cross_jobs();
   vehicle_uncertain_with_valid_imu();
   Io io;seed(io,"imu_a",record(1)); CarCalibrationStore store(io);store.load(context(),context());
   auto a=store.capture_imu_ram().value().qualified_record.value(); auto h=store.request_invalidation(vehicle);assert(h.value);
@@ -140,12 +245,27 @@ void s5(){baseline_after_clear();for(int failure=-1;failure<6;++failure)for(bool
   assert(store.request_invalidation(imu).value);for(int i=0;i<3;++i)store.work();auto original=io.durable;
   auto h=store.request_commit(imu,record(2).view()).value.value();io.fail_at=failure<0?-1:io.operations+failure+1;
   io.persist_on_failure=durable;io.persist_on_write=durable && (failure==0 || failure==3);
-  for(int i=0;i<6;++i){assert(!store.capture_imu_ram()->qualified_record);store.work();if(i==failure)break;}
+  for(int i=0;i<6;++i){assert(store.poll(h).state==CommitState::Pending);assert(!store.capture_imu_ram()->qualified_record);store.work();if(i==failure)break;}
   auto f=store.capture_imu_ram().value(); if(failure<0){assert(f.qualified_record && !f.baseline && f.marker.baseline==1);io.durable["imu_b"][79]^=1;}
   else {assert(!f.qualified_record && store.poll(h).state==CommitState::Uncertain);assert(store.request_invalidation(vehicle).error==Reject::Uncertain);
     if(failure<=1)assert((io.durable.count("imu_b")!=0)==durable);
     if(failure==3 || failure==4)assert((io.durable["imu_invalid"]!=original["imu_invalid"])==durable);}
-  CarCalibrationStore boot(io);boot.load(context(),context());if(failure<0)assert(!boot.capture_imu_ram()->qualified_record);else assert(store.poll(h).state==CommitState::Uncertain);
+  io.power_loss(); CarCalibrationStore boot(io);boot.load(context(),context());
+  const auto restored=boot.capture_imu_ram().value();
+  assert(restored.baseline==1 && restored.marker.baseline==1);
+  const bool clear_durable=failure==5 || ((failure==3 || failure==4) && durable);
+  assert(bool(restored.qualified_record)==clear_durable);
+  if(clear_durable) assert(s::equal(restored.qualified_record->record,record(2)) && restored.origin==ReadOrigin::InitialLoad);
+  if(failure>=0) {
+    const auto old=store.capture_imu_ram().value();
+    assert(!old.qualified_record && (old.obstacles & GlobalUncertain) && !old.clear_verified);
+    assert(old.read_handle.value==(failure>=3?h.value:0) && old.clear_required==(failure>=3));
+    for(auto k:{imu,vehicle}) {
+      assert(store.request_commit(k,record(3).view()).error==Reject::Uncertain);
+      assert(store.request_invalidation(k).error==Reject::Uncertain);
+    }
+    const auto r=store.poll(h); assert(r.handle.value==h.value && r.state==CommitState::Uncertain && !r.verified_revision);
+  }
 }}
 void s6(){Io io;seed(io,"imu_a",record(1));std::optional<CarCalibrationStore> store;store.emplace(io);
   assert(!store->capture_imu_ram()->qualified_record);store->load(context(),context());auto t=store->capture_imu_ram()->qualified_record.value().ticket;
