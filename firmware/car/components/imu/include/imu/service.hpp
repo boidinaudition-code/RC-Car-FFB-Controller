@@ -2,6 +2,13 @@
 #include "imu/calibration.hpp"
 
 namespace rc::imu {
+// Local acquisition evidence only; never calibration provenance or permission.
+enum class RawState { Unknown, Responding, Lost };
+struct RawObservation {
+  RawState state{RawState::Unknown};
+  std::optional<std::uint64_t> observed_us{}, acquired_us{};
+  Error error{Error::None};
+};
 // Named data fields for the JSONL imu event; nullopt serializes as null.
 struct LogSample {
   bool valid{};
@@ -33,6 +40,7 @@ class Service {
   Error acquire(const RawSample& timing, std::uint64_t now_us, bool isolated_passive);
   void tick(std::uint64_t now_us, bool isolated_passive);
   Status imu_status(std::uint64_t now_us);
+  RawObservation raw_observation(std::uint64_t now_us) const;
   bool capture_imu(std::uint64_t now_us, unsigned seconds, bool isolated_passive);
   std::optional<LogSample> capture_sample(std::uint64_t now_us, bool isolated_passive);
   bool imu_ready(std::uint64_t now_us, bool isolated_passive);
@@ -45,5 +53,6 @@ class Service {
   Capture capture_{};
   std::optional<std::uint64_t> last_us_{}, reject_through_us_{};
   std::optional<double> raw_norm_{};
+  RawObservation raw_{};
 };
 } // namespace rc::imu

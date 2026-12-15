@@ -11,6 +11,14 @@ endforeach()
 target_link_libraries(car_calibration_correlation_test PRIVATE imu_under_test)
 add_test(NAME car_calibration_correlation COMMAND car_calibration_correlation_test)
 set_tests_properties(car_calibration_correlation PROPERTIES TIMEOUT 15)
+set(display ../../../firmware/dashboard-cyd/components/display)
+add_executable(notice_e2e notice_e2e.cpp ../../../firmware/car/main/car_calibration_store.cpp
+  ../../../components/safety/safety.cpp ${display}/render.cpp ${display}/canvas.cpp)
+target_include_directories(notice_e2e PRIVATE ../../../firmware/car/main ../../../components/settings/include
+  ../../../components/safety/include ../settings ${display}/include)
+target_link_libraries(notice_e2e PRIVATE imu_under_test wire_codec Threads::Threads)
+target_compile_options(notice_e2e PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME diagnostic_volant_e2e COMMAND notice_e2e)
 target_compile_definitions(car_calibration_qualified_copy_test PRIVATE RC_NATIVE_S4 RC_NATIVE_S6)
 # Instrumentation ELF du seul binaire hôte ; aucune substitution du mutex.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8)

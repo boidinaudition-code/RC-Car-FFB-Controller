@@ -1,4 +1,5 @@
 #include "wire/codec.hpp"
+#include "wire/observation.hpp"
 #include "contracts/parameters.hpp"
 #include "contracts/validation.hpp"
 #include <algorithm>
@@ -69,6 +70,10 @@ template<bool R> void fields(Cursor<R>& c, Diag& s) {
 template<bool R> void fields(Cursor<R>& c, UiStatus& s) {
   F(rendered_snapshot_seq); F(render_counter); F(render_fault); F(firmware_version);
 }
+template<bool R> void fields(Cursor<R>& c, ObservationProbe& s) { F(version); F(token); }
+template<bool R> void fields(Cursor<R>& c, RadioProbe& s) { F(version); F(cyd_epoch); F(token); }
+template<bool R> void fields(Cursor<R>& c, CarNotice& s) { F(version); F(cyd_epoch); F(token); F(generation); F(notice); }
+template<bool R> void fields(Cursor<R>& c, ScreenNotice& s) { F(version); F(token); F(vehicle_boot); F(generation); F(notice); F(snapshot_seq); }
 #undef F
 std::uint16_t u16(Bytes b, std::size_t at) { return std::uint16_t(b.data[at]) | (std::uint16_t(b.data[at+1])<<8); }
 void put16(std::uint8_t* b, std::size_t at, std::uint16_t value) {
@@ -78,14 +83,19 @@ template<std::size_t N> int payload_size(const std::array<WireSize,N>& sizes, st
   for(const auto& s:sizes) if(s.type==type) return s.payload_bytes;
   return -1;
 }
-Reject envelope(Bytes b, bool radio) {
+template<class Frame> int frame_size(bool radio, std::uint8_t type) {
+  if constexpr(std::is_same_v<Frame,RadioObservation>) return type==0x22?13:type==0x23?18:-1;
+  if constexpr(std::is_same_v<Frame,UartObservation>) return type==7?5:type==8?22:-1;
+  return radio?payload_size(kRadioSizes,type):payload_size(kUartSizes,type);
+}
+template<class Frame> Reject envelope(Bytes b, bool radio) {
   const auto header=radio?kRadioHeaderBytes:kUartHeaderBytes;
   if(!b.data || b.size<header+2 || b.size>kMaxDecodedBytes) return Reject::Length;
   if(u16(b,0)!=(radio?0x5243:0x4442)) return Reject::Magic;
   if(b.size!=header+u16(b,header-2)+2) return Reject::Length;
   if(u16(b,b.size-2)!=crc16({b.data,b.size-2})) return Reject::Crc;
   if(b.data[2]!=kWireVersion) return Reject::Version;
-  const int length=radio?payload_size(kRadioSizes,b.data[3]):payload_size(kUartSizes,b.data[3]);
+  const int length=frame_size<Frame>(radio,b.data[3]);
   if(length<0) return Reject::Type;
   if(length!=u16(b,header-2)) return Reject::Length;
   return Reject::None;
@@ -108,6 +118,10 @@ bool valid(const Telemetry& s) {
     ((v&64)?s.local_accel_cap_pct<=20:s.local_accel_cap_pct==0);
 }
 bool valid(const ImuCalRequest& s) { return valid_imu_request(s); }
+bool valid(const ObservationProbe& s) { return s.version==1 && s.token; }
+bool valid(const RadioProbe& s) { return valid(static_cast<const ObservationProbe&>(s)) && s.cyd_epoch; }
+bool valid(const CarNotice& s) { return s.version==2 && s.cyd_epoch && s.token && s.generation && s.notice<=ImuNotice::CalibrationRequired; }
+bool valid(const ScreenNotice& s) { return s.version==2 && s.vehicle_boot && s.token && s.generation && s.notice<=ImuNotice::CalibrationRequired; }
 bool valid(const ImuCalStatus& s) { return valid_imu_status(s); }
 bool valid(const UiStatus& s) { return s.render_fault<=3; }
 bool valid(const Diag& s) {
@@ -157,7 +171,7 @@ bool valid(const Snapshot& s) {
 }
 // Payload attendu, sans conversion silencieuse d'une alternative variant erronée.
 template<class T, bool R, class Variant> bool payload(Cursor<R>& c, Variant& v) {
-  if constexpr(R) { T s{}; fields(c,s); if(!c.good||!valid(s)) return false; v=s; return true; }
+  if constexpr(R) { auto& s=v.template emplace<T>(); fields(c,s); return c.good && valid(s); }
   else { auto* s=std::get_if<T>(&v); if(!s||!valid(*s)) return false; fields(c,*s); return c.good; }
 }
 template<bool R> bool radio_payload(Cursor<R>& c, RadioFrame& f) {
@@ -180,8 +194,16 @@ template<bool R> bool uart_payload(Cursor<R>& c, UartFrame& f) {
   return false;
 }
 bool direction_ok(RadioType type, Direction direction) {
+  // Driving types only. Observation frames use frame_header below.
   const bool from_car=type==RadioType::Offer||type==RadioType::Telemetry||type==RadioType::ImuCalStatus;
   return direction==(from_car?Direction::CarToStation:Direction::StationToCar);
+}
+template<bool R> bool radio_payload(Cursor<R>& c, RadioObservation& f) {
+  if(f.header.type==kRadioProbe) return payload<RadioProbe>(c,f.payload) && std::get<RadioProbe>(f.payload).token==f.header.seq;
+  return payload<CarNotice>(c,f.payload) && std::get<CarNotice>(f.payload).token==f.header.seq;
+}
+template<bool R> bool uart_payload(Cursor<R>& c,UartObservation& f) {
+  return f.header.type==kScreenProbe?payload<ObservationProbe>(c,f.payload):payload<ScreenNotice>(c,f.payload);
 }
 bool direction_ok(UartType type, Direction direction) {
   return direction==((type==UartType::Hello||type==UartType::UiStatus)?Direction::CydToStation:Direction::StationToCyd);
@@ -208,8 +230,20 @@ template<bool R> void header_fields(Cursor<R>& c, RadioHeader& h) {
 template<bool R> void header_fields(Cursor<R>& c, UartHeader& h) {
   c.field(h.type); c.field(h.station_boot); c.field(h.cyd_epoch); c.field(h.seq);
 }
+template<class Frame> Reject frame_header(const Frame& f,Direction d) {
+  const auto& h=f.header;
+  if constexpr(std::is_same_v<Frame,RadioObservation>) {
+    const bool probe=h.type==kRadioProbe;
+    if(d!=(probe?Direction::StationToCar:Direction::CarToStation)) return Reject::Direction;
+    return h.station_nonce && h.seq && !h.ack_valid && !h.ack_seq && (probe==!h.car_epoch)?Reject::None:Reject::Identity;
+  } else if constexpr(std::is_same_v<Frame,UartObservation>) {
+    if(d!=(h.type==kScreenProbe?Direction::CydToStation:Direction::StationToCyd)) return Reject::Direction;
+    return h.station_boot && h.cyd_epoch?Reject::None:Reject::Identity;
+  } else return header_valid(h,d);
+}
+template<class Frame> constexpr bool radio_frame=std::is_same_v<Frame,RadioFrame> || std::is_same_v<Frame,RadioObservation>;
 template<class Frame> Result<Frame> decode_decoded(Bytes input, Direction d, bool radio) {
-  const auto error=envelope(input,radio); if(error!=Reject::None) return fail<Frame>(error);
+  const auto error=envelope<Frame>(input,radio); if(error!=Reject::None) return fail<Frame>(error);
   // Le curseur ne modifie pas en lecture. Copie bornée pour un pointeur non const.
   std::array<std::uint8_t,kMaxDecodedBytes> b{};
   std::copy_n(input.data,input.size,b.data());
@@ -217,9 +251,9 @@ template<class Frame> Result<Frame> decode_decoded(Bytes input, Direction d, boo
   Frame f{}; header_fields(c,f.header);
   std::uint16_t length=0; c.field(length);
   if(!c.good) return fail<Frame>(Reject::Reserved);
-  const auto h=header_valid(f.header,d); if(h!=Reject::None) return fail<Frame>(h);
+  const auto h=frame_header(f,d); if(h!=Reject::None) return fail<Frame>(h);
   bool good;
-  if constexpr(std::is_same_v<Frame,RadioFrame>) good=radio_payload(c,f);
+  if constexpr(radio_frame<Frame>) good=radio_payload(c,f);
   else good=uart_payload(c,f);
   if(!good) return fail<Frame>(Reject::Value);
   if(!c.good||c.pos!=input.size-2) return fail<Frame>(Reject::Length);
@@ -227,9 +261,9 @@ template<class Frame> Result<Frame> decode_decoded(Bytes input, Direction d, boo
 }
 template<class Frame> Result<std::size_t> encode_decoded(Frame f, Direction d, MutableBytes out, bool radio) {
   const auto type=static_cast<std::uint8_t>(f.header.type);
-  const int length=radio?payload_size(kRadioSizes,type):payload_size(kUartSizes,type);
+  const int length=frame_size<Frame>(radio,type);
   if(length<0) return fail<std::size_t>(Reject::Type);
-  const auto error=header_valid(f.header,d); if(error!=Reject::None) return fail<std::size_t>(error);
+  const auto error=frame_header(f,d); if(error!=Reject::None) return fail<std::size_t>(error);
   const std::size_t total=(radio?kRadioHeaderBytes:kUartHeaderBytes)+length+2;
   if(!out.data||out.size<total) return fail<std::size_t>(Reject::Length);
   std::array<std::uint8_t,kMaxDecodedBytes> b{};
@@ -237,7 +271,7 @@ template<class Frame> Result<std::size_t> encode_decoded(Frame f, Direction d, M
   Cursor<false> c{b.data(),total-2,3}; header_fields(c,f.header);
   auto n=static_cast<std::uint16_t>(length); c.field(n);
   bool good;
-  if constexpr(std::is_same_v<Frame,RadioFrame>) good=radio_payload(c,f);
+  if constexpr(radio_frame<Frame>) good=radio_payload(c,f);
   else good=uart_payload(c,f);
   if(!good) return fail<std::size_t>(Reject::Value);
   if(!c.good||c.pos!=total-2) return fail<std::size_t>(Reject::Length);
@@ -285,14 +319,14 @@ Result<std::size_t> cobs_decode(Bytes in, MutableBytes out) {
   std::copy_n(b.data(),pos,out.data); return ok(pos);
 }
 Result<RadioFrame> Codec::decode_radio(Bytes b, Direction d) const { return decode_decoded<RadioFrame>(b,d,true); }
-Result<UartFrame> Codec::decode_uart(Bytes b, Direction d) const {
+template<class Frame> Result<Frame> decode_uart_frame(Bytes b, Direction d) {
   std::array<std::uint8_t,kMaxDecodedBytes> decoded{};
   const auto r=cobs_decode(b,{decoded.data(),decoded.size()});
-  if(!r.value) return fail<UartFrame>(r.error);
-  return decode_decoded<UartFrame>({decoded.data(),*r.value},d,false);
+  if(!r.value) return fail<Frame>(r.error);
+  return decode_decoded<Frame>({decoded.data(),*r.value},d,false);
 }
 Result<std::size_t> Codec::encode_radio(const RadioFrame& f, Direction d, MutableBytes b) const { return encode_decoded(f,d,b,true); }
-Result<std::size_t> Codec::encode_uart(const UartFrame& f, Direction d, MutableBytes out) const {
+template<class Frame> Result<std::size_t> encode_uart_frame(const Frame& f, Direction d, MutableBytes out) {
   std::array<std::uint8_t,kMaxDecodedBytes> b{};
   const auto r=encode_decoded(f,d,{b.data(),b.size()},false);
   if(!r.value) return r;
@@ -304,6 +338,12 @@ Result<std::size_t> Codec::encode_uart(const UartFrame& f, Direction d, MutableB
   return ok(*e.value+1);
 }
 void UartReceiver::reset() { size_=0; overflow_=false; }
+Result<UartFrame> Codec::decode_uart(Bytes b,Direction d) const { return decode_uart_frame<UartFrame>(b,d); }
+Result<std::size_t> Codec::encode_uart(const UartFrame& f,Direction d,MutableBytes b) const { return encode_uart_frame(f,d,b); }
+Result<std::size_t> encode(RadioObservation f,Direction d,MutableBytes b) { return encode_decoded(f,d,b,true); }
+Result<std::size_t> encode(UartObservation f,Direction d,MutableBytes b) { return encode_uart_frame(f,d,b); }
+Result<RadioObservation> radio_observation(Bytes b,Direction d) { return decode_decoded<RadioObservation>(b,d,true); }
+Result<UartObservation> uart_observation(Bytes b,Direction d) { return decode_uart_frame<UartObservation>(b,d); }
 std::optional<Result<UartFrame>> UartReceiver::feed(std::uint8_t byte, Direction d) {
   if(byte) {
     if(size_==bytes_.size()) overflow_=true;

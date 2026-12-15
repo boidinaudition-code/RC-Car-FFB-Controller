@@ -3,6 +3,14 @@
 
 namespace rc::imu {
 namespace {
+RawObservation acquisition_fault(Error error, std::uint64_t now) {
+  switch(error) {
+    case Error::Io: case Error::Timeout: case Error::Fifo: case Error::Gap:
+    case Error::Saturation: case Error::Nonfinite:
+      return {RawState::Lost,now,{},error};
+    default: return {RawState::Unknown,now,{},error};
+  }
+}
 LogSample log_sample(const Diagnostic& d) {
   LogSample out{};
   out.age_ms=d.reading.age_ms;
@@ -22,6 +30,8 @@ void Service::invalidate(Error error, std::uint64_t now) {
 }
 bool Service::expire(std::uint64_t now) {
   if(!last_us_ || (now>=*last_us_ && now-*last_us_<15000))return false;
+  raw_={now<*last_us_?RawState::Unknown:RawState::Lost,
+        now<*last_us_?now:*last_us_+15000,{},Error::Stale};
   invalidate(Error::Stale,now);
   // A new fault revokes REVIEW; captures in progress retain their existing RETRY path.
   if(measurement_.status().phase==contracts::ImuPhase::Review)measurement_.cancel();
@@ -29,6 +39,7 @@ bool Service::expire(std::uint64_t now) {
 }
 Error Service::configure(std::uint64_t now) {
   const auto error=driver_.configure();
+  raw_=acquisition_fault(error,now);
   invalidate(error==Error::None?Error::Calibration:error,now);
   measurement_.tick(now,false);
   capture_.cancel();
@@ -42,22 +53,31 @@ void Service::tick(std::uint64_t now, bool isolated) {
 Error Service::acquire(const RawSample& timing, std::uint64_t now, bool isolated) {
   tick(now,isolated);
   RawSample sample{};
+  const bool was_configured=driver_.configured();
   const auto error=driver_.read_pair(timing,sample);
   if(error==Error::Stale)return error; // FIFO not yet holding a pair; tick already checked expiry.
   if(error!=Error::None || sample.acquired_us>now || now-sample.acquired_us>=15000 ||
      (reject_through_us_&&sample.acquired_us<=*reject_through_us_)) {
     const auto fault=error==Error::None?Error::Stale:error;
+    // An unconfigured retry is not a new acquisition and cannot erase a loss.
+    if(error!=Error::Configuration||was_configured)raw_=acquisition_fault(fault,now);
     invalidate(fault,now);
     // Never pass a partially read or stale pair to the CYD measurement engine.
     measurement_.tick(now,false);
     return fault;
   }
   last_us_=sample.acquired_us;
+  raw_={RawState::Responding,now,sample.acquired_us,Error::None};
   raw_norm_=norm(sample.accel);
   if(isolated)measurement_.feed(sample,now);
   if(pipeline_.attitude_initialized())pipeline_.process(sample);
   else pipeline_.initialize_flat(sample);
   return Error::None;
+}
+RawObservation Service::raw_observation(std::uint64_t now) const {
+  if(raw_.acquired_us && (now<*raw_.acquired_us || now-*raw_.acquired_us>=15000))return {};
+  if(raw_.observed_us&&now<*raw_.observed_us)return {};
+  return raw_;
 }
 Status Service::imu_status(std::uint64_t now) {
   expire(now);
