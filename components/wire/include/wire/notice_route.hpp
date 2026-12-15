@@ -25,6 +25,12 @@ class NoticeRelay {
   NoticeSession s_; std::uint32_t last_{},generation_{}; bool pending_{};
 };
 struct DatedNotice { ImuNotice notice; std::uint64_t deadline_us; };
+inline bool known_link_loss(const contracts::Snapshot& s) {
+  using F=contracts::Fault;
+  constexpr auto veto=unsigned(F::CommandTimeout)|unsigned(F::TelemetryTimeout)|unsigned(F::AckTimeout)|
+    unsigned(F::SessionLost)|unsigned(F::ProtocolMismatch);
+  return s.reason==contracts::Reason::Link || s.reason==contracts::Reason::Session || ((s.local_fault|s.car_fault)&veto);
+}
 class NoticeWindow {
  public:
   explicit NoticeWindow(NoticeSession s):s_(s) {}
@@ -43,12 +49,9 @@ class NoticeWindow {
   }
   std::optional<DatedNotice> view(const contracts::UartFrame& frame,std::uint64_t now) {
     const auto* s=std::get_if<contracts::Snapshot>(&frame.payload);
-    using F=contracts::Fault;
-    constexpr auto link_veto=unsigned(F::CommandTimeout)|unsigned(F::TelemetryTimeout)|unsigned(F::AckTimeout)|
-      unsigned(F::SessionLost)|unsigned(F::ProtocolMismatch);
+
     if(!fresh(now) || !s || frame.header.type!=contracts::UartType::Snapshot || frame.header.station_boot!=s_.station ||
-       frame.header.cyd_epoch!=s_.cyd || !(s->flags&2) || !(s->validity&1) || s->reason==contracts::Reason::Link ||
-       s->reason==contracts::Reason::Session || ((s->local_fault|s->car_fault)&link_veto) ||
+       frame.header.cyd_epoch!=s_.cyd || !(s->flags&2) || !(s->validity&1) || known_link_loss(*s) ||
        (s->page==5 && s->subpage==5) || s->operating_mode!=contracts::OperatingMode::Normal ||
        (result_ && frame.header.seq!=result_->snapshot_seq)) cancel();
     if(!result_) return {};

@@ -139,6 +139,20 @@ void run(Case test,std::string_view label){
     assert(d::render_frame({&snap,nullptr,screen.view(frame,panel.now)},{},stripe,sink));check_region(unsupported,"État inconnu");
     auto lost=screen;auto stale=frame;std::get<Snapshot>(stale.payload).local_fault|=unsigned(Fault::SessionLost);
     assert(!lost.view(stale,panel.now) && !lost.view(frame,panel.now));
+    auto& link=std::get<Snapshot>(stale.payload);
+    link.reason=Reason::Link; link.car_state=State::Armed;
+    for(bool stop : {false,true}) {
+      if(stop)link.local_fault|=unsigned(Fault::StopGt);
+      assert(d::render_frame({&link,nullptr,screen.view(frame,panel.now)},{},stripe,panel.sink()));
+      check_region(panel,"État inconnu");
+      Pixels ref; Snapshot base; d::Pages pages{[](d::Canvas& c,const d::View& v){
+        stop_oracle(c,v); c.text({100,76,138,9},"État inconnu",d::kWhite);
+      }};
+      assert(d::render_frame({&base},pages,stripe,ref.sink()));
+      for(int y=76;y<85;++y)assert(std::equal(panel.px.begin()+320*y+100,panel.px.begin()+320*y+238,ref.px.begin()+320*y+100));
+      if(stop)assert(std::equal(panel.px.begin(),panel.px.begin()+320*29,ref.px.begin()+320*40));
+    }
+    draw();
     auto replaced=screen; stale=frame;++stale.header.seq;
     assert(!replaced.view(stale,panel.now) && !replaced.accept(delivered,panel.now));
   }

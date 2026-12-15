@@ -75,12 +75,13 @@ bool draw_special(Canvas& c, SnapshotView input) {
                     (car_valid && (s.car_fault & kStopBits));
   const bool failsafe = s.local_state == State::Failsafe ||
                         (car_valid && s.car_state == State::Failsafe);
-  if (stop || failsafe || View{s, nullptr}.mode() == UiMode::Fault) {
+  const bool lost = wire::known_link_loss(s);
+  if (stop || failsafe || lost || View{s, nullptr}.mode() == UiMode::Fault) {
     header(c, kRed, stop ? "STOP" : (failsafe ? "Défaut / FAILSAFE" : "Défaut"));
-    c.text({10, 48, 300, 18}, stop && s.reason == Reason::None
+    c.text({10, 48, 300, 18}, stop && (lost || s.reason == Reason::None)
         ? reason_label(Reason::Stop) : reason_label(s.reason), kWhite, 2);
     c.text({10, 76, 80, 9}, "Véhicule :", kMuted);
-    c.text({100, 76, 138, 9}, car_valid ? state_label(s.car_state) : kUnknown, kWhite);
+    c.text({100, 76, 138, 9}, lost ? "État inconnu" : (car_valid ? state_label(s.car_state) : kUnknown), kWhite);
     fault_details(c, s, car_valid);
     c.text({10, 138, 300, 18}, (s.flags & kFfbEnabled) ? "FFB autorisé signalé" : "FFB OFF", kWhite, 2);
     std::string_view label="État inconnu";
@@ -159,6 +160,7 @@ contracts::Page View::page() const {
 
 bool render_frame(SnapshotView input, const Pages& pages, StripeBuffer& stripe, StripeSink sink) {
   if (!sink.write) return false;
+  if (input.snapshot && wire::known_link_loss(*input.snapshot)) input.notice.reset();
   const bool dated=input.notice && input.notice->notice!=ImuNotice::Unknown;
   const auto deadline=dated?std::optional{input.notice->deadline_us}:std::nullopt;
   if(!sink.notice_deadline || !sink.notice_deadline(sink.context,deadline)) input.notice.reset();
