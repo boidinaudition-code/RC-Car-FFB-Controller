@@ -1,0 +1,6 @@
+idf_component_register(SRCS "main.cpp" "console.cpp" REQUIRES imu esp_timer)
+set(CAR_IMU_ADDRESS 0x6a CACHE STRING "Adresse 7 bits du breakout (sans scan)")
+if(NOT CAR_IMU_ADDRESS MATCHES "^0x6[ab]$")
+  message(FATAL_ERROR "CAR_IMU_ADDRESS: choisir 0x6a ou 0x6b")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE CAR_IMU_ADDRESS=${CAR_IMU_ADDRESS})

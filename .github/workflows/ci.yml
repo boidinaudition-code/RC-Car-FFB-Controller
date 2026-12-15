@@ -16,6 +16,9 @@ jobs:
             target: esp32s3
           - firmware: car
             target: esp32s3
+          - firmware: car-imu-bench
+            project: car/bench
+            target: esp32s3
           - firmware: dashboard-cyd
             target: esp32
     steps:
@@ -25,7 +28,11 @@ jobs:
         run: |
           set -o pipefail
           . /opt/esp/idf/export.sh
-          idf.py -C firmware/${{ matrix.firmware }} -B "$GITHUB_WORKSPACE/build/${{ matrix.firmware }}" -D IDF_TARGET=${{ matrix.target }} build 2>&1 | tee firmware-build.log
+          out="$GITHUB_WORKSPACE/build/${{ matrix.firmware }}"
+          idf.py -C firmware/${{ matrix.project || matrix.firmware }} -B "$out" -D IDF_TARGET=${{ matrix.target }} build 2>&1 | tee firmware-build.log
+          case '${{ matrix.firmware }}' in
+            car|car-imu-bench) python tests/native/imu/check_car_elf.py '${{ matrix.firmware }}' "$out"/*.elf | tee -a firmware-build.log ;;
+          esac
       - name: Save build log
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
