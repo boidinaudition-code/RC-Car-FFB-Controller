@@ -77,4 +77,31 @@ void s6(){Io io;seed(io,"imu_a",record(1));std::optional<CarCalibrationStore> st
   store.emplace(io);store->load(context(),context());assert(store->check_imu_ticket(t)==TicketCheck::NotCurrent);
   assert(store->capture_imu_ram()->qualified_record->ticket.incarnation!=t.incarnation);store->load(context(),context());assert(!store->capture_imu_ram()->qualified_record);
 }
-int main(int argc,char** argv){assert(argc==2);void(*tests[])()={s1,s2,s3,s4,s5,s6};auto n=argv[1][0]-'1';assert(n>=0 && n<6);tests[n]();}
+// Trace à la frontière BlobIo : les écritures sont comparées octet par octet,
+// y compris celles dont le retour est négatif.
+struct TraceIo:Io {
+  std::vector<std::pair<std::string,std::vector<std::uint8_t>>> trace;
+  s::IoRead read(const char* k,MutableBytes b)override{
+    trace.emplace_back(std::string("read:")+k,std::vector<std::uint8_t>{});return Io::read(k,b);
+  }
+  bool write(const char* k,Bytes b)override{
+    trace.emplace_back(std::string("write:")+k,std::vector<std::uint8_t>(b.data,b.data+b.size));return Io::write(k,b);
+  }
+  bool commit()override{trace.emplace_back("commit",std::vector<std::uint8_t>{});return Io::commit();}
+};
+auto scenario(bool observe,bool fault){
+  TraceIo io;seed(io,"imu_a",record(1));CarCalibrationStore store(io);store.load(context(),context());
+  std::vector<unsigned> results; Ticket t{};
+  auto probe=[&]{if(observe){auto f=store.capture_imu_ram();assert(f);if(f->qualified_record)t=f->qualified_record->ticket;(void)store.check_imu_ticket(t);}};
+  auto request=[&](auto r){results.push_back(unsigned(r.error)); results.push_back(r.value?r.value->value:0);return r;};
+  auto run=[&](CommitHandle h,int steps){for(int i=0;i<=steps;++i){probe();auto p=store.poll(h);results.insert(results.end(),{p.handle.value,unsigned(p.state),unsigned(p.cause),p.verified_revision.has_value(),p.verified_revision.value_or(0)});
+    for(auto k:{imu,vehicle}){auto c=store.config_check(k);results.insert(results.end(),{unsigned(c.kind),unsigned(c.validity),unsigned(c.cause),c.marker_present,c.revision.has_value(),c.revision.value_or(0)});}
+    if(i<steps) store.work();}};
+  probe();auto vh=request(store.request_invalidation(vehicle)).value.value();request(store.request_invalidation(imu));run(vh,3);
+  request(store.request_commit(imu,record(1).view()));run(request(store.request_invalidation(imu)).value.value(),3);
+  if(fault){io.fail_at=io.operations+5;io.persist_on_failure=true;}
+  run(request(store.request_commit(imu,record(2).view())).value.value(),6);probe();request(store.request_invalidation(vehicle));
+  store.load(context(),context());probe();return std::make_tuple(results,io.trace,io.durable,io.staged);
+}
+int main(int argc,char** argv){assert(argc==2);void(*tests[])()={s1,s2,s3,s4,s5,s6};auto n=argv[1][0]-'1';assert(n>=0 && n<6);tests[n]();
+  if(n==4)for(bool fault:{false,true}) assert(scenario(false,fault)==scenario(true,fault));}
