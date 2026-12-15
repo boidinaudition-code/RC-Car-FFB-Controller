@@ -32,6 +32,7 @@ inline SlotSelection select_slots(bool a,bool b,std::uint32_t ra,std::uint32_t r
 // load() réservé à l'initialisation/service isolé, sans appels concurrents.
 // work() fait UNE frontière write/commit/read ; jamais appelé en boucle critique.
 class Journal {
+  friend class ImuRamGuard;
   BlobIo& io_; const char* a_; const char* b_;
   bool ordinary_; CalibrationKind kind_; CalibrationContext context_{};
   std::optional<std::uint32_t> invalidated_through_{};
@@ -139,6 +140,7 @@ public:
 // Aucun effacement de clé : le record clair versionné est lui-même relu.
 struct FlagStatus {bool present{true}, verified{}; std::optional<std::uint32_t> baseline{};};
 class DurableFlag {
+  friend class ImuRamGuard;
   BlobIo& io_; const char* key_; mutable std::mutex mutex_;
   FlagStatus status_{}; std::array<std::uint8_t,12> pending_{};
   FlagStatus before_request_{};
@@ -207,6 +209,7 @@ inline const char* invalidation_key(CalibrationKind kind) {
   return kind_valid(kind)?keys[unsigned(kind)-1]:"invalid_kind";
 }
 class CalibrationJournal final : public CalibrationStore {
+  friend class ImuRamGuard;
   CalibrationKind kind_; Journal journal_; DurableFlag marker_;
   enum class Job {None,Record,Invalidate,Clear}; Job job_{Job::None};
   CommitHandle inner_{}; CommitResult result_{}; std::uint32_t seq_{};
