@@ -2,6 +2,9 @@
 #include "settings/storage.hpp"
 
 namespace rc::settings { class ImuRamGuard; }
+#ifdef RC_NATIVE_S4
+namespace rc::settings { struct S4Locks; }
+#endif
 namespace rc::car {
 using namespace contracts;
 // Backend NVS voiture uniquement. open/load/work sont réservés au worker,
@@ -62,6 +65,9 @@ class CarCalibrationStore final : public CalibrationStore {
   std::optional<RamFacts> capture_imu_ram() const;
   TicketCheck check_imu_ticket(Ticket) const;
  private:
+#ifdef RC_NATIVE_S4
+  friend struct settings::S4Locks;
+#endif
   settings::CalibrationJournal vehicle_,imu_;
   using Job=RamJob;
   enum class Load {Fresh,InProgress,Complete,Closed};

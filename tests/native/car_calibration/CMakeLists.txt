@@ -8,6 +8,17 @@ foreach(target store_test probe proof_test qualified_copy_test)
   target_compile_options(car_calibration_${target} PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
   target_link_libraries(car_calibration_${target} PRIVATE Threads::Threads)
 endforeach()
+target_compile_definitions(car_calibration_qualified_copy_test PRIVATE RC_NATIVE_S4)
+# Instrumentation ELF du seul binaire hôte ; aucune substitution du mutex.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  target_compile_definitions(car_calibration_qualified_copy_test PRIVATE RC_S4_ELF_COUNTERS)
+  foreach(sym pthread_mutex_trylock malloc calloc realloc aligned_alloc posix_memalign
+      _Znwm _Znam _ZnwmSt11align_val_t _ZnamSt11align_val_t
+      _ZnwmRKSt9nothrow_t _ZnamRKSt9nothrow_t
+      _ZnwmSt11align_val_tRKSt9nothrow_t _ZnamSt11align_val_tRKSt9nothrow_t)
+    target_link_options(car_calibration_qualified_copy_test PRIVATE "LINKER:--wrap=${sym}")
+  endforeach()
+endif()
 foreach(n RANGE 1 6)
   add_test(NAME qualified_S${n} COMMAND car_calibration_qualified_copy_test ${n})
   set_tests_properties(qualified_S${n} PROPERTIES TIMEOUT 10)

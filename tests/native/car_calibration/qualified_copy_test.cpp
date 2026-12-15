@@ -97,7 +97,7 @@ struct Gate:Io {
   bool write(const char* k,Bytes b)override{gate();return Io::write(k,b);}
   bool commit()override{gate();return Io::commit();}
 };
-void s4(){for(int phase=0;phase<6;++phase){Gate io;seed(io,"imu_a",record(1));CarCalibrationStore store(io);store.load(context(),context());
+void worker_boundaries(){for(int phase=0;phase<6;++phase){Gate io;seed(io,"imu_a",record(1));CarCalibrationStore store(io);store.load(context(),context());
   auto a=store.capture_imu_ram()->qualified_record.value();assert(store.request_invalidation(imu).value);for(int i=0;i<3;++i)store.work();
   assert(store.request_commit(imu,record(2).view()).value);for(int i=0;i<phase;++i)store.work();io.armed=true;
   auto worker=std::async(std::launch::async,[&]{store.work();});io.entered.get_future().wait();assert(!store.capture_imu_ram());
@@ -177,5 +177,124 @@ auto scenario(bool observe,bool fault){
   run(request(store.request_commit(imu,record(2).view())).value.value(),6);probe();request(store.request_invalidation(vehicle));
   store.load(context(),context());probe();return std::make_tuple(results,io.trace,io.durable,io.staged);
 }
+namespace rc::settings {
+struct S4Locks {
+  static std::array<std::mutex*,4> of(CarCalibrationStore& store) {
+    auto& cj=store.imu_;
+    return {&store.mutex_, &cj.mutex_, &cj.journal_.mutex_, &cj.marker_.mutex_};
+  }
+};
+}
+namespace {
+struct Rendezvous {
+  std::promise<void> entered,release;
+  void hold() { entered.set_value(); release.get_future().wait(); }
+};
+thread_local Rendezvous* at_response=nullptr;
+}
+namespace rc::car { void s4_response_ready() { if(at_response) at_response->hold(); } }
+
+#ifdef RC_S4_ELF_COUNTERS
+// Appels des objets liés dans cet exécutable, sur le seul thread lecteur.
+struct Counts { unsigned allocations{}, attempts{}; std::array<pthread_mutex_t*,4> path{}; };
+thread_local Counts* counting=nullptr;
+extern "C" int __real_pthread_mutex_trylock(pthread_mutex_t*);
+extern "C" int __wrap_pthread_mutex_trylock(pthread_mutex_t* m) {
+  if(counting) {
+    assert(counting->attempts < counting->path.size());
+    counting->path[counting->attempts++]=m;
+  }
+  return __real_pthread_mutex_trylock(m);
+}
+#define S4_ALLOC(ret,name,args,call) \
+  extern "C" ret __real_##name args; \
+  extern "C" ret __wrap_##name args { if(counting) ++counting->allocations; return __real_##name call; }
+S4_ALLOC(void*,malloc,(size_t n),(n))
+S4_ALLOC(void*,calloc,(size_t n,size_t s),(n,s))
+S4_ALLOC(void*,realloc,(void* p,size_t n),(p,n))
+S4_ALLOC(void*,aligned_alloc,(size_t a,size_t n),(a,n))
+S4_ALLOC(int,posix_memalign,(void** p,size_t a,size_t n),(p,a,n))
+#define S4_NEW(name) \
+  S4_ALLOC(void*,name,(size_t n),(n)) \
+  S4_ALLOC(void*,name##St11align_val_t,(size_t n,std::align_val_t a),(n,a)) \
+  S4_ALLOC(void*,name##RKSt9nothrow_t,(size_t n,const std::nothrow_t& t),(n,t)) \
+  S4_ALLOC(void*,name##St11align_val_tRKSt9nothrow_t,(size_t n,std::align_val_t a,const std::nothrow_t& t),(n,a,t))
+S4_NEW(_Znwm)
+S4_NEW(_Znam)
+#undef S4_NEW
+#undef S4_ALLOC
+#endif
+using Locks=std::array<std::mutex*,4>;
+template<class F> auto measured(Io& io,const Locks& locks,size_t attempts,F call) {
+  auto ops=[&]{return std::make_tuple(io.operations-io.writes-io.commits,io.writes,io.commits);};
+  const auto before=ops();
+#ifdef RC_S4_ELF_COUNTERS
+  Counts c; counting=&c;
+#else
+  (void)locks; (void)attempts;
+#endif
+  auto result=call();
+#ifdef RC_S4_ELF_COUNTERS
+  counting=nullptr;
+  assert(c.allocations==0 && c.attempts==attempts);
+  for(size_t i=0;i<attempts;++i) assert(c.path[i]==locks[i]->native_handle());
+#endif
+  assert(ops()==before);
+  return result;
+}
+auto contention(size_t index,bool observe) {
+  TraceIo io; auto a=record(1), b=record(2); seed(io,"imu_a",a);
+  CarCalibrationStore store(io);store.load(context(),context());
+  const auto locks=s::S4Locks::of(store);
+  auto capture=[&](size_t n){return measured(io,locks,n,[&]{return store.capture_imu_ram();});};
+  auto check=[&](Ticket t,size_t n){return measured(io,locks,n,[&]{return store.check_imu_ticket(t);});};
+  Ticket t{};
+  if(observe){t=capture(4).value().qualified_record.value().ticket; assert(check(t,4)==TicketCheck::Current);}
+  Rendezvous gate;
+  auto holder=std::async(std::launch::async,[&]{std::lock_guard<std::mutex> hold(*locks[index]); gate.hold();});
+  gate.entered.get_future().wait();
+  if(observe){assert(!capture(index+1)); assert(check(t,index+1)==TicketCheck::Unavailable);}
+  // Le chemin Record n'utilise pas le flag. Ne pas inventer Busy pour lui.
+  auto refused=index==3?store.request_invalidation(imu):store.request_commit(imu,b.view());
+  assert(!refused.value && refused.error==(index==3?Reject::Validity:Reject::Busy));
+  gate.release.set_value(); holder.get();
+  if(observe){assert(check(t,4)==TicketCheck::Current); assert(capture(4)->generation==t.generation);}
+  auto h=store.request_commit(imu,b.view()).value.value();
+  std::vector<unsigned> results{unsigned(refused.error),h.value};
+  for(int phase=0;phase<=3;++phase){
+    auto r=store.poll(h); results.insert(results.end(),{r.handle.value,unsigned(r.state),unsigned(r.cause),r.verified_revision.value_or(0)});
+    for(auto k:{imu,vehicle}){auto c=store.config_check(k);results.insert(results.end(),{unsigned(c.kind),unsigned(c.validity),unsigned(c.cause),c.marker_present,c.revision.has_value(),c.revision.value_or(0)});}
+    if(observe){const auto f=capture(4).value(); assert(check(t,4)==TicketCheck::NotCurrent);
+      if(phase<3) assert(f.global_job==RamJob::Record && !f.qualified_record);
+      else {assert(f.qualified_record && s::equal(f.qualified_record->record,b));assert(check(f.qualified_record->ticket,4)==TicketCheck::Current);}}
+    if(phase<3) store.work(); else assert(r.state==CommitState::Verified);
+  }
+  return std::make_tuple(results,io.trace,io.durable,io.staged);
+}
+// Rendez-vous à la construction du retour. Une acceptation avant le lecteur
+// et une fin après le lecteur ne doivent jamais composer deux générations.
+void response_order(bool ticket,bool pending) {
+  Io io;auto a=record(1);seed(io,"imu_a",a);CarCalibrationStore store(io);store.load(context(),context());
+  auto old=store.capture_imu_ram()->qualified_record.value();CommitHandle h{};
+  if(pending){h=store.request_invalidation(vehicle).value.value(); store.work();store.work();}
+  Rendezvous gate;std::optional<RamFacts> f;TicketCheck result{};
+  auto reader=std::async(std::launch::async,[&]{at_response=&gate;
+    if(ticket) result=store.check_imu_ticket(old.ticket); else f=store.capture_imu_ram();
+    at_response=nullptr;});
+  gate.entered.get_future().wait();
+  for(auto m:s::S4Locks::of(store)){std::unique_lock<std::mutex> probe(*m,std::try_to_lock);assert(!probe);}
+  auto busy=store.request_invalidation(vehicle);assert(!busy.value && busy.error==Reject::Busy);
+  gate.release.set_value();reader.get();
+  if(pending) store.work(); else h=store.request_invalidation(vehicle).value.value();
+  if(ticket) assert(result==(pending?TicketCheck::NotCurrent:TicketCheck::Current));
+  else if(pending) assert(!f.value().qualified_record && f->global.handle.value==h.value && f->global_job==RamJob::Invalidate);
+  else assert(f.value().qualified_record && s::equal(f->qualified_record->record,a) && f->generation==old.ticket.generation);
+  assert(store.check_imu_ticket(old.ticket)==TicketCheck::NotCurrent);
+  auto after=store.capture_imu_ram().value();
+  if(pending) assert(after.qualified_record && after.transition==Transition::Terminal && after.global.state==CommitState::Verified);
+  else assert(!after.qualified_record && after.transition==Transition::AcceptedJob);
+}
+void s4(){worker_boundaries();for(size_t i=0;i<4;++i) assert(contention(i,false)==contention(i,true));
+  for(bool ticket:{false,true}) for(bool pending:{false,true}) response_order(ticket,pending);}
 int main(int argc,char** argv){assert(argc==2);void(*tests[])()={s1,s2,s3,s4,s5,s6};auto n=argv[1][0]-'1';assert(n>=0 && n<6);tests[n]();
   if(n==4)for(bool fault:{false,true}) assert(scenario(false,fault)==scenario(true,fault));}

@@ -25,6 +25,11 @@ class ImuRamGuard {
 };
 }
 namespace rc::car {
+#ifdef RC_NATIVE_S4
+// Détruit après construction du résultat, avant les gardes précédentes.
+void s4_response_ready();
+namespace { struct ResponseCheckpoint { ~ResponseCheckpoint() { s4_response_ready(); } }; }
+#endif
 namespace {
 std::mutex incarnation_mutex;
 std::uint64_t last_incarnation{};
@@ -100,6 +105,9 @@ std::optional<RamFacts> CarCalibrationStore::capture_imu_ram() const {
   if(!store) return {};
   settings::ImuRamGuard guard(imu_);
   if(!guard.flag) return {};
+#ifdef RC_NATIVE_S4
+  ResponseCheckpoint checkpoint;
+#endif
   return facts_locked(guard);
 }
 RamFacts CarCalibrationStore::facts_locked(const settings::ImuRamGuard& guard) const {
@@ -135,6 +143,9 @@ TicketCheck CarCalibrationStore::check_imu_ticket(Ticket ticket) const {
   if(!store) return TicketCheck::Unavailable;
   settings::ImuRamGuard guard(imu_);
   if(!guard.flag) return TicketCheck::Unavailable;
+#ifdef RC_NATIVE_S4
+  ResponseCheckpoint checkpoint;
+#endif
   const auto f=facts_locked(guard);
   if(!f.qualified_record) return TicketCheck::NotCurrent;
   const auto t=f.qualified_record->ticket;
