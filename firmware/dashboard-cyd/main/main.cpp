@@ -1,4 +1,6 @@
 #include "board_profile.hpp"
+#include "display/render.hpp"
+#include "freertos/task.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_lcd_panel_io.h"
@@ -18,7 +20,8 @@
 namespace {
 constexpr gpio_num_t kBacklight = GPIO_NUM_21;
 constexpr int kWidth = 320, kHeight = 240;
-DMA_ATTR std::uint8_t line[kWidth * 2];
+DMA_ATTR std::uint8_t line[kWidth * rc::display::kStripeRows * 2];
+rc::display::StripeBuffer stripe{};
 bool transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void* ctx) {
     BaseType_t wake = pdFALSE;
     xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(ctx), &wake);
@@ -26,6 +29,34 @@ bool transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, vo
 }
 }
 
+namespace rc::display {
+void render_preview_stripe(StripeBuffer& pixels, int y, unsigned page) {
+    pixels.fill(kBackground);
+    Canvas c(pixels, y, {0,0,kWidth,kHeight});
+    constexpr const char* titles[] = {"Conduite", "Réglages rapides", "FFB avancé", "Télémétrie", "Système"};
+    constexpr const char* rows[][6] = {
+        {"Gain FFB", "Profil actif", "Force FFB", "Accélérateur", "Frein", "Direction"},
+        {"Gain FFB", "Profil actif", "Luminosité", "Expo direction", "Progressivité accél.", "Plage volant"},
+        {"Recentrage", "Amortissement", "Effort latéral", "Lacet", "Bosses", "Gain global"},
+        {"Accélération latérale", "Lacet", "Qualité radio", "Latence RTT", "Tension batterie", "État IMU"},
+        {"Calibration volant", "Calibration pédales", "Calibration IMU", "Qualification ESC", "Diagnostic", "Version station"}
+    };
+    if (page >= 5) return;
+    c.fill({0,0,kWidth,27},kPanel);
+    c.text({8,5,304,18},titles[page],kCyan,2);
+    c.text({8,33,304,9},"APERÇU BANC - STATION INDISPONIBLE",kAmber);
+    for (int i=0;i<6;++i) {
+        const int top=50+i*26;
+        c.fill({8,top,304,23},kPanel);
+        c.text({14,top+7,230,9},rows[page][i],kWhite);
+        c.text({260,top+7,45,9},"--",kMuted);
+    }
+    c.fill({0,216,kWidth,24},kPanel);
+    c.text({8,223,160,9},"Aperçu automatique",kMuted);
+    for (unsigned i=0;i<5;++i)
+        c.fill({218+int(i)*18,224,12,5},i==page?kCyan:kMuted);
+}
+}
 extern "C" void app_main() {
     // Same provisional ST7789/BGR profile as bench-cyd-mire.
     // No station link, radio, touch, actuator or CYD_OK is initialized here.
@@ -37,6 +68,7 @@ extern "C" void app_main() {
     bus.sclk_io_num = 14;
     bus.quadwp_io_num = -1;
     bus.quadhd_io_num = -1;
+    bus.max_transfer_sz = sizeof(line);
     ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO));
     const auto done = xSemaphoreCreateBinary();
     if (!done) std::abort();
@@ -62,24 +94,22 @@ extern "C" void app_main() {
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, false));
     ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, true));
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
-    // Neutral startup image: white border and RGB reference bars.
-    // No displayed vehicle state or authorization before a real snapshot.
-    for (int y = 0; y < kHeight; ++y) {
-        for (int x = 0; x < kWidth; ++x) {
-            std::uint16_t color = 0;
-            if (x == 0 || x == kWidth-1 || y == 0 || y == kHeight-1) color = 0xffff;
-            else if (y >= 100 && y < 140) {
-                if (x >= 40 && x < 110) color = 0xf800;
-                else if (x >= 125 && x < 195) color = 0x07e0;
-                else if (x >= 210 && x < 280) color = 0x001f;
+    // Standalone preview only: no synthetic snapshot, UART, radio or commands.
+    unsigned page = 0;
+    for (;;) {
+        for (int y=0; y<kHeight; y+=rc::display::kStripeRows) {
+            rc::display::render_preview_stripe(stripe,y,page);
+            for (std::size_t i=0;i<stripe.size();++i) {
+                line[2*i]=static_cast<std::uint8_t>(stripe[i]>>8);
+                line[2*i+1]=static_cast<std::uint8_t>(stripe[i]);
             }
-            line[2*x] = static_cast<std::uint8_t>(color >> 8);
-            line[2*x+1] = static_cast<std::uint8_t>(color);
+            ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel,0,y,kWidth,y+rc::display::kStripeRows,line));
+            if (xSemaphoreTake(done,pdMS_TO_TICKS(1000))!=pdTRUE) std::abort();
         }
-        ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel, 0, y, kWidth, y+1, line));
-        if (xSemaphoreTake(done, pdMS_TO_TICKS(1000)) != pdTRUE) std::abort();
+        ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel,true));
+        ESP_ERROR_CHECK(gpio_set_level(kBacklight,1));
+        ESP_LOGI("dashboard","Preview page %u/5; station unavailable",page+1);
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        page=(page+1)%5;
     }
-    ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
-    ESP_ERROR_CHECK(gpio_set_level(kBacklight, 1));
-    ESP_LOGI("dashboard", "LCD initialized; station unavailable, UART not started");
 }
