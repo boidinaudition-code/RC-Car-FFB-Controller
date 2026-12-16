@@ -85,6 +85,7 @@ public:
   void text(Rect, std::string_view, Color, unsigned scale = 1);
 
 private:
+  friend void render_preview_stripe(StripeBuffer&, int, unsigned);
   friend bool render_frame(SnapshotView, const Pages&, StripeBuffer&, StripeSink);
   Canvas(StripeBuffer& pixels, int y, Rect clip) : pixels_(pixels), y_(y), clip_(clip) {}
   StripeBuffer& pixels_;
