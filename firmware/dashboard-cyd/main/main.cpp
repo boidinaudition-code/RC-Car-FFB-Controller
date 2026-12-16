@@ -1,6 +1,5 @@
 #include "board_profile.hpp"
 #include "display/render.hpp"
-#include "freertos/task.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_lcd_panel_io.h"
@@ -9,6 +8,7 @@
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "freertos/semphr.h"
 #include <cstdint>
 #include <cstdlib>
