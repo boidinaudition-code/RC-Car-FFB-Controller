@@ -83,6 +83,8 @@ Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'a
 
 ## Avant de brancher
 
+[Banc station seule : capture USB passive du DFGT](docs/usb-capture.md) — projet optionnel, sans commande ni retour de force. Les contrôles VBUS restent à la charge du propriétaire.
+
 Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
 ## Développement
