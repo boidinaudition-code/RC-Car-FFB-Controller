@@ -56,3 +56,17 @@ set_tests_properties(settings_blocked_worker PROPERTIES TIMEOUT 10)
 
 # Store voiture disponible pour tests seulement, hors du CMake firmware.
 add_subdirectory(car_calibration)
+
+set(USB_TRANSPORT ../../firmware/station-dfgt/components/usb_transport)
+add_executable(usb_transport_test usb_transport_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_diagnostic.cpp)
+target_include_directories(usb_transport_test PRIVATE ${USB_TRANSPORT}/include ../../components/contracts/include)
+target_compile_options(usb_transport_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME usb_transport COMMAND usb_transport_test)
+add_executable(usb_idf_host_test usb_transport/idf_host_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(usb_idf_host_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_options(usb_idf_host_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME usb_idf_host COMMAND usb_idf_host_test)
+add_test(NAME usb_diagnostic_json
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
