@@ -1,6 +1,10 @@
 #include "board_profile.hpp"
 #include "display/render.hpp"
 #include "driver/gpio.h"
+#include "driver/uart.h"
+#include "wire/codec.hpp"
+#include "esp_timer.h"
+#include "esp_random.h"
 #include "driver/spi_master.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
@@ -22,6 +26,7 @@ constexpr gpio_num_t kBacklight = GPIO_NUM_21;
 constexpr int kWidth = 320, kHeight = 240;
 DMA_ATTR std::uint8_t line[kWidth * rc::display::kStripeRows * 2];
 rc::display::StripeBuffer stripe{};
+bool station_connected=false; // bench transport only, never CYD_OK
 bool transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void* ctx) {
     BaseType_t wake = pdFALSE;
     xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(ctx), &wake);
@@ -44,7 +49,7 @@ void render_preview_stripe(StripeBuffer& pixels, int y, unsigned page) {
     if (page >= 5) return;
     c.fill({0,0,kWidth,27},kPanel);
     c.text({8,5,304,18},titles[page],kCyan,2);
-    c.text({8,33,304,9},"APERÇU BANC - STATION INDISPONIBLE",kAmber);
+    c.text({8,33,304,9},station_connected?"BANC UART - STATION RECUE":"BANC UART - STATION INDISPONIBLE",station_connected?kCyan:kAmber);
     for (int i=0;i<6;++i) {
         const int top=50+i*26;
         c.fill({8,top,304,23},kPanel);
@@ -59,7 +64,7 @@ void render_preview_stripe(StripeBuffer& pixels, int y, unsigned page) {
 }
 extern "C" void app_main() {
     // Same provisional ST7789/BGR profile as bench-cyd-mire.
-    // No station link, radio, touch, actuator or CYD_OK is initialized here.
+    // No radio, touch, actuator or CYD_OK is initialized here.
     ESP_ERROR_CHECK(gpio_set_direction(kBacklight, GPIO_MODE_OUTPUT));
     ESP_ERROR_CHECK(gpio_set_level(kBacklight, 0));
     spi_bus_config_t bus{};
@@ -94,9 +99,50 @@ extern "C" void app_main() {
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, false));
     ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, true));
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, false, true));
-    // Standalone preview only: no synthetic snapshot, UART, radio or commands.
-    unsigned page = 0;
+    // Isolated UART bench: HELLO and validated v5 SNAPSHOT only.
+    // Preview pages are not production snapshots; never send UI_STATUS/CYD_OK.
+    using namespace rc::contracts;
+    constexpr auto port=UART_NUM_1;
+    uart_config_t uart_cfg{};
+    uart_cfg.baud_rate=115200; uart_cfg.data_bits=UART_DATA_8_BITS;
+    uart_cfg.parity=UART_PARITY_DISABLE; uart_cfg.stop_bits=UART_STOP_BITS_1;
+    uart_cfg.flow_ctrl=UART_HW_FLOWCTRL_DISABLE; uart_cfg.source_clk=UART_SCLK_DEFAULT;
+    ESP_ERROR_CHECK(uart_param_config(port,&uart_cfg));
+    ESP_ERROR_CHECK(uart_set_pin(port,27,22,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE));
+    ESP_ERROR_CHECK(uart_driver_install(port,2048,0,0,nullptr,0));
+    std::uint64_t epoch{}; esp_fill_random(&epoch,sizeof(epoch)); if(!epoch) epoch=1;
+    rc::wire::Codec codec; rc::wire::UartReceiver rx;
+    std::uint64_t boot=0; std::uint32_t seq=0,last_rx=0,last_hello=0,last_page=0;
+    bool seen=false, first=true;
+    unsigned page=0;
+    const auto now_ms=[](){return static_cast<std::uint32_t>(esp_timer_get_time()/1000);};
     for (;;) {
+        const auto now=now_ms();
+        if(first || elapsed_ms(now,last_hello)>=200) {
+            last_hello=now;
+            UartFrame hello{{UartType::Hello,0,epoch,0},std::monostate{}};
+            std::uint8_t out[kMaxCobsBytes+1];
+            auto encoded=codec.encode_uart(hello,Direction::CydToStation,{out,sizeof(out)});
+            if(encoded.value) uart_write_bytes(port,out,*encoded.value);
+        }
+        std::uint8_t bytes[256];
+        const int n=uart_read_bytes(port,bytes,sizeof(bytes),pdMS_TO_TICKS(10));
+        for(int i=0;i<n;++i) {
+            auto r=rx.feed(bytes[i],Direction::StationToCyd);
+            if(!r || !r->value) continue;
+            const auto& h=r->value->header;
+            if(h.type!=UartType::Snapshot || h.cyd_epoch!=epoch) continue;
+            if(seen && h.station_boot==boot && !sequence_newer(h.seq,seq)) continue;
+            boot=h.station_boot; seq=h.seq; last_rx=now_ms(); seen=true;
+        }
+        const bool fresh=seen && elapsed_ms(now_ms(),last_rx)<500;
+        bool redraw=first || fresh!=station_connected;
+        if(fresh!=station_connected) ESP_LOGI("dashboard","Station UART %s",fresh?"received":"timeout");
+        station_connected=fresh;
+        if(first) last_page=now;
+        else if(elapsed_ms(now,last_page)>=5000) { page=(page+1)%5; last_page=now; redraw=true; }
+        first=false;
+        if(!redraw) continue;
         for (int y=0; y<kHeight; y+=rc::display::kStripeRows) {
             rc::display::render_preview_stripe(stripe,y,page);
             for (std::size_t i=0;i<stripe.size();++i) {
@@ -108,8 +154,6 @@ extern "C" void app_main() {
         }
         ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel,true));
         ESP_ERROR_CHECK(gpio_set_level(kBacklight,1));
-        ESP_LOGI("dashboard","Preview page %u/5; station unavailable",page+1);
-        vTaskDelay(pdMS_TO_TICKS(5000));
-        page=(page+1)%5;
+        ESP_LOGI("dashboard","Preview page %u/5",page+1);
     }
 }
