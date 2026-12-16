@@ -93,7 +93,7 @@ extern "C" void app_main() {
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, false));
     ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, true));
-    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, false, true));
     // Standalone preview only: no synthetic snapshot, UART, radio or commands.
     unsigned page = 0;
     for (;;) {
