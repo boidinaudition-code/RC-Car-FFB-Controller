@@ -76,3 +76,8 @@ add_executable(g27_raw_test g27_raw_test.cpp)
 target_include_directories(g27_raw_test PRIVATE ../../components/g27_raw/include)
 target_compile_options(g27_raw_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME g27_raw COMMAND g27_raw_test)
+
+add_executable(g27_ffb_test g27_ffb_test.cpp)
+target_include_directories(g27_ffb_test PRIVATE ../../components/g27_raw/include)
+target_compile_options(g27_ffb_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g27_ffb COMMAND g27_ffb_test)
