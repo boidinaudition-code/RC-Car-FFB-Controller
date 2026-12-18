@@ -70,3 +70,9 @@ target_compile_options(usb_idf_host_test PRIVATE -Wall -Wextra -Werror -pedantic
 add_test(NAME usb_idf_host COMMAND usb_idf_host_test)
 add_test(NAME usb_diagnostic_json
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
+
+# Candidate G27 raw decoder; synthetic layout only, not linked to firmware.
+add_executable(g27_raw_test g27_raw_test.cpp)
+target_include_directories(g27_raw_test PRIVATE ../../components/g27_raw/include)
+target_compile_options(g27_raw_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g27_raw COMMAND g27_raw_test)
