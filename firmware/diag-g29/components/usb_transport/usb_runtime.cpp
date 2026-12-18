@@ -4,134 +4,171 @@
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "freertos/FreeRTOS.h"
+#include "esp_heap_caps.h"
+#include "esp_app_desc.h"
+#include "esp_system.h"
+#include "esp_idf_version.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 
 namespace rc::usb {
+#if !CONFIG_ESP_CONSOLE_UART_DEFAULT || !CONFIG_ESP_CONSOLE_SECONDARY_NONE
+#error "USB Host diagnostic requires UART0 only, no secondary native USB console"
+#endif
+static_assert(board::station::usb_dm==19 && board::station::usb_dp==20);
 namespace {
-constexpr const char* kTag = "diag_usb";
-constexpr uint8_t kRxBufSize = 255;
-constexpr int kUartBufSize = 1024;
-constexpr TickType_t kDelay = pdMS_TO_TICKS(10);
-
+constexpr std::size_t kJsonBytes=2560;
+struct Message { char text[kJsonBytes]{}; bool capture{}; std::uint32_t epoch{}, generation{}; };
+Transport transport;
+Diagnostic diagnostic;
+IdfHost host(transport);
+QueueHandle_t commands, messages, uart_events;
+std::atomic<bool> stop_requested{false};
 std::atomic<bool> mode_switch_requested{false};
-
-void uart_task(void* arg) {
-  auto* parser = static_cast<PassiveParser*>(arg);
-  uint8_t data[kRxBufSize];
+std::atomic<bool> library_failed{false};
+std::atomic<std::uint32_t> tx_drops{0}, command_drops{0}, parser_rejects{0}, uart_errors{0};
+std::atomic<std::uint32_t> current_epoch{0}, capture_generation{0};
+std::uint32_t now_ms() { return static_cast<std::uint32_t>(esp_timer_get_time()/1000); }
+void publish(const Message& m) { if (xQueueSend(messages,&m,0)!=pdTRUE) ++tx_drops; }
+void uart_tx(void*) {
+  Message m;
   for (;;) {
-    const int len = uart_read_bytes(UART_NUM_0, data, sizeof(data), kDelay);
-    for (int i = 0; i < len; ++i) {
-      const char* reply = parser->feed(static_cast<char>(data[i]));
-      if (reply) std::printf("%s\n", reply);
-    }
-    if (parser->take_mode_switch()) {
-      mode_switch_requested.store(true, std::memory_order_release);
-    }
+    if (xQueueReceive(messages,&m,portMAX_DELAY)!=pdTRUE) continue;
+    if (m.capture && (m.epoch!=current_epoch.load() || m.generation!=capture_generation.load())) continue;
+    const auto size=std::strlen(m.text);
+    if (uart_write_bytes(UART_NUM_0,m.text,size)!=static_cast<int>(size)) ++uart_errors;
   }
 }
-
-void setup_uart(PassiveParser& parser) {
-  uart_config_t cfg{};
-  cfg.baud_rate = 115200;
-  cfg.data_bits = UART_DATA_8_BITS;
-  cfg.parity = UART_PARITY_DISABLE;
-  cfg.stop_bits = UART_STOP_BITS_1;
-  cfg.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
-  uart_driver_install(UART_NUM_0, kUartBufSize, 0, 0, nullptr, 0);
-  uart_param_config(UART_NUM_0, &cfg);
-  xTaskCreate(uart_task, "diag_uart", 4096, &parser, 5, nullptr);
-}
-
-const char* switch_state_name(ModeSwitchState s) {
-  switch (s) {
-    case ModeSwitchState::Idle:          return "idle";
-    case ModeSwitchState::Cmd1Pending:   return "cmd1_pending";
-    case ModeSwitchState::Delay:         return "delay";
-    case ModeSwitchState::Cmd2Pending:   return "cmd2_pending";
-    case ModeSwitchState::WaitReconnect: return "wait_reconnect";
-    case ModeSwitchState::Done:          return "done";
-    case ModeSwitchState::Failed:        return "failed";
-  }
-  return "unknown";
-}
-
-void log_state(const Transport& t, const IdfHost& host, uint32_t epoch) {
-  const auto& iface = t.iface();
-  std::printf(
-      "{\"kind\":\"log\",\"event\":\"usb_state\",\"epoch\":%u,\"connected\":%s,"
-      "\"compat_mode\":%s,\"error\":%u",
-      static_cast<unsigned>(epoch),
-      t.connected() ? "true" : "false",
-      t.compat_mode() ? "true" : "false",
-      static_cast<unsigned>(t.error()));
-  if (host.observed_vid() || host.observed_pid()) {
-    std::printf(",\"observed_vid\":%u,\"observed_pid\":%u",
-                host.observed_vid(), host.observed_pid());
-  } else if (t.connected()) {
-    std::printf(",\"observed_vid\":%u,\"observed_pid\":%u", kVendorLogitech, iface.pid);
-  }
-  if (host.observed_bcd_device()) {
-    std::printf(",\"observed_bcd\":%u", host.observed_bcd_device());
-  }
-  if (t.connected()) {
-    std::printf(",\"interface\":%u,\"endpoint\":%u,\"packet_bytes\":%u,"
-                "\"descriptor_bytes\":%u",
-                iface.number, iface.endpoint, iface.packet_bytes,
-                iface.descriptor_bytes);
-  }
-  if (host.mode_switch_state() != ModeSwitchState::Idle) {
-    std::printf(",\"mode_switch\":\"%s\"", switch_state_name(host.mode_switch_state()));
-  }
-  std::printf("}\n");
-}
-
-void host_task(void*) { IdfHost::daemon(); }
-}  // namespace
-
-void run(const Hardware& hw, contracts::G29Report& latest) {
-  Transport transport;
-  IdfHost host(transport);
-  if (host.start() != ESP_OK) {
-    ESP_LOGE(kTag, "host start failed");
-    return;
-  }
-  if (xTaskCreate(host_task, "usb_host", 4096, nullptr, 10, nullptr) != pdPASS) {
-    ESP_LOGE(kTag, "host task failed");
-    return;
-  }
-  PassiveParser parser(transport, hw, latest);
-  setup_uart(parser);
-  uint32_t last_epoch = transport.epoch() - 1;
+void uart_rx(void*) {
+  PassiveParser parser;
+  std::uint8_t byte{};
+  std::uint32_t rejected=0;
   for (;;) {
-    const uint32_t ms = static_cast<uint32_t>(esp_timer_get_time() / 1000ULL);
-    host.step(ms);
-    if (mode_switch_requested.exchange(false, std::memory_order_acq_rel)) {
-      const bool ok = host.start_mode_switch();
-      std::printf(
-          "{\"kind\":\"log\",\"event\":\"mode_switch_request\","
-          "\"accepted\":%s,\"attempts\":%u,\"bcd_device\":\"0x%04X\","
-          "\"g29_identified\":%s}\n",
-          ok ? "true" : "false",
-          host.mode_switch_attempts(),
-          host.observed_bcd_device(),
-          transport.iface().bcd_device == kBcdDeviceG29Compat ? "true" : "false");
+    uart_event_t event{};
+    while (xQueueReceive(uart_events,&event,0)==pdTRUE) {
+      if (event.type==UART_FIFO_OVF || event.type==UART_BUFFER_FULL || event.type==UART_BREAK ||
+          event.type==UART_PARITY_ERR || event.type==UART_FRAME_ERR) {
+        ++uart_errors;
+        // Perte de transport : invalider la ligne et rejeter jusqu'au LF suivant.
+        const std::uint8_t invalid=0;
+        parser.feed({&invalid,1},now_ms());
+        uart_flush_input(UART_NUM_0);
+      }
     }
-    if (transport.epoch() != last_epoch) {
-      last_epoch = transport.epoch();
-      log_state(transport, host, last_epoch);
+    const int n=uart_read_bytes(UART_NUM_0,&byte,1,pdMS_TO_TICKS(20));
+    const auto now=now_ms();
+    if (n<0) { ++uart_errors; continue; }
+    parser.feed({&byte,n==1?1u:0u},now);
+    parser_rejects=parser.rejected();
+    if (rejected!=parser.rejected()) {
+      rejected=parser.rejected();
+      Message error;
+      std::snprintf(error.text,sizeof(error.text),"{\"kind\":\"response\",\"req_id\":null,\"status\":\"ERR\",\"code\":\"BAD_SYNTAX\",\"data\":null}\n");
+      publish(error);
     }
-    vTaskDelay(kDelay);
+    if (parser.take_stop()) { stop_requested=true; mode_switch_requested=false; xQueueReset(commands); }
+    if (parser.take_mode_switch()) mode_switch_requested=true;
+    if (auto c=parser.take_command()) {
+      if (xQueueSend(commands,&*c,0)!=pdTRUE) ++command_drops;
+    }
   }
 }
-
-}  // namespace rc::usb
-
-// L'existence du symbole d'entrée ESP-IDF reste vérifiée en CI.
-extern "C" void app_main() {
-  static rc::usb::Hardware hw;
-  static rc::usb::contracts::G29Report latest;
-  rc::usb::run(hw, latest);
+void library_task(void*) {
+  for (;;) {
+    std::uint32_t flags=0;
+    const auto e=usb_host_lib_handle_events(portMAX_DELAY,&flags);
+    if (e!=ESP_OK && e!=ESP_ERR_TIMEOUT) {
+      library_failed=true;
+      vTaskSuspend(nullptr); // pas de boucle d'erreur ni de réouverture automatique
+    }
+  }
 }
+void client_task(void*) {
+  ESP_ERROR_CHECK(host.start());
+  Message m;
+  std::uint32_t previous_epoch=0;
+  bool was_capturing=false;
+  for (;;) {
+    const auto now=now_ms();
+    if (library_failed.exchange(false)) host.abort();
+    host.step(now);
+    current_epoch=transport.epoch();
+    if (previous_epoch!=transport.epoch()) {
+      previous_epoch=transport.epoch(); ++capture_generation;
+      std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"usb_state\",\"epoch\":%lu,\"connected\":%s,\"error\":%u,\"observed_vid\":%u,\"observed_pid\":%u,\"observed_bcd\":%u}\n",
+        static_cast<unsigned long>(transport.epoch()),transport.connected()?"true":"false",static_cast<unsigned>(transport.error()),host.observed_vid(),host.observed_pid(),host.observed_bcd_device());
+      m.capture=false; publish(m);
+    }
+    if (stop_requested.exchange(false)) {
+      mode_switch_requested=false; diagnostic.stop(transport); xQueueReset(commands); ++capture_generation;
+      std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"response\",\"req_id\":null,\"status\":\"OK\",\"code\":\"OK\",\"data\":{\"ffb_allowed\":false,\"capture_stopped\":true}}\n");
+      m.capture=false; publish(m);
+    }
+    contracts::ConsoleCommand command{};
+    if (xQueueReceive(commands,&command,0)==pdTRUE) {
+      const bool capture_before=transport.capturing();
+      diagnostic.handle(command,transport,now,m.text,sizeof(m.text),host.mode_switch_state(),host.observed_bcd_device(),host.mode_switch_attempts());
+      m.capture=false; publish(m);
+      if (command.verb==contracts::ConsoleVerb::Version) {
+        char digest[65]; hex(esp_app_get_description()->app_elf_sha256,32,digest);
+        std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"usb_build\",\"idf\":\"%u.%u.%u\",\"elf_sha256\":\"%s\",\"reset_reason\":%u}\n",
+          ESP_IDF_VERSION_MAJOR,ESP_IDF_VERSION_MINOR,ESP_IDF_VERSION_PATCH,digest,static_cast<unsigned>(esp_reset_reason()));
+        publish(m);
+      }
+      if (command.verb==contracts::ConsoleVerb::Health) {
+        std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"usb_console_health\",\"tx_dropped\":%lu,\"commands_dropped\":%lu,\"parser_rejected\":%lu,\"uart_errors\":%lu,\"heap_internal\":%u,\"stack_free\":%u}\n",
+          static_cast<unsigned long>(tx_drops.load()),static_cast<unsigned long>(command_drops.load()),
+          static_cast<unsigned long>(parser_rejects.load()),static_cast<unsigned long>(uart_errors.load()),
+          static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+        publish(m);
+      }
+      if (command.verb==contracts::ConsoleVerb::ServiceExit ||
+          (command.verb==contracts::ConsoleVerb::Capture && transport.capturing() && !capture_before)) ++capture_generation;
+    }
+    if (mode_switch_requested.exchange(false)) {
+      const bool identified=host.observed_vid()==0x046d && host.observed_pid()==0xc294 && host.observed_bcd_device()==0x1350;
+      const bool ok=diagnostic.service() && identified && host.start_mode_switch();
+      std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"mode_switch_request\",\"accepted\":%s,\"attempts\":%u,\"bcd_device\":\"0x%04x\",\"g29_identified\":%s}\n",ok?"true":"false",host.mode_switch_attempts(),static_cast<unsigned>(host.observed_bcd_device()),identified?"true":"false");
+      m.capture=false; publish(m);
+    }
+    Report r;
+    if (transport.take_capture(r)) {
+      char raw[kReportBytes*2+1]; hex(r.bytes.data(),r.size,raw);
+      std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"usb_report\",\"epoch\":%lu,\"local_ms\":%lu,\"size\":%u,\"raw_hex\":\"%s\"}\n",
+        static_cast<unsigned long>(r.epoch),static_cast<unsigned long>(r.local_ms),static_cast<unsigned>(r.size),raw);
+      m.capture=true; m.epoch=r.epoch; m.generation=capture_generation; publish(m);
+    }
+    if (was_capturing && !transport.capturing()) {
+      m.capture=false;
+      std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"usb_capture_end\",\"epoch\":%lu,\"capture_dropped\":%lu,\"tx_dropped_total\":%lu,\"sample_limit_reached\":%s}\n",
+        static_cast<unsigned long>(transport.epoch()),static_cast<unsigned long>(transport.dropped()),static_cast<unsigned long>(tx_drops.load()),transport.capture_limit_reached()?"true":"false");
+      publish(m);
+    }
+    was_capturing=transport.capturing();
+    vTaskDelay(1);
+  }
+}
+} // namespace
+void start_passive_host() {
+  // UART0 43/44 via pont USB-UART ; ni USB Serial/JTAG natif ni UART CYD 17/18.
+  // Pas d'initialisation radio, FFB, GPIO VBUS, mux ou BOOST.
+  esp_log_level_set("*",ESP_LOG_NONE);
+  uart_config_t uart{};
+  uart.baud_rate=115200; uart.data_bits=UART_DATA_8_BITS; uart.parity=UART_PARITY_DISABLE;
+  uart.stop_bits=UART_STOP_BITS_1; uart.flow_ctrl=UART_HW_FLOWCTRL_DISABLE; uart.source_clk=UART_SCLK_DEFAULT;
+  ESP_ERROR_CHECK(uart_param_config(UART_NUM_0,&uart));
+  ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0,2048,0,kQueueSize,&uart_events,0));
+  commands=xQueueCreate(kQueueSize,sizeof(contracts::ConsoleCommand));
+  messages=xQueueCreate(4,sizeof(Message));
+  ESP_ERROR_CHECK(commands && messages ? ESP_OK : ESP_ERR_NO_MEM);
+  usb_host_config_t config{}; config.skip_phy_setup=false; config.intr_flags=ESP_INTR_FLAG_LEVEL1;
+  ESP_ERROR_CHECK(usb_host_install(&config));
+  ESP_ERROR_CHECK(xTaskCreate(library_task,"usb_library",4096,nullptr,5,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+  ESP_ERROR_CHECK(xTaskCreate(uart_tx,"usb_diag_tx",4096,nullptr,1,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+  ESP_ERROR_CHECK(xTaskCreate(uart_rx,"usb_diag_rx",4096,nullptr,4,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+  ESP_ERROR_CHECK(xTaskCreate(client_task,"usb_client",12288,nullptr,4,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+}
+} // namespace rc::usb
