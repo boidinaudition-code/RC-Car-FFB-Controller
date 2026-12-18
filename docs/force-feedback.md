@@ -1,5 +1,8 @@
 # Modèle de retour de force FFB v1.0 — MVP
 
+**Migration G27 (18/12/2026) :** le G27 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G27. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 Spécification de conception compatible [contrats v4](contracts.md), [matrice de sécurité](safety-matrix.md) et [registre](../config/parameters.json), section ffb_model. Paramètres techniques non éditables depuis le CYD. Le modèle synthétise une sensation, pas une mesure de couple, vitesse, adhérence ou sous-virage. Aucun effet ne pilote le servo. Les résultats synthétiques ci-dessous ne prouvent ni stabilité mécanique du DFGT, ni latence physique, ni qualité du ressenti. DEV-02/09/10/22 revoient la référence, DEV-08/21 qualifient le matériel avant roulage.
 
 ## 1. Chaîne et cadences
