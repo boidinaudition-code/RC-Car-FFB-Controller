@@ -1,19 +1,23 @@
 # RC-Car-FFB-Controller
 
-Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech Driving Force GT et ses deux pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
+Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G27 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
 **Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.6 GM3 (prototype sur platine V0.4) + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
 
+## Migration G27 — décision du 18/12/2026
+
+Le G27 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, le firmware station-dfgt, les mappings et la CAO V0.7 sont historiques et non qualifiés pour le G27. Aucun ARM ni FFB actif avant qualification G27. Architecture radio et CYD inchangée.
+
 ## Architecture retenue
 
-- Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et DFGT Control restent des références ; pilote natif DFGT à valider.
-- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du DFGT, dans un boîtier imprimé 3D V0.7 sur support U fixe à deux appuis sur le capot immobile, retenu mécaniquement. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
+- Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et DFGT Control restent des références ; pilote natif G27 à adapter et qualifier.
+- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du G27, dans un boîtier imprimé 3D V0.7 sur support U fixe à deux appuis sur le capot immobile, retenu mécaniquement. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
 - Liaison locale bidirectionnelle ESP-NOW, avec arrêt sur perte de liaison. Vidéo indépendante, pas de flux vidéo sur ESP-NOW.
 - Volant et pédales conservés intacts, alimentation Logitech d'origine. Le gyro ne commande pas automatiquement le servo : il mesure le mouvement du châssis pour synthétiser le couple du volant.
 
 ```mermaid
 flowchart LR
-  P[Pédales] --> W[Logitech DFGT]
+  P[Pédales] --> W[Logitech G27]
   W <-->|USB HID et FFB| H[ESP32-S3 N16R8 USB Host]
   H <-->|UART 3,3 V| D[CYD tableau de bord]
   H <-->|ESP-NOW commandes et télémétrie| C[ESP32-S3 N16R8 Rustler]
@@ -66,13 +70,15 @@ flowchart LR
 
 ## Approvisionnement — v0.6
 
+G27 retenu ; prix et réception non confirmés.
+
 **[BOM](hardware/BOM.csv) · [Guide d'achat](hardware/SHOPPING.md) · [Profil matériel](hardware/BOARD_PROFILE.md)**
 
 | Composant | Statut |
 |---|---|
 | ESP32-S3 N16R8 double USB-C, type DevKitC-1 | Lot commandé, 2 cartes affectées au projet |
 | CYD ESP32-2432S028 et adaptateur USB-C OTG vers USB-A femelle | Possédés |
-| Traxxas Rustler 4X4 (6723 d'après éclatés), DFGT et Avatar Moonlight | Possédés |
+| Traxxas Rustler 4X4 (6723 d'après éclatés), Avatar Moonlight | Possédés |
 | Batterie traction NiMH 6 cellules 7,2 V | Confirmée |
 | Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm), achat non confirmé |
 | Module buck MP1584EN LYMISPIYA, réglé 5 V | Retenu par le propriétaire ; [recherche Amazon](https://www.amazon.fr/s?k=LYMISPIYA+MP1584EN+10), lot de 10 affiché à 8,99 € sur la capture |
@@ -92,7 +98,7 @@ Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dash
 
 ## CAO mécanique — V0.7
 
-**V0.7 — conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
+**V0.7 — historique DFGT, montage G27 non validé ; conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
 
 Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
 
