@@ -1,0 +1,10 @@
+idf_component_register(
+  SRCS
+    "src/station_core.cpp"
+  INCLUDE_DIRS
+    "include"
+  REQUIRES
+    contracts
+    g29_input
+    usb_transport
+)

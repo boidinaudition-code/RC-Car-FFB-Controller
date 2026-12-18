@@ -7,5 +7,4 @@ cmake_minimum_required(VERSION 3.16)
 
 # Interface library via idf_component_register for ESP-IDF compatibility.
 idf_component_register(
-    INCLUDE_DIRS "include"
-    REQUIRES g27_raw)
+    INCLUDE_DIRS "include" "../g27_raw/include")

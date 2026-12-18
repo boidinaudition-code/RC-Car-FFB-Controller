@@ -105,4 +105,12 @@ target_include_directories(cyd_ui_test PRIVATE ../../components/cyd_ui/include .
 target_compile_options(cyd_ui_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME cyd_ui COMMAND cyd_ui_test)
 
+# CYD UART v5 link tests (native)
+add_executable(uart_link_test uart_link_test.cpp
+    ../../firmware/dashboard-cyd/main/uart_link.cpp
+    ../../components/wire/codec.cpp)
+target_include_directories(uart_link_test PRIVATE ../../firmware/dashboard-cyd/main ../../components/cyd_ui/include ../../components/wire/include ../../components/contracts/include)
+target_compile_options(uart_link_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME uart_link COMMAND uart_link_test)
+
 add_subdirectory(usb_ffb_writer)

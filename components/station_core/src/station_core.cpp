@@ -1,0 +1,622 @@
+#include "station_core/station_core.hpp"
+
+#include "usb_diagnostic.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace rc::station {
+namespace {
+
+using namespace rc::contracts;
+
+const ParamMeta* find_meta(ParamId id) {
+  for (const auto& m : kParamTable) {
+    if (m.id == id) return &m;
+  }
+  return nullptr;
+}
+
+std::size_t param_index(ParamId id) {
+  return static_cast<std::size_t>(id);
+}
+
+std::uint16_t crc16_ccitt(const std::uint8_t* data, std::size_t len) {
+  std::uint16_t crc = 0xFFFFu;
+  for (std::size_t i = 0; i < len; ++i) {
+    crc ^= static_cast<std::uint16_t>(data[i]) << 8;
+    for (int b = 0; b < 8; ++b) {
+      crc = (crc & 0x8000u) ? static_cast<std::uint16_t>((crc << 1) ^ 0x1021u)
+                            : static_cast<std::uint16_t>(crc << 1);
+    }
+  }
+  return crc;
+}
+
+int popcount_u32(std::uint32_t v) {
+  int c = 0;
+  while (v != 0) {
+    c += static_cast<int>(v & 1u);
+    v >>= 1;
+  }
+  return c;
+}
+
+} // namespace
+
+void ButtonTracker::invalidate() {
+  blocked_until_release_ |= prev_buttons_;
+  prev_buttons_ = 0;
+  for (auto& d : dpad_) {
+    d = DpadRepeatState{};
+  }
+  for (auto& t : press_ms_) {
+    t = 0;
+  }
+}
+
+bool ButtonTracker::step_dpad(DpadRepeatState& st, bool level, std::uint32_t now_ms) {
+  bool trigger = false;
+  if (level && !st.prev) {
+    st.pressed_at_ms = now_ms;
+    st.last_repeat_ms = now_ms;
+    trigger = true;
+  } else if (level && st.prev) {
+    if (now_ms - st.pressed_at_ms >= kRepeatDelayMs &&
+        now_ms - st.last_repeat_ms >= kRepeatIntervalMs) {
+      st.last_repeat_ms = now_ms;
+      trigger = true;
+    }
+  }
+  st.prev = level;
+  return trigger;
+}
+
+ButtonEvents ButtonTracker::update(std::uint32_t now_ms, std::uint32_t usb_epoch, bool input_valid,
+                                   const rc::g29_input::G29ButtonEvents& dpad,
+                                   std::uint32_t buttons_25bit) {
+  ButtonEvents ev{};
+  const std::uint32_t masked = buttons_25bit & 0x01FFFFFFu;
+
+  if (!input_valid) {
+    if (initialized_) {
+      invalidate();
+      ev.invalidated = true;
+    }
+    return ev;
+  }
+
+  if (!initialized_ || usb_epoch != last_epoch_) {
+    initialized_ = true;
+    last_epoch_ = usb_epoch;
+    // Tout bouton deja presse a la connexion doit etre relache avant d'emettre un front.
+    blocked_until_release_ = masked;
+    prev_buttons_ = 0;
+    for (auto& d : dpad_) d = DpadRepeatState{};
+    for (auto& t : press_ms_) t = 0;
+    ev.invalidated = true;
+    return ev;
+  }
+
+  // Debloquer les boutons relaches
+  blocked_until_release_ &= masked;
+  const std::uint32_t effective = masked & ~blocked_until_release_;
+
+  ev.raw_pressed_edges = effective & ~prev_buttons_;
+  ev.raw_released_edges = prev_buttons_ & ~effective;
+  ev.raw_held = effective;
+  ev.combo_active = popcount_u32(effective) >= 2;
+
+  for (int i = 0; i < 25; ++i) {
+    const std::uint32_t bit = (1u << i);
+    if (ev.raw_pressed_edges & bit) {
+      press_ms_[i] = now_ms;
+    }
+    if (effective & bit) {
+      ev.held_duration_ms[i] = now_ms - press_ms_[i];
+    } else {
+      press_ms_[i] = 0;
+    }
+  }
+
+  prev_buttons_ = effective;
+
+  ev.dpad_up_nav = step_dpad(dpad_[0], dpad.dpad_up, now_ms);
+  ev.dpad_down_nav = step_dpad(dpad_[1], dpad.dpad_down, now_ms);
+  ev.dpad_left_nav = step_dpad(dpad_[2], dpad.dpad_left, now_ms);
+  ev.dpad_right_nav = step_dpad(dpad_[3], dpad.dpad_right, now_ms);
+  return ev;
+}
+
+ParamStore::ParamStore() {
+  for (const auto& m : kParamTable) {
+    values_[param_index(m.id)] = m.default_value;
+  }
+}
+
+std::int32_t ParamStore::get(ParamId id) const {
+  const auto idx = param_index(id);
+  if (idx >= values_.size()) return 0;
+  return values_[idx];
+}
+
+bool ParamStore::begin_edit(ParamId id) {
+  const auto* m = find_meta(id);
+  if (!m) return false;
+  editing_param_ = id;
+  candidate_ = get(id);
+  return true;
+}
+
+bool ParamStore::adjust_candidate(int delta_steps) {
+  const auto* m = find_meta(editing_param_);
+  if (!m) return false;
+  std::int32_t next = candidate_ + static_cast<std::int32_t>(delta_steps) * m->step;
+  next = std::clamp(next, m->min_value, m->max_value);
+  if (next == candidate_) return false;
+  candidate_ = next;
+  return true;
+}
+
+bool ParamStore::commit_edit() {
+  const auto* m = find_meta(editing_param_);
+  if (!m) return false;
+  const std::int32_t clamped = std::clamp(candidate_, m->min_value, m->max_value);
+  const auto idx = param_index(editing_param_);
+  if (values_[idx] != clamped) {
+    values_[idx] = clamped;
+    ++param_revision_;
+  }
+  editing_param_ = ParamId::None;
+  candidate_ = 0;
+  return true;
+}
+
+void ParamStore::cancel_edit() {
+  editing_param_ = ParamId::None;
+  candidate_ = 0;
+}
+
+StationApp::StationApp(std::uint64_t station_boot, std::uint64_t cyd_epoch)
+    : station_boot_(station_boot), cyd_epoch_(cyd_epoch) {}
+
+std::uint8_t StationApp::max_selection_for_page(std::uint8_t page) const {
+  return (page == 2) ? 5 : 4;
+}
+
+std::optional<ParamId> StationApp::param_for_selection(std::uint8_t page, std::uint8_t sel) const {
+  if (page == 2) {
+    switch (sel) {
+      case 0: return ParamId::GainPct;
+      case 1: return ParamId::ProfileId;
+      case 2: return ParamId::AccelLimitPct;
+      case 3: return ParamId::BrightnessPct;
+      case 4: return ParamId::SteeringExpoPct;
+      case 5: return ParamId::AccelProgressPct;
+      default: return std::nullopt;
+    }
+  }
+  if (page == 3) {
+    switch (sel) {
+      case 0: return ParamId::CenterPct;
+      case 1: return ParamId::DampingPct;
+      case 2: return ParamId::LateralPct;
+      case 3: return ParamId::YawPct;
+      case 4: return ParamId::RoadPct;
+      default: return std::nullopt;
+    }
+  }
+  return std::nullopt;
+}
+
+bool StationApp::action_pressed(const ButtonEvents& ev, LogicalAction action) const {
+  std::uint8_t bit = kUnmappedBit;
+  switch (action) {
+    case LogicalAction::Validate: bit = button_map_.validate_bit; break;
+    case LogicalAction::Cancel: bit = button_map_.cancel_bit; break;
+    case LogicalAction::Home: bit = button_map_.home_bit; break;
+    case LogicalAction::FfbOff: bit = button_map_.ffb_off_bit; break;
+    case LogicalAction::Disarm: bit = button_map_.disarm_bit; break;
+    case LogicalAction::ArmHold: bit = button_map_.arm_hold_bit; break;
+    case LogicalAction::Stop: bit = button_map_.stop_bit; break;
+    case LogicalAction::DegradedToggle: bit = button_map_.degraded_bit; break;
+  }
+  if (bit >= 25) return false;
+  return (ev.raw_pressed_edges & (1u << bit)) != 0;
+}
+
+void StationApp::handle_navigation(const ButtonEvents& ev) {
+  if (ev.invalidated) {
+    if (ui_mode_ == 1) {
+      params_.cancel_edit();
+      ui_mode_ = 0;
+    }
+    return;
+  }
+
+  if (action_pressed(ev, LogicalAction::Home)) {
+    if (ui_mode_ == 1) {
+      params_.cancel_edit();
+      ui_mode_ = 0;
+    }
+    page_ = 1;
+    selection_ = 0;
+    return;
+  }
+
+  if (ui_mode_ == 1) {
+    if (action_pressed(ev, LogicalAction::Cancel)) {
+      params_.cancel_edit();
+      ui_mode_ = 0;
+      return;
+    }
+    if (action_pressed(ev, LogicalAction::Validate)) {
+      params_.commit_edit();
+      ui_mode_ = 0;
+      return;
+    }
+    if (ev.dpad_up_nav || ev.dpad_right_nav) {
+      params_.adjust_candidate(+1);
+    } else if (ev.dpad_down_nav || ev.dpad_left_nav) {
+      params_.adjust_candidate(-1);
+    }
+    return;
+  }
+
+  if (action_pressed(ev, LogicalAction::Cancel) && page_ != 1) {
+    page_ = 1;
+    selection_ = 0;
+    return;
+  }
+
+  if (ev.dpad_left_nav) {
+    page_ = (page_ <= 1) ? 5 : static_cast<std::uint8_t>(page_ - 1);
+    selection_ = 0;
+    return;
+  }
+  if (ev.dpad_right_nav) {
+    page_ = (page_ >= 5) ? 1 : static_cast<std::uint8_t>(page_ + 1);
+    selection_ = 0;
+    return;
+  }
+
+  const std::uint8_t max_sel = max_selection_for_page(page_);
+  if (ev.dpad_up_nav && selection_ > 0) {
+    --selection_;
+  } else if (ev.dpad_down_nav && selection_ < max_sel) {
+    ++selection_;
+  }
+
+  if (action_pressed(ev, LogicalAction::Validate)) {
+    if (page_ == 1) {
+      page_ = 2;
+      selection_ = 0;
+    } else if (auto pid = param_for_selection(page_, selection_)) {
+      if (params_.begin_edit(*pid)) {
+        ui_mode_ = 1;
+      }
+    }
+  }
+}
+
+void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap) {
+  const bool native_ready =
+      (usb_snap.state == rc::usb::UsbHostState::NativeReady) && usb_snap.interface_claimed;
+
+  if (qual_.usb_native_ready && !native_ready) {
+    ++stats_.usb_disconnects;
+  }
+  if (usb_snap.usb_epoch != last_usb_epoch_) {
+    if (last_usb_epoch_ != 0) ++stats_.usb_epoch_changes;
+    last_usb_epoch_ = usb_snap.usb_epoch;
+    last_report_seq_ = 0;
+    last_report_local_ms_ = 0;
+    decoded_ = rc::g29_input::G29DecodedReport{};
+    last_report_crc_ = 0;
+    last_report_len_ = 0;
+  }
+
+  qual_.usb_native_ready = native_ready;
+
+  if (native_ready && usb_snap.last_report_valid && usb_snap.last_report_bytes.size() == 12) {
+    if (usb_snap.report_seq != last_report_seq_) {
+      last_report_seq_ = usb_snap.report_seq;
+      last_report_local_ms_ = now_ms;
+      // La direction reste explicitement non qualifiee tant que 24 V non qualifie.
+      decoded_ = rc::g29_input::decode_report_12(usb_snap.last_report_bytes.data(),
+                                                 usb_snap.last_report_bytes.size(), false);
+      last_report_len_ = static_cast<std::uint8_t>(usb_snap.last_report_bytes.size());
+      last_report_crc_ = crc16_ccitt(usb_snap.last_report_bytes.data(),
+                                     usb_snap.last_report_bytes.size());
+    }
+  } else if (!native_ready) {
+    decoded_ = rc::g29_input::G29DecodedReport{};
+    last_report_len_ = 0;
+    last_report_crc_ = 0;
+  }
+
+  // Le G29 peut suspendre les rapports HID au repos ; une donnee est fraiche si recue recemment
+  // et l'etat USB reste toujours pilote par usb_native_ready.
+  qual_.report_fresh = native_ready && decoded_.valid && (last_report_local_ms_ != 0) &&
+                       (now_ms - last_report_local_ms_ < kReportStaleMs);
+  qual_.pedals_qualified = native_ready && decoded_.valid && pedal_map_.confirmed;
+  qual_.steering_qualified = false;
+  qual_.buttons_qualified =
+      (button_map_.validate_bit < 25) && (button_map_.cancel_bit < 25) &&
+      (button_map_.home_bit < 25);
+
+  last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, native_ready && decoded_.valid,
+                                         decoded_.events, decoded_.buttons_25bit);
+  handle_navigation(last_btn_events_);
+}
+
+bool StationApp::on_ui_status(const UiStatus& ui, std::uint64_t station_boot,
+                              std::uint64_t cyd_epoch, std::uint32_t now_ms) {
+  if (station_boot != station_boot_ || cyd_epoch != cyd_epoch_) {
+    return false;
+  }
+  last_ui_status_ = ui;
+  last_ui_status_ms_ = now_ms;
+  has_ui_status_ = true;
+  ++stats_.ui_status_rx;
+  return true;
+}
+
+bool StationApp::cyd_ok(std::uint32_t now_ms) const {
+  return has_ui_status_ && (now_ms - last_ui_status_ms_ < kCydTimeoutMs) &&
+         ((last_ui_status_.flags & (1u << 1)) != 0);
+}
+
+bool StationApp::should_emit_snapshot(std::uint32_t now_ms) const {
+  return !has_sent_snapshot_ || (now_ms - last_snapshot_tx_ms_ >= kSnapshotPeriodMs);
+}
+
+void StationApp::mark_snapshot_sent(std::uint32_t now_ms) {
+  has_sent_snapshot_ = true;
+  last_snapshot_tx_ms_ = now_ms;
+  ++stats_.snapshots_sent;
+}
+
+bool StationApp::should_emit_diag(std::uint32_t now_ms) const {
+  if (page_ != 5) return false;
+  return !has_sent_diag_ || (now_ms - last_diag_tx_ms_ >= kDiagPeriodMs);
+}
+
+void StationApp::mark_diag_sent(std::uint32_t now_ms) {
+  has_sent_diag_ = true;
+  last_diag_tx_ms_ = now_ms;
+  ++stats_.diags_sent;
+}
+
+Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
+  Snapshot s{};
+  // Securite V1 : jamais ARMED, jamais ARM_PENDING, jamais FFB/radio/actionneur.
+  s.local_state = State::Disarmed;
+  s.car_state = State::Unknown;
+  s.car_fault = 0;
+  s.page = page_;
+  s.selection = selection_;
+  s.ui_mode = ui_mode_;
+  s.subpage = subpage_;
+  s.edit_param = (ui_mode_ == 1) ? static_cast<std::uint16_t>(params_.editing_param()) : 0;
+  s.candidate = (ui_mode_ == 1) ? params_.candidate() : 0;
+  s.param_revision = params_.param_revision();
+  s.saved_revision = params_.saved_revision();
+
+  s.gain_pct = static_cast<std::uint8_t>(params_.get(ParamId::GainPct));
+  s.profile_id = static_cast<std::uint8_t>(params_.get(ParamId::ProfileId));
+  s.accel_limit_pct = static_cast<std::uint8_t>(params_.get(ParamId::AccelLimitPct));
+  s.brightness_pct = static_cast<std::uint8_t>(params_.get(ParamId::BrightnessPct));
+  s.center_pct = static_cast<std::uint8_t>(params_.get(ParamId::CenterPct));
+  s.damping_pct = static_cast<std::uint8_t>(params_.get(ParamId::DampingPct));
+  s.lateral_pct = static_cast<std::uint8_t>(params_.get(ParamId::LateralPct));
+  s.yaw_pct = static_cast<std::uint8_t>(params_.get(ParamId::YawPct));
+  s.road_pct = static_cast<std::uint8_t>(params_.get(ParamId::RoadPct));
+  s.wheel_range_deg = static_cast<std::uint16_t>(params_.get(ParamId::WheelRangeDeg));
+  s.steering_expo_pct = static_cast<std::uint8_t>(params_.get(ParamId::SteeringExpoPct));
+  s.accel_progress_pct = static_cast<std::uint8_t>(params_.get(ParamId::AccelProgressPct));
+  s.ffb_preference = static_cast<std::uint8_t>(params_.get(ParamId::FfbPreference));
+
+  std::uint16_t flags = (1u << 6) | (1u << 10) | (1u << 11); // CONFIG_OK | BENCH | FFB_LOCKED
+  if (qual_.usb_native_ready) flags |= (1u << 0);            // USB_OK
+  if (cyd_ok(now_ms)) flags |= (1u << 5);                    // CYD_OK
+  if (params_.is_dirty()) flags |= (1u << 8);                // DIRTY
+  s.flags = flags;
+
+  auto channel_permille = [&](std::uint8_t ch) -> std::uint16_t {
+    switch (ch) {
+      case 0: return decoded_.pedal_ch0_permille;
+      case 1: return decoded_.pedal_ch1_permille;
+      case 2: return decoded_.pedal_ch2_permille;
+      default: return 0;
+    }
+  };
+
+  if (qual_.pedals_qualified) {
+    s.validity = (1u << 1); // INPUT_AXES
+    s.steering = 0;         // Direction non qualifiee sans 24 V
+    s.accel = channel_permille(pedal_map_.accel_channel);
+    s.brake = channel_permille(pedal_map_.brake_channel);
+  } else {
+    s.validity = 0;
+    s.steering = 0;
+    s.accel = 0;
+    s.brake = 0;
+  }
+
+  s.ffb_cap_permille = 0;
+  s.ffb_permille = 0;
+  return s;
+}
+
+Diag StationApp::build_diag(std::uint32_t snapshot_seq) const {
+  Diag d{};
+  d.snapshot_seq = (snapshot_seq == 0) ? 1u : snapshot_seq;
+  d.station_version = 0x01000000u;
+  d.diag_validity = (1u << 2); // station_version
+  if (qual_.usb_native_ready && decoded_.valid) {
+    d.diag_validity |= (1u << 0) | (1u << 1) | (1u << 5); // buttons | raw_axes | report_meta
+    d.buttons = decoded_.buttons_25bit;
+    d.raw_steering = static_cast<std::int32_t>(decoded_.raw_steering_le16);
+    d.raw_accel = static_cast<std::int32_t>(decoded_.raw_pedal_ch0);
+    d.raw_brake = static_cast<std::int32_t>(decoded_.raw_pedal_ch1);
+    d.raw_report_id = 0;
+    d.raw_report_len = last_report_len_;
+    d.raw_report_crc = last_report_crc_;
+  }
+  return d;
+}
+
+bool StationApp::confirm_pedal_map(std::uint8_t accel_ch, std::uint8_t brake_ch,
+                                   std::uint8_t clutch_ch) {
+  if (accel_ch > 2 || brake_ch > 2 || clutch_ch > 2) return false;
+  if (accel_ch == brake_ch || accel_ch == clutch_ch || brake_ch == clutch_ch) return false;
+  pedal_map_.confirmed = true;
+  pedal_map_.accel_channel = accel_ch;
+  pedal_map_.brake_channel = brake_ch;
+  pedal_map_.clutch_channel = clutch_ch;
+  return true;
+}
+
+void StationApp::clear_pedal_map() { pedal_map_.confirmed = false; }
+
+bool StationApp::set_button_bit(LogicalAction action, std::uint8_t bit) {
+  if (bit >= 25 && bit != kUnmappedBit) return false;
+  switch (action) {
+    case LogicalAction::Validate: button_map_.validate_bit = bit; return true;
+    case LogicalAction::Cancel: button_map_.cancel_bit = bit; return true;
+    case LogicalAction::Home: button_map_.home_bit = bit; return true;
+    case LogicalAction::FfbOff: button_map_.ffb_off_bit = bit; return true;
+    case LogicalAction::Disarm: button_map_.disarm_bit = bit; return true;
+    case LogicalAction::ArmHold: button_map_.arm_hold_bit = bit; return true;
+    case LogicalAction::Stop: button_map_.stop_bit = bit; return true;
+    case LogicalAction::DegradedToggle: button_map_.degraded_bit = bit; return true;
+  }
+  return false;
+}
+
+void StationApp::clear_button_map() { button_map_ = ButtonMapConfig{}; }
+
+std::string StationApp::handle_console_command(const char* line,
+                                               const rc::usb::UsbRuntimeSnapshot& usb_snap,
+                                               bool* out_request_mode_switch) {
+  if (out_request_mode_switch) *out_request_mode_switch = false;
+  if (!line || !*line) return {};
+
+  if (std::strcmp(line, "help") == 0) {
+    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>";
+  }
+  if (std::strcmp(line, "status") == 0 || std::strcmp(line, "diag") == 0 ||
+      std::strcmp(line, "usb") == 0 || std::strcmp(line, "g29") == 0) {
+    return rc::usb::format_diagnostic_json(usb_snap);
+  }
+  if (std::strcmp(line, "capture") == 0 || std::strcmp(line, "report") == 0) {
+    if (usb_snap.last_report_valid) {
+      return rc::usb::format_raw_report_json(usb_snap.last_report_bytes, usb_snap.report_seq,
+                                             usb_snap.last_report_ms);
+    }
+    return "{\"report_valid\":false}";
+  }
+  if (std::strcmp(line, "switch_mode") == 0) {
+    if (out_request_mode_switch) *out_request_mode_switch = true;
+    return "{\"cmd\":\"switch_mode\",\"queued\":true}";
+  }
+  if (std::strcmp(line, "desc") == 0) {
+    char buf[192];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"vid\":\"%04X\",\"pid\":\"%04X\",\"bcd\":\"%04X\",\"if0\":%s,\"in_ep\":\"0x%02X\",\"out_ep\":\"0x%02X\",\"in_mps\":%u}",
+                  usb_snap.device.vid, usb_snap.device.pid, usb_snap.device.bcd_device,
+                  usb_snap.device.has_interface_0 ? "true" : "false",
+                  usb_snap.device.in_ep, usb_snap.device.out_ep, usb_snap.device.in_mps);
+    return buf;
+  }
+  if (std::strcmp(line, "decoded") == 0) {
+    char buf[256];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"valid\":%s,\"dpad\":%u,\"buttons\":\"0x%07lX\",\"steer_raw\":%u,\"steer_qual\":%s,\"pedals_raw\":[%u,%u,%u],\"pedals_permille\":[%u,%u,%u]}",
+                  decoded_.valid ? "true" : "false", decoded_.dpad_nibble,
+                  static_cast<unsigned long>(decoded_.buttons_25bit), decoded_.raw_steering_le16,
+                  qual_.steering_qualified ? "true" : "false", decoded_.raw_pedal_ch0,
+                  decoded_.raw_pedal_ch1, decoded_.raw_pedal_ch2, decoded_.pedal_ch0_permille,
+                  decoded_.pedal_ch1_permille, decoded_.pedal_ch2_permille);
+    return buf;
+  }
+  if (std::strcmp(line, "validity") == 0) {
+    char buf[192];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"usb_native\":%s,\"report_fresh\":%s,\"pedals_qual\":%s,\"steer_qual\":%s,\"buttons_qual\":%s,\"bench_only\":true}",
+                  qual_.usb_native_ready ? "true" : "false",
+                  qual_.report_fresh ? "true" : "false",
+                  qual_.pedals_qualified ? "true" : "false",
+                  qual_.steering_qualified ? "true" : "false",
+                  qual_.buttons_qualified ? "true" : "false");
+    return buf;
+  }
+  if (std::strcmp(line, "buttons") == 0) {
+    char buf[160];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"held\":\"0x%07lX\",\"blocked\":\"0x%07lX\",\"dpad\":%u}",
+                  static_cast<unsigned long>(btn_tracker_.held_mask()),
+                  static_cast<unsigned long>(btn_tracker_.blocked_until_release_mask()),
+                  decoded_.dpad_nibble);
+    return buf;
+  }
+  if (std::strcmp(line, "cyd") == 0) {
+    char buf[128];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"page\":%u,\"selection\":%u,\"ui_mode\":%u,\"ui_status_rx\":%lu}",
+                  page_, selection_, ui_mode_, static_cast<unsigned long>(stats_.ui_status_rx));
+    return buf;
+  }
+  if (std::strcmp(line, "uart") == 0 || std::strcmp(line, "stats") == 0) {
+    char buf[192];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"snapshots\":%lu,\"diags\":%lu,\"ui_rx\":%lu,\"tx_err\":%lu,\"rx_err\":%lu,\"usb_disc\":%lu,\"usb_epochs\":%lu}",
+                  static_cast<unsigned long>(stats_.snapshots_sent),
+                  static_cast<unsigned long>(stats_.diags_sent),
+                  static_cast<unsigned long>(stats_.ui_status_rx),
+                  static_cast<unsigned long>(stats_.uart_tx_errors),
+                  static_cast<unsigned long>(stats_.uart_rx_errors),
+                  static_cast<unsigned long>(stats_.usb_disconnects),
+                  static_cast<unsigned long>(stats_.usb_epoch_changes));
+    return buf;
+  }
+  if (std::strcmp(line, "pedal_clear") == 0) {
+    clear_pedal_map();
+    return "{\"cmd\":\"pedal_clear\",\"ok\":true}";
+  }
+  if (std::strncmp(line, "pedal_map ", 10) == 0) {
+    unsigned a = 0, b = 1, c = 2;
+    const int n = std::sscanf(line + 10, "%u %u %u", &a, &b, &c);
+    const bool ok = (n >= 2) && confirm_pedal_map(static_cast<std::uint8_t>(a),
+                                                   static_cast<std::uint8_t>(b),
+                                                   static_cast<std::uint8_t>(c));
+    return ok ? "{\"cmd\":\"pedal_map\",\"ok\":true}" : "{\"cmd\":\"pedal_map\",\"ok\":false}";
+  }
+  if (std::strncmp(line, "btn_map ", 8) == 0) {
+    char act[24]{};
+    unsigned bit = 255;
+    if (std::sscanf(line + 8, "%23s %u", act, &bit) == 2) {
+      LogicalAction la = LogicalAction::Validate;
+      bool found = true;
+      if (std::strcmp(act, "validate") == 0) la = LogicalAction::Validate;
+      else if (std::strcmp(act, "cancel") == 0) la = LogicalAction::Cancel;
+      else if (std::strcmp(act, "home") == 0) la = LogicalAction::Home;
+      else if (std::strcmp(act, "ffb_off") == 0) la = LogicalAction::FfbOff;
+      else if (std::strcmp(act, "disarm") == 0) la = LogicalAction::Disarm;
+      else if (std::strcmp(act, "arm_hold") == 0) la = LogicalAction::ArmHold;
+      else if (std::strcmp(act, "stop") == 0) la = LogicalAction::Stop;
+      else if (std::strcmp(act, "degraded") == 0) la = LogicalAction::DegradedToggle;
+      else found = false;
+      if (found && set_button_bit(la, static_cast<std::uint8_t>(bit))) {
+        return "{\"cmd\":\"btn_map\",\"ok\":true}";
+      }
+    }
+    return "{\"cmd\":\"btn_map\",\"ok\":false}";
+  }
+  return "{\"error\":\"unknown_cmd\"}";
+}
+
+} // namespace rc::station

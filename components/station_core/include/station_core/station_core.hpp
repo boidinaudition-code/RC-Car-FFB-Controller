@@ -1,0 +1,227 @@
+#pragma once
+
+#include "contracts/generated_table.hpp"
+#include "contracts/parameters.hpp"
+#include "contracts/types.hpp"
+#include "g29_input/g29_input.hpp"
+#include "usb_idf_host.hpp"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace rc::station {
+
+// Invariants de securite imperatifs de la V1 (banc isole).
+struct BenchSafetyPolicy {
+  static constexpr bool kAllowArm = false;
+  static constexpr bool kAllowArmPending = false;
+  static constexpr bool kAllowFfb = false;
+  static constexpr bool kAllowEspNow = false;
+  static constexpr bool kAllowEsc = false;
+  static constexpr bool kAllowServo = false;
+  static constexpr bool kAllowActuators = false;
+  static constexpr bool kAllowAutoRearm = false;
+  static constexpr bool kAllowQualificationBypass = false;
+  static constexpr bool kAllowNvsPersistence = false;
+};
+
+inline constexpr std::uint8_t kUnmappedBit = 0xFFu;
+
+enum class LogicalAction : std::uint8_t {
+  Validate = 0,
+  Cancel = 1,
+  Home = 2,
+  FfbOff = 3,
+  Disarm = 4,
+  ArmHold = 5,
+  Stop = 6,
+  DegradedToggle = 7,
+};
+
+struct ButtonMapConfig {
+  std::uint8_t validate_bit = kUnmappedBit;
+  std::uint8_t cancel_bit = kUnmappedBit;
+  std::uint8_t home_bit = kUnmappedBit;
+  std::uint8_t ffb_off_bit = kUnmappedBit;
+  std::uint8_t disarm_bit = kUnmappedBit;
+  std::uint8_t arm_hold_bit = kUnmappedBit;
+  std::uint8_t stop_bit = kUnmappedBit;
+  std::uint8_t degraded_bit = kUnmappedBit;
+};
+
+struct PedalMapConfig {
+  bool confirmed = false;
+  std::uint8_t accel_channel = 0;
+  std::uint8_t brake_channel = 1;
+  std::uint8_t clutch_channel = 2;
+};
+
+struct InputQualification {
+  bool usb_native_ready = false;
+  bool report_fresh = false;
+  bool dpad_qualified = true;
+  bool pedals_qualified = false;
+  bool steering_qualified = false; // Reste false tant que 24 V non qualifie
+  bool buttons_qualified = false;  // Reste false tant que mapping non confirme
+};
+
+struct ButtonEvents {
+  bool dpad_up_nav = false;
+  bool dpad_down_nav = false;
+  bool dpad_left_nav = false;
+  bool dpad_right_nav = false;
+  std::uint32_t raw_pressed_edges = 0;
+  std::uint32_t raw_released_edges = 0;
+  std::uint32_t raw_held = 0;
+  std::uint32_t held_duration_ms[25]{};
+  bool combo_active = false;
+  bool invalidated = false;
+};
+
+class ButtonTracker {
+public:
+  static constexpr std::uint32_t kRepeatDelayMs = 400;
+  static constexpr std::uint32_t kRepeatIntervalMs = 150;
+
+  void invalidate();
+  ButtonEvents update(std::uint32_t now_ms, std::uint32_t usb_epoch, bool input_valid,
+                      const rc::g29_input::G29ButtonEvents& dpad, std::uint32_t buttons_25bit);
+
+  std::uint32_t held_mask() const { return prev_buttons_; }
+  std::uint32_t blocked_until_release_mask() const { return blocked_until_release_; }
+
+private:
+  struct DpadRepeatState {
+    bool prev = false;
+    std::uint32_t pressed_at_ms = 0;
+    std::uint32_t last_repeat_ms = 0;
+  };
+
+  bool step_dpad(DpadRepeatState& st, bool level, std::uint32_t now_ms);
+
+  std::uint32_t last_epoch_ = 0;
+  std::uint32_t prev_buttons_ = 0;
+  std::uint32_t blocked_until_release_ = 0;
+  std::uint32_t press_ms_[25]{};
+  DpadRepeatState dpad_[4]{};
+  bool initialized_ = false;
+};
+
+class ParamStore {
+public:
+  ParamStore();
+
+  std::int32_t get(rc::contracts::ParamId id) const;
+  bool begin_edit(rc::contracts::ParamId id);
+  bool adjust_candidate(int delta_steps);
+  bool commit_edit();
+  void cancel_edit();
+
+  bool is_editing() const { return editing_param_ != rc::contracts::ParamId::None; }
+  rc::contracts::ParamId editing_param() const { return editing_param_; }
+  std::int32_t candidate() const { return candidate_; }
+  std::uint32_t param_revision() const { return param_revision_; }
+  std::uint32_t saved_revision() const { return saved_revision_; }
+  bool is_dirty() const { return param_revision_ != saved_revision_; }
+
+private:
+  std::array<std::int32_t, 15> values_{};
+  rc::contracts::ParamId editing_param_ = rc::contracts::ParamId::None;
+  std::int32_t candidate_ = 0;
+  std::uint32_t param_revision_ = 1;
+  std::uint32_t saved_revision_ = 1;
+};
+
+struct StationStats {
+  std::uint32_t snapshots_sent = 0;
+  std::uint32_t diags_sent = 0;
+  std::uint32_t ui_status_rx = 0;
+  std::uint32_t uart_tx_errors = 0;
+  std::uint32_t uart_rx_errors = 0;
+  std::uint32_t usb_disconnects = 0;
+  std::uint32_t usb_epoch_changes = 0;
+};
+
+class StationApp {
+public:
+  static constexpr std::uint32_t kSnapshotPeriodMs = 50; // 20 Hz
+  static constexpr std::uint32_t kDiagPeriodMs = 200;    // 5 Hz max
+  static constexpr std::uint32_t kCydTimeoutMs = 1000;
+  static constexpr std::uint32_t kReportStaleMs = 500;
+
+  StationApp(std::uint64_t station_boot, std::uint64_t cyd_epoch);
+
+  void step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap);
+  bool on_ui_status(const rc::contracts::UiStatus& ui, std::uint64_t station_boot,
+                    std::uint64_t cyd_epoch, std::uint32_t now_ms);
+
+  bool should_emit_snapshot(std::uint32_t now_ms) const;
+  void mark_snapshot_sent(std::uint32_t now_ms);
+  bool should_emit_diag(std::uint32_t now_ms) const;
+  void mark_diag_sent(std::uint32_t now_ms);
+
+  rc::contracts::Snapshot build_snapshot(std::uint32_t now_ms) const;
+  rc::contracts::Diag build_diag(std::uint32_t snapshot_seq) const;
+
+  bool confirm_pedal_map(std::uint8_t accel_ch, std::uint8_t brake_ch, std::uint8_t clutch_ch = 2);
+  void clear_pedal_map();
+  bool set_button_bit(LogicalAction action, std::uint8_t bit);
+  void clear_button_map();
+
+  std::string handle_console_command(const char* line, const rc::usb::UsbRuntimeSnapshot& usb_snap,
+                                     bool* out_request_mode_switch = nullptr);
+
+  std::uint8_t page() const { return page_; }
+  std::uint8_t selection() const { return selection_; }
+  std::uint8_t ui_mode() const { return ui_mode_; }
+  bool cyd_ok(std::uint32_t now_ms) const;
+  const InputQualification& qualification() const { return qual_; }
+  const rc::g29_input::G29DecodedReport& last_decoded() const { return decoded_; }
+  const ButtonEvents& last_button_events() const { return last_btn_events_; }
+  const PedalMapConfig& pedal_map() const { return pedal_map_; }
+  const ButtonMapConfig& button_map() const { return button_map_; }
+  const ParamStore& params() const { return params_; }
+  StationStats& stats() { return stats_; }
+  const StationStats& stats() const { return stats_; }
+
+private:
+  std::uint8_t max_selection_for_page(std::uint8_t page) const;
+  std::optional<rc::contracts::ParamId> param_for_selection(std::uint8_t page, std::uint8_t sel) const;
+  void handle_navigation(const ButtonEvents& ev);
+  bool action_pressed(const ButtonEvents& ev, LogicalAction action) const;
+
+  std::uint64_t station_boot_ = 0;
+  std::uint64_t cyd_epoch_ = 0;
+
+  std::uint8_t page_ = 1;
+  std::uint8_t selection_ = 0;
+  std::uint8_t ui_mode_ = 0; // 0 VIEW, 1 EDIT
+  std::uint8_t subpage_ = 0;
+
+  std::uint32_t last_usb_epoch_ = 0;
+  std::uint32_t last_report_seq_ = 0;
+  std::uint32_t last_report_local_ms_ = 0;
+  std::uint32_t last_snapshot_tx_ms_ = 0;
+  std::uint32_t last_diag_tx_ms_ = 0;
+  bool has_sent_snapshot_ = false;
+  bool has_sent_diag_ = false;
+
+  bool has_ui_status_ = false;
+  std::uint32_t last_ui_status_ms_ = 0;
+  rc::contracts::UiStatus last_ui_status_{};
+
+  InputQualification qual_{};
+  PedalMapConfig pedal_map_{};
+  ButtonMapConfig button_map_{};
+  ButtonTracker btn_tracker_{};
+  ButtonEvents last_btn_events_{};
+  rc::g29_input::G29DecodedReport decoded_{};
+  std::uint16_t last_report_crc_ = 0;
+  std::uint8_t last_report_len_ = 0;
+  ParamStore params_{};
+  StationStats stats_{};
+};
+
+} // namespace rc::station

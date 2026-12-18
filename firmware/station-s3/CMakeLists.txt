@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
-set(COMPONENTS main)
-set(EXTRA_COMPONENT_DIRS
-    "${CMAKE_CURRENT_LIST_DIR}/../../components/board_profile"
-    "${CMAKE_CURRENT_LIST_DIR}/../../components/wire")
+
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../components/contracts"
+                         "${CMAKE_CURRENT_LIST_DIR}/../../components/wire"
+                         "${CMAKE_CURRENT_LIST_DIR}/../../components/g29_input"
+                         "${CMAKE_CURRENT_LIST_DIR}/../../components/usb_transport"
+                         "${CMAKE_CURRENT_LIST_DIR}/../../components/station_core")
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(station_s3)
-set(CMAKE_CXX_STANDARD 17)
+project(station-s3)

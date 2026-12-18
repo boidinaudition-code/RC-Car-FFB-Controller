@@ -191,8 +191,12 @@ void draw_chrome(Canvas& c, const View& view) {
         const auto page = static_cast<Page>(i + 1);
         const bool restricted = s.local_state == State::Armed &&
                                 (page == Page::Ffb || page == Page::System);
-        c.fill({96 + 14 * static_cast<int>(i), 226, 6, restricted ? 2 : 6},
-               view.page() == page ? kCyan : kMuted);
+        const Rect dot{96 + 14 * static_cast<int>(i), 226, 6, 6};
+        if (restricted) {
+          c.stroke_rect(dot, kMuted, 1);
+        } else {
+          c.fill(dot, view.page() == page ? kCyan : kMuted);
+        }
       }
       if (view.is_demo) {
         c.text_right({182, 224, 130, 9}, "SIMULATION", kAmber);

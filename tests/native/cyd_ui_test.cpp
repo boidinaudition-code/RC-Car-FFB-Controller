@@ -121,5 +121,21 @@ int main() {
     assert(sink.stripes_written == kStripeCount);
   }
 
+  // Indicateurs de pagination creux 6x6 pour FFB/Systeme en mode Armed
+  {
+    Snapshot s{};
+    s.local_state = State::Armed;
+    s.car_state = State::Armed;
+    s.page = 1;
+    s.validity = (1u << 0);
+    s.flags = (1u << 1) | (1u << 5);
+    SnapshotView v{&s, nullptr, std::nullopt, false, 0x01050000u};
+    sink.stripes_written = 0;
+    assert(render_frame_partial(v, pages, stripe, ss, hashes, true));
+    // Page 3 (i=2) : x=124, y=226 -> bord kMuted, centre (125, 227) = kBg
+    assert(sink.fb[226 * kWidth + 124] == kMuted);
+    assert(sink.fb[227 * kWidth + 125] == kBg);
+  }
+
   return 0;
 }

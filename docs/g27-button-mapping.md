@@ -12,9 +12,9 @@
 
 ## Inventaire des boutons G29
 
-### Volant (11 boutons + D-pad + 2 palettes)
+### Volant (boutons + D-pad + 2 palettes + molette rouge)
 
-Le G29 ne dispose **pas** de molette rouge ni de bouton GT central contrairement au DFGT.
+**Correction 18/12/2026 :** Contrairement à une hypothèse historique erronée, **le G29 possède bien une molette rouge crantée avec bouton central** (en façade droite). Le G29 ne dispose pas de bouton GT central (remplacé par le bouton PS). Le mapping HID exact des 25 bits de boutons et des crans de la molette reste à qualifier physiquement (voir `docs/bench-validation-2026-12-18.md`).
 
 | ID logique | Libellé physique | Position              | Note                                     |
 |-----------:|------------------|-----------------------|------------------------------------------|
@@ -76,8 +76,7 @@ Aucun bouton du levier n'active de commande de sécurité ni de traction dans le
 | Incrémenter valeur (+5 pts)     | R2                | Mode édition uniquement ; hausse armée qualifiée   |
 | Décrémenter valeur (−5 pts)     | L2                | Mode édition et page Conduite (gain direct ↓)      |
 
-**Différence clé vs DFGT :** la molette rouge (encodeur incrémental) est remplacée par R2/L2.
-Le comportement est identique sur le fond : un pas = ±5 points, pas de file de pas.
+**Note vs DFGT :** le G29 possède bien une molette rouge crantée avec bouton central (à qualifier sous `diag-g29`) ; R2/L2 restent disponibles en alternative si besoin.
 
 ### Armement
 
