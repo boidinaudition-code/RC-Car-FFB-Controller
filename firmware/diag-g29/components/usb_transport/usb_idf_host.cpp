@@ -1,5 +1,6 @@
 #include "usb_idf_host.hpp"
 #include <cstring>
+#include <cstdio>
 
 namespace rc::usb {
 
@@ -105,14 +106,53 @@ void IdfHost::open(std::uint8_t address) {
   observed_vid_=d->idVendor;
   observed_pid_=d->idProduct;
   observed_bcd_device_=d->bcdDevice;
+  // Diagnostic borné, avant sélection : conserver la configuration même si refusée.
+#ifdef ESP_PLATFORM
+  if (observed_vid_==kVendorLogitech &&
+      (observed_pid_==kPidCompatLogitech || observed_pid_==kPidG29Native)) {
+    const auto* raw=reinterpret_cast<const std::uint8_t*>(c);
+    const std::size_t total=c->wTotalLength;
+    std::printf("{\"kind\":\"log\",\"event\":\"usb_config\",\"vid\":%u,\"pid\":%u,\"bcd\":%u,\"length\":%u}\n",
+      unsigned(observed_vid_),unsigned(observed_pid_),unsigned(observed_bcd_device_),unsigned(total));
+    if (total>=9 && total<=kDescriptorBytes) {
+      constexpr char digits[]="0123456789abcdef";
+      for (std::size_t offset=0;offset<total;offset+=32) {
+        char hexbuf[65]{};
+        const auto count=(total-offset<32)?total-offset:32;
+        for (std::size_t j=0;j<count;++j) {
+          hexbuf[2*j]=digits[raw[offset+j]>>4];
+          hexbuf[2*j+1]=digits[raw[offset+j]&15];
+        }
+        std::printf("{\"kind\":\"log\",\"event\":\"usb_config_chunk\",\"offset\":%u,\"hex\":\"%s\"}\n",unsigned(offset),hexbuf);
+      }
+    }
+  }
+#endif
+  // La réénumération native est distincte de la validation de son interface.
+  if (observed_vid_==kVendorLogitech && observed_pid_==kPidG29Native && switch_attempts_>0)
+    switch_state_=ModeSwitchState::Done;
   auto e=select_interface(d->idVendor,d->idProduct,d->bcdDevice,
                           reinterpret_cast<const std::uint8_t*>(c),c->wTotalLength,interface_);
-  if (e!=Error::None) { fail(e); return; }
-  if (usb_host_interface_claim(client_,device_,interface_.number,0)!=ESP_OK) {
+  if (e!=Error::None) {
+#ifdef ESP_PLATFORM
+    std::printf("{\"kind\":\"log\",\"event\":\"usb_interface_reject\",\"stage\":\"select_interface\",\"error\":%u}\n",unsigned(e));
+#endif
+    fail(e); return;
+  }
+  const auto claim_result=usb_host_interface_claim(client_,device_,interface_.number,0);
+  if (claim_result!=ESP_OK) {
+#ifdef ESP_PLATFORM
+    std::printf("{\"kind\":\"log\",\"event\":\"usb_interface_reject\",\"stage\":\"claim\",\"interface\":%u,\"idf_error\":%d}\n",unsigned(interface_.number),int(claim_result));
+#endif
     fail(Error::Interface); return;
   }
   claimed_=true;
-  if (transport_.attach(interface_)!=Error::None) { fail(Error::Interface); return; }
+  if (transport_.attach(interface_)!=Error::None) {
+#ifdef ESP_PLATFORM
+    std::printf("{\"kind\":\"log\",\"event\":\"usb_interface_reject\",\"stage\":\"attach\"}\n");
+#endif
+    fail(Error::Interface); return;
+  }
   transfer_epoch_=transport_.epoch();
 
   if (interface_.compat_mode) {
