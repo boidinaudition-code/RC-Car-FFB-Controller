@@ -1,5 +1,8 @@
 # Profil matériel de référence v0.6 — S3 N16R8 x2
 
+**Migration G27 (18/12/2026) :** le G27 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G27. Voir [spécification prioritaire](../docs/g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 Décision du 11 décembre 2026 : lot de cartes ESP32-S3 N16R8 à deux ports USB-C commandé par le propriétaire. Deux exemplaires utilisés, quantité totale du lot et prix non communiqués. Carte générique de type DevKitC-1, identification du vendeur et révision non établies ; la photo de brochage fournie ne constitue pas un schéma électrique. Les deux cartes ont le même profil MCU et des firmwares différents. Le CYD ESP32-2432S028 reste inchangé. Batterie Rustler confirmée : NiMH 6 cellules, 7,2 V nominal.
 
 ## Cibles de compilation
