@@ -6,7 +6,7 @@ static std::uint16_t le16(const std::uint8_t* p) { return p[0] | (std::uint16_t(
 Error select_interface(std::uint16_t vid, std::uint16_t pid, const std::uint8_t* c,
                        std::size_t n, Interface& output) {
   output={};
-  if (vid!=0x046d || pid!=0xc29a) return Error::Identity;
+  if (vid!=0x046d || pid!=0xc29b) return Error::Identity;
   if (!c || n<9 || n>kDescriptorBytes || c[0]!=9 || c[1]!=2 || le16(c+2)!=n)
     return Error::Descriptor;
   Interface selected{}, current{};
