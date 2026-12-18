@@ -49,13 +49,13 @@ Les photos non libres sont uniquement référencées par liens ; les liens d'ann
 - [iFixit E-X5C19](https://www.ifixit.com/Device/Logitech_Driving_Force_GT_E-X5C19) : identification du modèle.
 - Dimensions de la base, courbure, hauteur de la couronne par rapport au capot, entraxes et dégagements : **inconnus**. Ne pas prendre les dimensions d'emballage pour des cotes de la base.
 - Référence CAO potentielle : [Thingiverse 3615913](https://www.thingiverse.com/thing:3615913), citée comme modèle de référence de la couronne par [l'auteur de l'adaptateur 3822221](https://3dgo.app/models/thingiverse/3822221). Fichier source non accessible lors de cette recherche ; géométrie, licence et exactitude non vérifiées. Ne pas supposer que le capot est inclus.
-- [Support smartphone Acelith](https://acelith.com/products/3d-model-smartphone-holder-for-servo-base-g29-g920-g27-dashboard) : inspiration de fixation, non compatible DFGT par défaut.
+- [Support smartphone Acelith](https://acelith.com/products/3d-model-smartphone-holder-for-servo-base-g29-g920-g27-dashboard) : inspiration de fixation, non compatible G27 par défaut.
 
 ## Analyse pour la conception
 
 Le capot est asymétrique à cause du levier. La zone centrale présente un relief, des fentes d'aération et des vis/molettes de serrage accessibles. L'implantation devra se centrer sur l'axe de la couronne et non la largeur totale du carter. Aucun élément ne doit s'appuyer sur une fente, une molette ou une pièce mobile. La ventilation ne doit pas être couverte par la coque ni par ses pieds.
 
-Préférence : pont amovible au-dessus du capot, deux pieds réglables latéralement avec patins TPU sur zones fixes libres, ou fixation indépendante au bureau si aucune zone d'appui satisfaisante. Conserver accès aux pinces. La fixation par simple patins nécessite une retenue mécanique indépendante (bride adaptée ou ancrage au bureau) ; pas de boîtier simplement posé soumis aux vibrations. Aucun perçage ni collage permanent. Un petit gabarit imprimé sans électronique permet de valider la position avant CAO finale. L'enveloppe CYD proposée (110 x 70 x 35–45 mm) reste un objectif, pas une cote mesurée sur le DFGT.
+Préférence : pont amovible au-dessus du capot, deux pieds réglables latéralement avec patins TPU sur zones fixes libres, ou fixation indépendante au bureau si aucune zone d'appui satisfaisante. Conserver accès aux pinces. La fixation par simple patins nécessite une retenue mécanique indépendante (bride adaptée ou ancrage au bureau) ; pas de boîtier simplement posé soumis aux vibrations. Aucun perçage ni collage permanent. Un petit gabarit imprimé sans électronique permet de valider la position avant CAO finale. L'enveloppe CYD proposée (110 x 70 x 35–45 mm) reste un objectif, pas une cote mesurée sur le G27.
 
 Voir [cahier des charges du boîtier](../README.md). Aucun modèle 3D de la base n'a été validé. Les photos suffisent pour le concept et les contraintes visibles, pas pour garantir un ajustement mécanique précis.
 

@@ -20,7 +20,7 @@ Proposition à valider par propriétaire : D-pad navigation, haut/bas sélection
 ## Recette et suivi
 DEV-02 : revoir contrat logique des boutons et fixtures ; DEV-05/06 : capture et parseur avec tests de rapports réels, malformed, epoch et fraîcheur ; DEV-07 : encodeur FFB et tests octet par octet ; DEV-08 : preuves physiques ; DEV-14/15/16 : navigation ; DEV-19/20/21 : intégration et non-régression. Conserver les portes humaines et le DAG existants. CAO V0.7 DFGT historique : relever la base G27, dégagement, retenue et ventilation avant adaptation. Alimentation originale G27 à inventorier, aucun achat supposé.
 
-Statut : transport passif existant retargeté vers C29B dans le chemin historique firmware/station-dfgt ; tests synthétiques adaptés mais non exécutés. C294 et C29A refusés. Manifeste et dispatch actualisés. Pilote de conduite, mapping exact, vecteurs FFB, compilation, tests et essais physiques non réalisés dans cette migration documentaire. Aucun firmware G27 livré.
+Statut : transport passif existant retargeté vers C29B dans le chemin historique firmware/diag-g27 ; tests synthétiques adaptés mais non exécutés. C294 et C29A refusés. Manifeste et dispatch actualisés. Pilote de conduite, mapping exact, vecteurs FFB, compilation, tests et essais physiques non réalisés dans cette migration documentaire. Aucun firmware G27 livré.
 
 ## Modules candidats ajoutés
 - `components/g27_raw/include/g27_raw.hpp` : extraction brute à layout explicite, aucun layout réel fourni, aucun lien runtime. Le hat 0..8 et les domaines sont des hypothèses à confirmer. Pas de décodage dédié du levier ni de gestion epoch/fraîcheur dans ce module pur.

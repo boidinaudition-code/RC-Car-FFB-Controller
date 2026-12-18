@@ -8,7 +8,7 @@
 
 Décision utilisateur du 11/12/2026 : aucun Raspberry Pi, aucune passerelle Linux en exploitation ni firmware de repli Pi. PC de développement autorisé pour compilation, flash, tests natifs et captures USB facultatives. Caddx indépendant. Cette feuille de route définit du travail à faire, aucun firmware compilé ni testé ici.
 
-**Objectif MVP :** deux ESP32-S3 N16R8 identiques (station et récepteur) et CYD 320x240 ; volant et pédales DFGT, FFB synthétique IMU, interface depuis les boutons, arrêt sûr sur défaut. Pas d'autonomie véhicule, marche arrière, vitesse estimée, OTA ou extension de portée. Les spécifications de sécurité et plafonds existants restent applicables.
+**Objectif MVP :** deux ESP32-S3 N16R8 identiques (station et récepteur) et CYD 320x240 ; volant G27 trois pédales et levier de vitesses, FFB synthétique IMU, interface depuis les boutons, arrêt sûr sur défaut. Pas d'autonomie véhicule, marche arrière, vitesse estimée, OTA ou extension de portée. Les spécifications de sécurité et plafonds existants restent applicables.
 
 ## Matériel de référence v0.6
 Lire [hardware/BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md) avant DEV-01. Deux N16R8, station et véhicule ciblent esp32s3, CYD cible esp32. L'ancien matériel WROOM-32E et la carte S3-USB-OTG dédiée sont abandonnés. GPIO véhicule 8/9 I2C, 4/5 PWM, 6 arrêt, 7 LED, 10 buffer ; station 17/18 UART et 19/20 USB. Les portes matérielles DEV-08/21 valident VBUS, alimentation et cartes réelles. Batterie NiMH 7,2 V, MP1584EN ajustable réglé 5,00 V, fusible initial 1 A. Matériel inchangé ; DAG v4 approuvé et périmètre logiciel selon driving-v4.md.
@@ -48,7 +48,7 @@ Le fichier [dev-tasks.json](dev-tasks.json) est le manifeste canonique des 24 ca
 
 Difficulté 1–2 : routine/documentation ; 3 : développeur confirmé ; 4 : spécialiste (C++ embarqué, radio, contrôle, test) ; 5 : expert du domaine + revue indépendante. Ce sont des niveaux, pas des durées. Priorité MVP ; toute évolution hors périmètre attend une décision utilisateur.
 
-Une branche par tâche, par exemple dev/DEV-06-dfgt-input. Respecter les périmètres fichiers ; seul orchestrateur/intégrateur coordonne changements communs. PR = ID, objectif, diff, tests réellement exécutés et résultats, limites et liens vers preuves. CI verte n'est pas preuve matérielle. Jamais de merge automatique d'un changement critique ; ne pas inventer un résultat. Le propriétaire est seul responsable des manipulations physiques, de l'autorisation de roulage et de publication release. Si défaut critique, corriger dans la carte/PR existante (nouvel ID seulement après accord) et bloquer le ticket aval ; ne pas contourner le DAG.
+Une branche par tâche, par exemple dev/DEV-06-g27-input. Respecter les périmètres fichiers ; seul orchestrateur/intégrateur coordonne changements communs. PR = ID, objectif, diff, tests réellement exécutés et résultats, limites et liens vers preuves. CI verte n'est pas preuve matérielle. Jamais de merge automatique d'un changement critique ; ne pas inventer un résultat. Le propriétaire est seul responsable des manipulations physiques, de l'autorisation de roulage et de publication release. Si défaut critique, corriger dans la carte/PR existante (nouvel ID seulement après accord) et bloquer le ticket aval ; ne pas contourner le DAG.
 
 ## Jalon logiciel sans matériel
 
@@ -70,7 +70,7 @@ Le développement jusqu’à **DEV-20 inclus** se fait sans intervention physiqu
 ```mermaid
 flowchart TD
   A[DEV-01 Fondations] --> B[DEV-02 Contrats]
-  B --> C[USB DFGT + FFB]
+  B --> C[USB G27 + FFB]
   B --> D[IMU + sécurité + radio]
   B --> E[CYD + profils]
   B --> F[Modèle FFB + replay]
@@ -145,14 +145,14 @@ flowchart TD
 
 **Acceptation :** Build S3 ; mock d'attachement/retrait et erreurs ; file bornée ; commandes de force interdites par défaut ; procédure de capture reproductible. Exposer diagnostics USB passifs et captures bornées selon diagnostics.md, sans conflit USB Host/UART0.
 
-### DEV-06 — Parseur natif DFGT et boutons
+### DEV-06 — Parseur natif G27 et boutons
 **Difficulté : 4/5** · Profil : usb · Phase : S1 · Dépendances : DEV-02
 
 **Justification de difficulté :** Format HID spécifique et ambiguïtés de représentation.
 
-**But et travail :** Écrire décodeur propre au modèle, fixtures de référence DFGT Control avec provenance, axes calibrés, D-pad, molette, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.
+**But et travail :** Écrire décodeur propre au modèle, fixtures de référence G27 avec provenance, axes calibrés, D-pad, embrayage, levier, palettes, appui/relâchement. Distinguer buffers Windows et USB brut ; marquer hypothèses.
 
-**Livrables :** firmware/station-s3/components/dfgt_input/, tests/native/dfgt_input/
+**Livrables :** firmware/station-s3/components/g27_input/, tests/native/g27_input/
 
 **Acceptation :** Rapports incomplets/inconnus invalidés ; événements de tous les boutons retenus (ui-preview.md) et combinaisons ; pédales indépendantes ; aucun masque G923 supposé ; résultats provisoires jusqu'à capture réelle. Confirmer la couverture GT, START/SELECT, palettes, Rond/Triangle/Carré, combinaisons et relâchements ; mappage physique à confirmer DEV-08. Implémenter validation HID et normalisation i64 selon calibration.md ; reproduire oracles numériques, prouver capture stable et identité réelle DEV-08. Palettes disponibles uniquement en diagnostic, aucun événement de conduite associé. Capturer PS et START frais, relâchements et simultanéité ; aucun remappage implicite si PS indisponible.
 
@@ -161,9 +161,9 @@ flowchart TD
 
 **Justification de difficulté :** Sorties propriétaires, asynchronisme et arrêt fiable.
 
-**But et travail :** Adapter le transport de sortie HID et les références MIT DFGT Control. Encoder arrêt, zéro, force constante, plage et autocenter ; writer unique, priorité absolue à l'arrêt, erreurs explicites. Pas d'activation automatique au branchement.
+**But et travail :** Adapter le transport de sortie HID et les références G27. Encoder arrêt, zéro, force constante, plage et autocenter ; writer unique, priorité absolue à l'arrêt, erreurs explicites. Pas d'activation automatique au branchement.
 
-**Livrables :** firmware/station-s3/components/dfgt_ffb/, tests/native/dfgt_ffb/
+**Livrables :** firmware/station-s3/components/g27_ffb/, tests/native/g27_ffb/
 
 **Acceptation :** Vecteurs de référence comparés ; limites et signe testés ; arrêt prioritaire même si file pleine ; reconnexion désarmée ; aucun couple activé dans build de diagnostic. Vérifier plage 270° initiale si supportée, et montée bornée de force selon enveloppe v4 ; preuve backend qualification, zéro prioritaire.
 
@@ -253,7 +253,7 @@ flowchart TD
 
 **Livrables :** firmware/station-s3/components/menu/, tests/native/menu/
 
-**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, trois pages armé NORMAL, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, hausse armée uniquement qualifiée. Tester la priorité STOP/SELECT/Carré et la préférence FFB validée désarmée et autorisation au prochain ARM qualifié selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran. Appliquer docs/driving-profiles.md : switch désarmé atomique et autosave ; switch armé qualifié 500 ms, filtres conservés, DIRTY conservé par profil ; préférence globale et courbes globales ID13/14. Implémenter deux assistants de cinq étapes, service passif isolé, front Enter, refus, timeout, annulation et commit relu selon calibration.md ; aucune activation implicite. START volontaire puis conduite sans bouton maintenu ; les deux palettes sont inactives. Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé. Consommer les décisions de sécurité DEV-04 via interface gelée DEV-02 ; aucun second automate ARM/FFB ; afficher confirmation et acquittement. Vérifier navigation ARMED NORMAL Conduite/Rapides/Télémétrie, baisse gain sans qualification de hausse et absence de menu dégradé. Extension IMU CYD (docs/imu-calibration-cyd.md) : Menu Système > Calibration > IMU, 10 étapes DFGT, Enter frais, annulation et refus ; station maître.
+**Acceptation :** Séquences d'événements simulées, cycle/rebouclage, trois pages armé NORMAL, D-pad bloqué en édition, Rond annule, Triangle accueil, START maintenu avec relâchement obligatoire, appuis simultanés et priorité des commandes de sécurité, hausse armée uniquement qualifiée. Tester la priorité STOP/SELECT/Carré et la préférence FFB validée désarmée et autorisation au prochain ARM qualifié selon docs/ui-preview.md. Utiliser les métadonnées communes pour bornes/pas, validation, résolution DIRTY et accès selon état ; aucune écriture à chaque cran. Appliquer docs/driving-profiles.md : switch désarmé atomique et autosave ; switch armé qualifié 500 ms, filtres conservés, DIRTY conservé par profil ; préférence globale et courbes globales ID13/14. Implémenter deux assistants de cinq étapes, service passif isolé, front Enter, refus, timeout, annulation et commit relu selon calibration.md ; aucune activation implicite. START volontaire puis conduite sans bouton maintenu ; les deux palettes sont inactives. Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé. Consommer les décisions de sécurité DEV-04 via interface gelée DEV-02 ; aucun second automate ARM/FFB ; afficher confirmation et acquittement. Vérifier navigation ARMED NORMAL Conduite/Rapides/Télémétrie, baisse gain sans qualification de hausse et absence de menu dégradé. Extension IMU CYD (docs/imu-calibration-cyd.md) : Menu Système > Calibration > IMU, 10 étapes G27, Enter frais, annulation et refus ; station maître.
 
 ### DEV-16 — Interface graphique CYD
 **Difficulté : 3/5** · Profil : ui · Phase : S1 · Dépendances : DEV-02

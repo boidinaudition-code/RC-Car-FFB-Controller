@@ -6,7 +6,7 @@
 Aucun test matériel exécuté. La [matrice de sécurité](safety-matrix.md) et les [69 oracles historiques adaptés + oracles v4 synthétiques](../tests/fixtures/safety/scenarios-v1.json) sont les références pour DEV-04/20 et les essais physiques autorisés. Les oracles ne sont pas un rapport d'exécution. Cocher uniquement après preuve et consigner version, logs, mesure, matériel, résultat et corrections.
 
 ## M0 — inventaire
-- [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie NiMH 6 cellules confirmée, prise, alimentation DFGT. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
+- [ ] Photographier étiquette Rustler, variante 2WD/4WD, ESC, servo, batterie NiMH 6 cellules confirmée, prise, alimentation G27. Noter tension BEC à vide et avec servo. Mesurer PWM d'origine neutre et limites via analyseur logique, déterminer seuil haut et mode de freinage.
 - [ ] Vérifier volant/pédales avec alimentation d'origine et S3. Identifier les axes, boutons et capacité FF_CONSTANT. Établir plage souhaitée.
 - [ ] Relever courant ESP32/IMU, marge buck et protection accu ; vérifier possibilité de déconnecter traction facilement.
 
@@ -42,13 +42,13 @@ Vitesse de roue, télémétrie batterie adaptée chimie, mesure courant directio
 ## M7 — tableau de bord (peut commencer avec snapshots synthétiques)
 - [ ] Identifier révision CYD, driver et rotation ; tester affichage 320x240, couleurs, lisibilité, mémoire, 10–20 Hz sans saccade, luminosité.
 - [ ] Vérifier UART remappé et broches (USB-UART réservé flash/diagnostic), alimentation stable, perte de liaison, CRC, trames tronquées, redémarrage CYD/maître, état périmé et STOP. Tester avec données synthétiques.
-- [ ] Mapper chaque bouton DFGT en mode natif (molette crans, Enter, D-pad, GT STOP, SELECT, START et palettes réservées). Contrôler que STOP/SELECT restent prioritaires sur toutes les pages.
+- [ ] Mapper chaque bouton G27 en mode natif (levier, Enter, D-pad, START, SELECT, bouton STOP et palettes). Contrôler que STOP/SELECT restent prioritaires sur toutes les pages.
 - [ ] Gain utilisateur 0/30/100 % respecte plafond maître (Umax initial 0.05), hausse armée uniquement qualifiée, baisse immédiate, transition profil qualifiée, persisté seulement désarmé, aucun réarmement au retour de l'écran. Mesurer temps de boucle FFB avec et sans affichage.
 - [ ] Boîtier : gabarit puis coupon puis intégration ; avant tout FFB avec boîtier monté, valider fixation positive, jeu couronne/mains/palettes hors tension, accès câbles et coupure électrique. Puis chauffe, radio et FFB sur banc selon M9. G1 peut être réalisé sans boîtier monté. Suivre hardware/enclosure/README.md. Aucun roulage avant revalidation M1–M4.
 
 ## M0bis — preuve USB autonome prioritaire (en parallèle de M1)
-- [ ] DFGT seul sur S3, sans liaison véhicule : relever PID, descripteurs et captures de chaque axe/bouton, y compris crans de molette. Identifier le format natif et vérifier le décodeur spécifique sur captures. Ne pas supposer la compatibilité générique LogiWheelHost.
-- [ ] Comparer les vecteurs de rapports FFB avec DFGT Control et capture Linux ; tests unitaires sans matériel, puis banc à 5 % maximum. Vérifier arrêt de tous les effets et zéro, signe, retour après déconnexion, transfert bloqué et watchdog. Pas de roulage tant que M1–M4 non validés.
+- [ ] G27 seul sur S3, sans liaison véhicule : relever PID, descripteurs et captures de chaque axe/bouton, y compris crans de molette. Identifier le format natif et vérifier le décodeur spécifique sur captures. Ne pas supposer la compatibilité générique LogiWheelHost.
+- [ ] Comparer les vecteurs de rapports FFB avec G27 et capture Linux ; tests unitaires sans matériel, puis banc à 5 % maximum. Vérifier arrêt de tous les effets et zéro, signe, retour après déconnexion, transfert bloqué et watchdog. Pas de roulage tant que M1–M4 non validés.
 - [ ] Diagnostic CYD : axes, boutons, état USB, saturation, profils verrouillés. Tester rejouage de traces hors ligne et journaux horodatés. Si le S3 échoue, bloquer l'intégration et corriger le backend USB. Aucun repli Pi. Voir prior-art.md.
 
 ## Ordre normatif v0.4
@@ -56,7 +56,7 @@ Voir ROADMAP.md et portes G1 (volant seul), G2 (banc intégré moteur déconnect
 
 ## Complément matériel v0.6 (portes DEV-08 / DEV-21)
 - [ ] Identifier les deux cartes N16R8 reçues, connecteurs USB natif/UART, révision, flash et PSRAM ; flash et logs via pont USB-UART, pas USB natif station en mode host.
-- [ ] Avant DFGT : vérifier adaptateur OTG, rôle USB-C, VBUS 5 V sous charge appropriée, limitation/protection et absence de réinjection. Interface externe protégée si échec ; aucun branchement DFGT tant que non validé.
+- [ ] Avant G27 : vérifier adaptateur OTG, rôle USB-C, VBUS 5 V sous charge appropriée, limitation/protection et absence de réinjection. Interface externe protégée si échec ; aucun branchement G27 tant que non validé.
 - [ ] Vérifier UART S3 17/18 vers CYD 22/27 sur révision réelle, I2C véhicule 8/9 et PWM 4/5 ; STOP NC GPIO6, LED GPIO7, buffer GPIO10. Mesurer état au boot, reset et perte alimentation, moteur déconnecté.
 - [ ] NiMH 6 cellules : mesurer tension accu basse et en charge, MP1584EN ajusté à 5,00 V avant connexion et rails stables sous charge factice puis réelle, courant logique continu/appel, fusible 1 A DC adapté et courbe ; ne pas dépasser limites, pas de 2 A sans justification. Vérifier séparation positif BEC et MP1584EN et débranchement accu avant USB.
 - [ ] Reporter toutes mesures dans les preuves des tickets ; ne pas transformer une hypothèse en validation.

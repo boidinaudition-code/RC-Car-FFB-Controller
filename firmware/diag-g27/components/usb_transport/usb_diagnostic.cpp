@@ -85,8 +85,8 @@ void Diagnostic::handle(const ConsoleCommand& c, Transport& t, std::uint32_t now
       } else if (c.verb==ConsoleVerb::UsbDescribe) {
         char raw[kDescriptorBytes*2+1]; hex(t.descriptor().data(),t.descriptor_size(),raw);
         const auto& i=t.interface();
-        std::snprintf(data,sizeof(data),"{\"vid\":1133,\"pid\":49818,\"interface\":%u,\"endpoint_in\":%u,\"packet_bytes\":%u,\"epoch\":%lu,\"report_descriptor_hex\":\"%s\"}",
-          i.number,i.endpoint,i.packet_bytes,static_cast<unsigned long>(t.epoch()),raw);
+        std::snprintf(data,sizeof(data),"{\"vid\":%u,\"pid\":%u,\"interface\":%u,\"endpoint_in\":%u,\"packet_bytes\":%u,\"epoch\":%lu,\"report_descriptor_hex\":\"%s\"}",
+          i.vid,i.pid,i.number,i.endpoint,i.packet_bytes,static_cast<unsigned long>(t.epoch()),raw);
       } else {
         const auto& r=t.latest(); char raw[kReportBytes*2+1]; hex(r.bytes.data(),r.size,raw);
         std::snprintf(data,sizeof(data),"{\"raw_valid\":%s,\"axes_valid\":false,\"buttons_valid\":false,\"normalized\":null,\"epoch\":%lu,\"local_ms\":%lu,\"raw_hex\":\"%s\"}",

@@ -19,7 +19,7 @@ Sans provisioning les deux images s'arrêtent **avant** l'initialisation Wi-Fi. 
 
 ## Procédure réservée à l'opérateur, non exécutée
 
-1. Vérifier autorisation, cartes, alimentation USB sans réinjection et câblage IMU selon le [profil matériel](../../hardware/BOARD_PROFILE.md). Banc isolé : aucune traction, ESC, servo, sortie FFB, DFGT, batterie ni CYD raccordés. Ce lot ne donne pas d'autorisation de flash.
+1. Vérifier autorisation, cartes, alimentation USB sans réinjection et câblage IMU selon le [profil matériel](../../hardware/BOARD_PROFILE.md). Banc isolé : aucune traction, ESC, servo, sortie FFB, G27, batterie ni CYD raccordés. Ce lot ne donne pas d'autorisation de flash.
 2. Sur un banc déjà préparé, ouvrir en lecture seule la console **USB Serial/JTAG native de la station**. Au départ ou en silence : `link=lost sample=none`. Vérifier ensuite une ligne `accel_m_s2` et `gyro_rad_s` : axes du capteur, gravité incluse, non calibrés pour la conduite. Ne pas interpréter le terminal déconnecté ou figé comme une mesure courante.
 3. Lors d'un essai de silence radio autorisé, attendre `link=lost`, sans chiffres. Le retour des trames d'indisponibilité indique `sensor=unavailable sample=none`, pas le retour d'une mesure. Vérifier qu'une **nouvelle acquisition** seule redonne deux triplets. Préparer une configuration sans capteur hors tension pour l'essai d'indisponibilité ; pas de débranchement à chaud. Archiver les deux consoles, la configuration non secrète, le SHA et les limites observées.
 

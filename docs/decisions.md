@@ -11,7 +11,7 @@ Statut : audit documentaire préparatoire, pas validation matérielle ou logicie
 |---|---|---|
 | DEC-01 | Deux S3 N16R8 identiques station/voiture et CYD ESP32 ; aucun Pi/PC en exploitation ; Caddx indépendant | architecture.md, BOARD_PROFILE.md v0.6 |
 | DEC-02 | ESP-NOW unicast chiffré, UART 3,3 V pour CYD ; maître propriétaire de l'IHM et FFB, voiture propriétaire des sorties et sécurité locale | protocol.md, dashboard.md |
-| DEC-03 | NiMH 6 cellules 7,2 V, MP1584EN ajusté 5 V, fusible logique initial 1 A à mesurer, BEC séparé ; VBUS OTG à vérifier avant DFGT | BOARD_PROFILE.md, wiring.md |
+| DEC-03 | NiMH 6 cellules 7,2 V, MP1584EN ajusté 5 V, fusible logique initial 1 A à mesurer, BEC séparé ; VBUS OTG à vérifier avant G27 | BOARD_PROFILE.md, wiring.md |
 | DEC-04 | MVP sans marche arrière, vitesse inventée, autonomie, OTA, tactile actif ni changement radio ; IMU n'agit pas sur le servo | ROADMAP.md, architecture.md |
 | DEC-05 | UX v0.2 : cinq pages, D-pad/molette/Enter, GT STOP, SELECT désarmement, palettes réservées sans effet (décision DEC-09), START maintien, Carré FFB OFF ; affectations logiques approuvées, rapports HID non prouvés | ui-preview.md |
 | DEC-06 | Plafond FFB 0,05 initial banc, 0,15 maximum après validation ; gain initial 30 % relatif, accélération <=20 % course calibrée ; aucun réarmement automatique | dashboard.md, force-feedback.md, protocol.md |
@@ -56,7 +56,7 @@ Ce tableau n'autorise aucun changement de protocole ou de plafond. Les propositi
 | ID | État non confirmé | Preuve / porte |
 |---|---|---|
 | HW-01 | Clone N16R8 : révision, flash/PSRAM, ports natif/UART, VBUS/CC/protection/anti-retour, référence exacte antenne externe | DEV-08, DEV-21, BOARD_PROFILE.md |
-| HW-02 | DFGT : descripteurs, format HID, boutons, crans, signe et arrêt/expiration FFB, accessibilité GT/SELECT | DEV-08 ; pas de remappage implicite |
+| HW-02 | G27 : descripteurs, trois pédales, embrayage, levier, palettes, format HID, boutons, signe et arrêt/expiration FFB, accessibilité SELECT | DEV-08 ; pas de remappage implicite |
 | HW-03 | Rustler : variante, ESC/servo/BEC, prises, PWM neutre et limites, freinage/perte PWM | DEV-21 moteur déconnecté |
 | HW-04 | MP1584EN : marge à basse tension, ondulation, température, courant d'appel, fusible, absence réinjection | DEV-21 ; aucune garantie 3 A ou 5 V à 4,5 V entrée |
 | HW-05 | IMU #4438 achat non confirmé, identité, axes, stabilité et fréquence réelle | DEV-10/21 |
@@ -149,4 +149,4 @@ Propriétaire a approuvé 15 réponses puis 7 arbitrages. [Spécification v4](dr
 
 ## DEC-12 — Calibration IMU guidée depuis le CYD (12/12/2026)
 
-Décision propriétaire : lancement, captures, contrôle et sauvegarde IMU par menu CYD/DFGT sans ordinateur. Le véhicule conserve la responsabilité des mesures, validations, NVS et interverrouillages. Exception passive strictement bornée : aucune commande servo/ESC, traction, cap, appairage ou provisioning distant. [Spécification d'évolution](imu-calibration-cyd.md) : six faces, gyro, lacet, validation explicite, annulation et récupération sûre. Choix technique proposé v5 (radio + UART, incompatibilité v4), à geler par DEV-02 avec fixtures indépendantes et revue des interfaces avant S1. Les 14 paramètres, records v1, 24 tickets, limites et portes humaines restent inchangés ; aucune preuve firmware/matérielle, aucun dispatch.
+Décision propriétaire : lancement, captures, contrôle et sauvegarde IMU par menu CYD/G27 sans ordinateur. Le véhicule conserve la responsabilité des mesures, validations, NVS et interverrouillages. Exception passive strictement bornée : aucune commande servo/ESC, traction, cap, appairage ou provisioning distant. [Spécification d'évolution](imu-calibration-cyd.md) : six faces, gyro, lacet, validation explicite, annulation et récupération sûre. Choix technique proposé v5 (radio + UART, incompatibilité v4), à geler par DEV-02 avec fixtures indépendantes et revue des interfaces avant S1. Les 14 paramètres, records v1, 24 tickets, limites et portes humaines restent inchangés ; aucune preuve firmware/matérielle, aucun dispatch.

@@ -101,7 +101,7 @@
     {
       "id": "DEV-06",
       "owner_domain": "décodage HID et axes",
-      "write_scope": "firmware/station-s3/components/dfgt_input/; tests/native/dfgt_input/",
+      "write_scope": "firmware/station-s3/components/g27_input/; tests/native/g27_input/",
       "required_evidence": "fixtures provenance, mapping provisoire, axes i64 et événements critiques ; Capturer PS et START frais, relâchements et simultanéité ; aucun remappage implicite si PS indisponible. Migration G27 : Décodeur G27, trois pédales, boutons et levier ; layout attesté et calibration neuve. Preuves DFGT non transférables.",
       "handoff": "DEV-07/15/08",
       "read_first": [
@@ -120,7 +120,7 @@
     {
       "id": "DEV-07",
       "owner_domain": "backend HID FFB",
-      "write_scope": "firmware/station-s3/components/dfgt_ffb/; tests/native/dfgt_ffb/",
+      "write_scope": "firmware/station-s3/components/g27_ffb/; tests/native/g27_ffb/",
       "required_evidence": "writer unique, arrêt/erreurs, cap et signe; aucun effet auto ; Vérifier plage 270° initiale si supportée, et montée bornée de force selon enveloppe v4 ; preuve backend qualification, zéro prioritaire. Migration G27 : Encodeur FFB legacy G27, vecteurs exacts sourcés, stop prioritaire et aucune sortie avant qualification. Preuves DFGT non transférables.",
       "handoff": "DEV-08/18",
       "read_first": [

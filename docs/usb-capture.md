@@ -1,13 +1,13 @@
 # DEV-05 — Préparer la capture USB passive du G27
 
-**Migration G27 :** le projet de capture conserve son chemin historique `station-dfgt`, mais accepte désormais uniquement le PID natif G27. Build et essais non vérifiés ; aucune sortie HID ni bascule de mode.
+**Migration G27 :** le projet de capture a migré vers `firmware/diag-g27` (ancien chemin station-dfgt), mais accepte désormais uniquement le PID natif G27. Build et essais non vérifiés ; aucune sortie HID ni bascule de mode.
 
 
-**Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../firmware/station-dfgt/components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
+**Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../firmware/diag-g27/components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
 
 ## Périmètre logiciel et provenance
 
-Projet volontaire `firmware/station-dfgt` ; `firmware/station-s3` reste inchangé. Transport, hôte IDF et console passive repris de DEV-05 `07eb76f54198737a5272f7eb6b85952f04a4825f` (carte `t_db8dc6c3`). DEV-06 `f3574c8951696212b21501310a6ba21b7ab28d12` (carte `t_5c18b607`) exige un layout vérifié et n’en livre aucun pour le matériel. Son décodeur n’est donc ni réécrit ni activé. `raw_valid` qualifie la copie d’un paquet, jamais un axe, un bouton ou un neutre. Un transfert vide ou au-delà du maximum de l’endpoint est rejeté ; sans layout attesté, une longueur admissible ne valide pas la sémantique du rapport.
+Projet volontaire `firmware/diag-g27` ; `firmware/station-s3` reste inchangé. Transport, hôte IDF et console passive repris de DEV-05 `07eb76f54198737a5272f7eb6b85952f04a4825f` (carte `t_db8dc6c3`). DEV-06 `f3574c8951696212b21501310a6ba21b7ab28d12` (carte `t_5c18b607`) exige un layout vérifié et n’en livre aucun pour le matériel. Son décodeur n’est donc ni réécrit ni activé. `raw_valid` qualifie la copie d’un paquet, jamais un axe, un bouton ou un neutre. Un transfert vide ou au-delà du maximum de l’endpoint est rejeté ; sans layout attesté, une longueur admissible ne valide pas la sémantique du rapport.
 
 La porte physique du [BOARD_PROFILE](../hardware/BOARD_PROFILE.md) n’est pas franchie : aucune mesure, aucun branchement, aucun flash ni autorisation de banc. Cette notice ne clôt ni G1 ni DEV-19/20.
 
@@ -26,7 +26,7 @@ La porte physique du [BOARD_PROFILE](../hardware/BOARD_PROFILE.md) n’est pas f
    cmake -S tests/native -B build/native
    cmake --build build/native
    ctest --test-dir build/native --output-on-failure
-   idf.py -C firmware/station-dfgt -B "$PWD/build/station-dfgt" -D IDF_TARGET=esp32s3 build
+   idf.py -C firmware/diag-g27 -B "$PWD/build/station-dfgt" -D IDF_TARGET=esp32s3 build
    ```
 
    Seul ce projet optionnel, distinct de station-s3, est **exclusivement passif** (pas un firmware de conduite). Le flash reste une opération manuelle DEV-08 sur matériel préalablement identifié et autorisé. Ouvrir un journal brut de la console locale sur **USB-UART / UART0**, 115200 8N1, sans contrôle de flux ; terminal en LF ou CRLF, echo local désactivé et sauvegarde des octets reçus. Depuis l'environnement IDF, `python -m serial.tools.miniterm --raw --eol LF /dev/ttyUSB0 115200` est une possibilité de terminal (adapter le chemin au pont réellement identifié, conserver la trace via le terminal). Les caractères de contrôle locaux du terminal ne sont pas des commandes firmware. Voiture toujours hors tension. Ne mettre sous tension le bloc Logitech d'origine que selon la méthode DEV-08 approuvée ; garder la coupure du 24 V accessible et les mains hors trajectoire d'auto-calibration. **L'absence de sortie HID applicative ne supprime pas l'auto-calibration d'origine du volant**. Aucun essai de force ici.

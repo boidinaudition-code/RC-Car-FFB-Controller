@@ -57,7 +57,7 @@ set_tests_properties(settings_blocked_worker PROPERTIES TIMEOUT 10)
 # Store voiture disponible pour tests seulement, hors du CMake firmware.
 add_subdirectory(car_calibration)
 
-set(USB_TRANSPORT ../../firmware/station-dfgt/components/usb_transport)
+set(USB_TRANSPORT ../../firmware/diag-g27/components/usb_transport)
 add_executable(usb_transport_test usb_transport_test.cpp
   ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_diagnostic.cpp)
 target_include_directories(usb_transport_test PRIVATE ${USB_TRANSPORT}/include ../../components/contracts/include)
@@ -81,3 +81,7 @@ add_executable(g27_ffb_test g27_ffb_test.cpp)
 target_include_directories(g27_ffb_test PRIVATE ../../components/g27_raw/include)
 target_compile_options(g27_ffb_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME g27_ffb COMMAND g27_ffb_test)
+
+add_subdirectory(g27_input)
+
+add_subdirectory(usb_ffb_writer)
