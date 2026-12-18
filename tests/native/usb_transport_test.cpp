@@ -13,15 +13,15 @@ static std::vector<std::uint8_t> config() {
 }
 int main() {
   auto c=config(); Interface i{};
-  assert(select_interface(0x046d,0xc29b,c.data(),c.size(),i)==Error::None);
+  assert(select_interface(0x046d,0xc24f,c.data(),c.size(),i)==Error::None);
   assert(i.number==3 && i.endpoint==0x81 && i.packet_bytes==8 && i.descriptor_bytes==4);
-  assert(select_interface(0x046d,0xc29a,c.data(),c.size(),i)==Error::Identity);
+  assert(select_interface(0x046d,0xc29b,c.data(),c.size(),i)==Error::Identity);  // G27 rejected
   assert(select_interface(0x046d,0xc294,c.data(),c.size(),i)==Error::Identity);
-  assert(select_interface(0x1234,0xc29b,c.data(),c.size(),i)==Error::Identity);
+  assert(select_interface(0x1234,0xc24f,c.data(),c.size(),i)==Error::Identity);
   c[14]=1;
-  assert(select_interface(0x046d,0xc29b,c.data(),c.size(),i)==Error::Interface);
+  assert(select_interface(0x046d,0xc24f,c.data(),c.size(),i)==Error::Interface);
   c=config();
-  assert(select_interface(0x046d,0xc29b,c.data(),c.size(),i)==Error::None);
+  assert(select_interface(0x046d,0xc24f,c.data(),c.size(),i)==Error::None);
   Transport t;
   assert(t.attach(i)==Error::None);
   const auto epoch=t.epoch();
@@ -107,16 +107,16 @@ int main() {
   // Refus fail-closed des configurations tronquées, ambiguës ou endpoints invalides.
   for (std::size_t n=0;n<c.size();++n) {
     Interface invalid{};
-    assert(select_interface(0x046d,0xc29b,c.data(),n,invalid)!=Error::None);
+    assert(select_interface(0x046d,0xc24f,c.data(),n,invalid)!=Error::None);
     assert(invalid.packet_bytes==0);
   }
   auto bad=config(); bad[9]=0;
-  assert(select_interface(0x046d,0xc29b,bad.data(),bad.size(),i)==Error::Descriptor);
+  assert(select_interface(0x046d,0xc24f,bad.data(),bad.size(),i)==Error::Descriptor);
   bad=config(); bad[29]=0x82; bad[31]=65;
-  assert(select_interface(0x046d,0xc29b,bad.data(),bad.size(),i)!=Error::None);
+  assert(select_interface(0x046d,0xc24f,bad.data(),bad.size(),i)!=Error::None);
   bad=config(); bad.insert(bad.end(),c.begin()+9,c.end()); bad[2]=static_cast<std::uint8_t>(bad.size());
-  assert(select_interface(0x046d,0xc29b,bad.data(),bad.size(),i)==Error::Interface);
-  bad=config(); assert(select_interface(0x046d,0xc29b,bad.data(),bad.size(),i)==Error::None);
+  assert(select_interface(0x046d,0xc24f,bad.data(),bad.size(),i)==Error::Interface);
+  bad=config(); assert(select_interface(0x046d,0xc24f,bad.data(),bad.size(),i)==Error::None);
   assert(t.capture(1,0)==Error::None); // ici périphérique toujours connecté
   t.stop_capture();
   assert(t.capture(10,0)==Error::None);

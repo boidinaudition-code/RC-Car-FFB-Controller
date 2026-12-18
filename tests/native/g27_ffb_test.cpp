@@ -16,5 +16,5 @@ int main() {
     assert(!range(901,p) && p==Payload{});
     assert(!range(39,p));
     assert((native_mode()[0]==Payload{0xf8,0x0a,0,0,0,0,0}));
-    assert((native_mode()[1]==Payload{0xf8,9,4,1,0,0,0}));
+    assert((native_mode()[1]==Payload{0xf8,9,5,1,0,0,0}));  // G29: mode selector 0x05
 }

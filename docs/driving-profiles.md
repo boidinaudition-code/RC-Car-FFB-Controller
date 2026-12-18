@@ -30,7 +30,7 @@ Le modèle et ses filtres ne changent pas. Les pleines échelles des effets rest
 
 ## 2. Comparaison numérique effectuée
 
-[Traces comparatives](../tests/fixtures/profiles/comparison-v1.json), [outil reproductible](../tools/reference/profiles_reference.mjs), [configuration figée](../tests/fixtures/profiles/reference-config-v1.json). Les 14 scénarios du point 6 sont rejoués pour chaque profil avec les mêmes entrées synthétiques déjà corrigées/anti-aliasées, à précision stockée, cap 50 ; gain initial du profil (sauf baisse à 10 % au tick 800 ms dans gain_reduction). Aucun modèle physique de voiture ou boucle mécanique G27. Ancien SOFT rejoué comme référence ; comparaison additionnelle à gain identique 30 % pour distinguer coefficients et plafonds.
+[Traces comparatives](../tests/fixtures/profiles/comparison-v1.json), [outil reproductible](../tools/reference/profiles_reference.mjs), [configuration figée](../tests/fixtures/profiles/reference-config-v1.json). Les 14 scénarios du point 6 sont rejoués pour chaque profil avec les mêmes entrées synthétiques déjà corrigées/anti-aliasées, à précision stockée, cap 50 ; gain initial du profil (sauf baisse à 10 % au tick 800 ms dans gain_reduction). Aucun modèle physique de voiture ou boucle mécanique G29. Ancien SOFT rejoué comme référence ; comparaison additionnelle à gain identique 30 % pour distinguer coefficients et plafonds.
 
 | Scénario | Ancien SOFT | SOFT v1 | ROUTE v1 | TERRE v1 |
 |---|---:|---:|---:|---:|

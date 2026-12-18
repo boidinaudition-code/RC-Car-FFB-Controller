@@ -1,6 +1,6 @@
 # Tableau de bord CYD — conception v0.5
 
-**Migration G27 (18/12/2026) :** le G27 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G27. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G27.
+**Migration G29 (18/12/2026) :** le G29 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G29. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G29.
 
 
 **Formats wire :** le [contrat v5 strict candidat, §4](contracts.md#4-uart-cyd-v5--snapshot-complet) prime sur les tailles/sous-pages historiques v4 ci-dessous : payload SNAPSHOT 97, décodé 125, COBS 126 + séparateur, CAL_IMU=5 avec miroir de validité et QUERY hors service 0/0 frais <300 ms. v1–v4 rejetées en production ; les fixtures v4 restent une régression, pas un repli. Aucun gel S1 avant revue indépendante.
@@ -12,11 +12,11 @@
 Combiné d'instrumentation 2,8 pouces fixé à la base immobile du Driving Force GT. ESP32-2432S028 déjà possédé. Le poste final reste autonome : volant, pédales, alimentation d'origine, boîtier CYD + ESP32-S3, alimentation 5 V indépendante. La vidéo Caddx est hors périmètre.
 
 ## Répartition
-Le CYD (ESP32 classique + TFT 320x240) n'a pas d'USB host natif. Il ne pilote ni la voiture ni le moteur du volant. Le S3 gère le G27, FFB, radio, états de sécurité et paramètres persistants. Le CYD est une IHM déportée câblée. Pas de deuxième radio Wi-Fi : désactiver Wi-Fi/BLE du CYD. UART remappé exclusivement, UART0 réservé au diagnostic/flash.
+Le CYD (ESP32 classique + TFT 320x240) n'a pas d'USB host natif. Il ne pilote ni la voiture ni le moteur du volant. Le S3 gère le G29, FFB, radio, états de sécurité et paramètres persistants. Le CYD est une IHM déportée câblée. Pas de deuxième radio Wi-Fi : désactiver Wi-Fi/BLE du CYD. UART remappé exclusivement, UART0 réservé au diagnostic/flash.
 
 ```mermaid
 flowchart LR
-  P[Pédales] --> W[G27]
+  P[Pédales] --> W[G29]
   W <-->|USB axes boutons et FFB| S[S3 maître]
   S <-->|UART 3,3 V| D[CYD écran]
   S <-->|ESP-NOW chiffré| C[ESP32 Rustler]
@@ -29,7 +29,7 @@ flowchart LR
 
 ## Liaison locale S3 - CYD
 UART 115200 8N1, fils courts (<30 cm cible), TX/RX croisés et masse. Sur S3 N16R8 double USB-C : GPIO17 TX et GPIO18 RX, à confirmer physiquement sur la carte reçue. Croiser vers GPIO22 RX et GPIO27 TX du CYD, masse commune. Sur CYD, CN1 GPIO22 RX et GPIO27 TX (si GPIO22 non routé sur CN1, utiliser P3 GPIO22 après mesure de continuité). Vérifier que les deux broches sont libres sur la variante. Ne pas utiliser GPIO21 rétroéclairage ni GPIO35 en sortie. Résistances série 220–330 ohms facultatives, aucune tension 5 V sur GPIO. Ne pas connecter le 3V3 entre cartes. UART1 ou UART2 remappé, pas UART0 de debug/flash.
-Alimentation : source 5 V régulée 2–3 A partagée via distribution USB protégée, chaque branche dédiée. S3 N16R8 : alimentation par USB-UART, adaptateur OTG sur USB natif. Vérifier VBUS, courant disponible, protection et absence de retour de tension avant G27 ; si nécessaire interface host externe protégée. Ne pas appliquer les commandes de sélection VBUS de l'ancienne carte USB-OTG. Voir ../hardware/BOARD_PROFILE.md. Pas de double alimentation. CYD 5 V via son connecteur USB ou VIN 5 V confirmé, jamais via CN1 3V3. Pas de 24 V dans le boîtier, alimentation originale intacte. Tester brownouts avec volant actif et écran à pleine luminosité. Sur le banc, programmer avec source unique.
+Alimentation : source 5 V régulée 2–3 A partagée via distribution USB protégée, chaque branche dédiée. S3 N16R8 : alimentation par USB-UART, adaptateur OTG sur USB natif. Vérifier VBUS, courant disponible, protection et absence de retour de tension avant G29 ; si nécessaire interface host externe protégée. Ne pas appliquer les commandes de sélection VBUS de l'ancienne carte USB-OTG. Voir ../hardware/BOARD_PROFILE.md. Pas de double alimentation. CYD 5 V via son connecteur USB ou VIN 5 V confirmé, jamais via CN1 3V3. Pas de 24 V dans le boîtier, alimentation originale intacte. Tester brownouts avec volant actif et écran à pleine luminosité. Sur le banc, programmer avec source unique.
 
 ## UX 320x240 paysage
 
@@ -48,13 +48,13 @@ Gain du profil actif, recentrage, amortissement, effort latéral, lacet, bosses,
 Profils initiaux : SOFT 30 %, ROUTE 50 %, TERRE 40 % de gain, effets différenciés selon [driving-profiles.md](driving-profiles.md). Comparaisons synthétiques exécutées, aucune validation physique. Modifier les effets uniquement désarmé ; changement profil/gain/luminosité armé NORMAL si qualifiés, transition profil progressive 500 ms. Baisse et OFF prioritaires.
 Plafond initial Umax=0.05 sur banc, ensuite au maximum 0.15 après validation (cf. force-feedback.md). u_out borné par Umax * gain/100, avec arrêt immédiat prioritaire ; 100 % signifie plafond validé et non moteur pleine puissance. Gain initial 30 %. Réduction immédiate si la nouvelle limite est plus basse, montée lissée.
 
-## Commandes G27 (UX à valider pour G27)
+## Commandes G29 (UX à valider pour G29)
 
-> **Le G27 dispose de 11 boutons sur le volant + 4 sur le levier de vitesses + 2 palettes**
+> **Le G29 dispose de 11 boutons sur le volant + 4 sur le levier de vitesses + 2 palettes**
 
 - D-pad gauche/droite : cycle Conduite, Réglages rapides, FFB avancé, Télémétrie, Système ; armé NORMAL : Conduite/Rapides/Télémétrie ; Rapides n’autorise que baisse du gain, hausse qualifiée, profil et luminosité qualifiés. En DEGRADED_CYD, aucune navigation. Haut/bas sélectionne les lignes. Pas de menu principal obligatoire.
-- **Note :** Le G27 ne dispose pas de molette rouge ; mapping gain sur Conduite à confirmer DEV-08. Enter : accès rapide réglages NORMAL, ouvrir/valider. Rond : retour/annulation ; Triangle : accueil immédiat. D-pad verrouillé en édition.
-- Carré : FFB OFF unidirectionnel ; réactivation explicite uniquement désarmé. START : ARM volontaire après maintien ~1 s et interverrouillages ; SELECT : désarmement immédiat ; bouton dédié STOP G27 (à confirmer DEV-08) : STOP prioritaire ; palettes G27 : disponibles pour mapping. PS : demande mode dégradé après STOP et conditions v4 ; autres boutons réservés/inactifs.
+- **Note :** Le G29 ne dispose pas de molette rouge ; mapping gain sur Conduite à confirmer DEV-08. Enter : accès rapide réglages NORMAL, ouvrir/valider. Rond : retour/annulation ; Triangle : accueil immédiat. D-pad verrouillé en édition.
+- Carré : FFB OFF unidirectionnel ; réactivation explicite uniquement désarmé. START : ARM volontaire après maintien ~1 s et interverrouillages ; SELECT : désarmement immédiat ; bouton dédié STOP G29 (à confirmer DEV-08) : STOP prioritaire ; palettes G29 : disponibles pour mapping. PS : demande mode dégradé après STOP et conditions v4 ; autres boutons réservés/inactifs.
 - Le maître interprète les rapports HID, pas le CYD. Capturer tous les boutons, combinaisons et relâchements DEV-06/08 ; confirmer GT et SELECT accessibles sur débattement autorisé. Si non reconnu/inadapté, bloquer validation et soumettre remappage au propriétaire. Aucune reprise automatique. Arrêt physique obligatoire.
 - STOP/SELECT/Carré indépendants des pages et prioritaires sur l'édition ; ARM ne résulte jamais d'une action de menu. La traduction du désarmement et les champs UI sont spécifiés dans contracts.md v4, à revoir par DEV-02 sans modification unilatérale. Voir [règles détaillées](ui-preview.md).
 

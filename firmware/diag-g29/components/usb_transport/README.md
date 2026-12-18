@@ -1,8 +1,8 @@
 # USB Transport — profil diagnostic DEV-05
 
-Le firmware diag-g27 (ancien chemin station-dfgt) est un profil de diagnostic passif ciblant le G27 natif. Aucun build ni essai physique G27 vérifié.
+Le firmware diag-g29 (ancien chemin station-dfgt) est un profil de diagnostic passif ciblant le G29 natif. Aucun build ni essai physique G29 vérifié.
 
-Ce composant est un **bring-up USB passif**, pas un firmware de conduite ni un backend FFB. Le projet volontaire diag-g27 démarre dans ce profil ; aucune radio, aucun actionneur, aucun armement et aucune sortie HID ne sont initialisés. `Transport::try_output` refuse toujours. Les commandes de changement de mode Logitech sont absentes ; un volant qui démarre avec un autre PID est refusé.
+Ce composant est un **bring-up USB passif**, pas un firmware de conduite ni un backend FFB. Le projet volontaire diag-g29 démarre dans ce profil ; aucune radio, aucun actionneur, aucun armement et aucune sortie HID ne sont initialisés. `Transport::try_output` refuse toujours. Les commandes de changement de mode Logitech sont absentes ; un volant qui démarre avec un autre PID est refusé.
 
 ## Contrat local et intégration
 
@@ -14,7 +14,7 @@ Ce composant est un **bring-up USB passif**, pas un firmware de conduite ni un b
 
 ## Runtime et limites
 
-**Raccordement DEV-06 NON RÉALISÉ.** Aucun `Layout` de fixture ni `descriptor_verified` n'est embarqué. Il reste à extraire/valider le descripteur exact, interface/VID/PID, domaines absolus X14 et pédales8 indépendantes, usages des boutons G27 à relever, hat 0..7/null8, report ID/taille/offsets et à calculer le fingerprint selon calibration.md. Ni PID seul ni configuration utilisateur ne peuvent attester ces éléments. Le snapshot brut local n'est jamais USB_OK/ARM. Le futur raccordement doit garder identité/epoch/temps distincts et état/santé réellement courants ; tout reset/perte de file d'entrée invalide/purge/renouvelle l'epoch avant nouvelle donnée validée. Les faits matériels restent réservés à DEV-08.
+**Raccordement DEV-06 NON RÉALISÉ.** Aucun `Layout` de fixture ni `descriptor_verified` n'est embarqué. Il reste à extraire/valider le descripteur exact, interface/VID/PID, domaines absolus X14 et pédales8 indépendantes, usages des boutons G29 à relever, hat 0..7/null8, report ID/taille/offsets et à calculer le fingerprint selon calibration.md. Ni PID seul ni configuration utilisateur ne peuvent attester ces éléments. Le snapshot brut local n'est jamais USB_OK/ARM. Le futur raccordement doit garder identité/epoch/temps distincts et état/santé réellement courants ; tout reset/perte de file d'entrée invalide/purge/renouvelle l'epoch avant nouvelle donnée validée. Les faits matériels restent réservés à DEV-08.
 
 Tâches : bibliothèque USB priorité 5/stack 4096 ; client priorité 4/12288 ; RX UART0 priorité 4/4096 ; TX UART0 priorité 1/4096. Le client traite les événements sans attente puis une commande et un rapport par tick ; ce n'est **pas** une preuve de latence temps réel. Les callbacks ne loggent pas et ne bloquent pas sur une FIFO. Commandes 8 entrées ; JSONL 4 entrées de 2560 octets maximum. TX série est hors tâche USB. Les pertes de sortie/commandes, erreurs UART et rejets parseur sont comptés dans `health` (événement complémentaire). Ne pas saturer la console : attendre chaque réponse. STOP reste hors FIFO et ne dépend pas de la sortie série ; il annule ici uniquement la capture (aucun actionneur n'existe).
 
@@ -32,7 +32,7 @@ Conception originale MIT, adaptée aux API et au schéma tâches/callbacks de l'
 cmake -S tests/native -B build/native
 cmake --build build/native
 ctest --test-dir build/native --output-on-failure
-idf.py -C firmware/diag-g27 -B "$PWD/build/station-dfgt" -D IDF_TARGET=esp32s3 build
+idf.py -C firmware/diag-g29 -B "$PWD/build/station-dfgt" -D IDF_TARGET=esp32s3 build
 ```
 
 Les mocks compilent **le même** `usb_idf_host.cpp` contre une fausse API IDF : attachement/retrait, callbacks retardés, erreurs IN/soumission, refus PID, timeout EP0 et réénumération avant drainage. `usb_transport_test` couvre sélection, état, file/capture, console et refus des sorties ; `usb_diagnostic_json` parse la réponse réellement sérialisée avec un descripteur synthétique de taille maximale. Le runtime FreeRTOS/UART est compilé pour S3, **pas exécuté sur matériel** par ces tests. Voir [capture et VBUS](../../../../docs/usb-capture.md). Les G1/FFB restent fermées jusqu'aux preuves du propriétaire.

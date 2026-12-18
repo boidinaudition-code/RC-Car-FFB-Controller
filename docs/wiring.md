@@ -3,11 +3,11 @@
 Schémas de principe et liste de connexions, pas PCB validé. Toutes les tensions sont à mesurer avant connexion. Débrancher l'accu et retirer le pignon moteur ou déconnecter le moteur durant le montage. Ne pas ouvrir les blocs secteur.
 
 ## Poste autonome (USB natif)
-Les pédales restent raccordées au G27, bloc secteur d'origine accessible.
+Les pédales restent raccordées au G29, bloc secteur d'origine accessible.
 
 ```mermaid
 flowchart LR
-  A[Bloc Logitech 24 V origine] --> W[G27]
+  A[Bloc Logitech 24 V origine] --> W[G29]
   P[Pédales] --> W
   B[Alim 5 V USB stable] --> H[S3 N16R8 USB natif]
   H <-->|D+ D- GND| W
@@ -15,7 +15,7 @@ flowchart LR
   H <-->|ESP-NOW| R[ESP32-S3 N16R8 véhicule]
 ```
 
-Station : alimenter par USB-UART ; utiliser l'adaptateur USB-C mâle vers USB-A femelle possédé sur le port USB natif. D- GPIO19, D+ GPIO20 ; ne pas doubler les lignes sur les headers. Vérifier 5 V VBUS sous charge, protection, rôle USB-C et absence de retour de tension avant de connecter le G27. Si nécessaire interface host externe protégée et isolée contre le retour. Voir [BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md). Ne pas relier les 24 V Logitech à VBUS. Pas de câble USB A-A.
+Station : alimenter par USB-UART ; utiliser l'adaptateur USB-C mâle vers USB-A femelle possédé sur le port USB natif. D- GPIO19, D+ GPIO20 ; ne pas doubler les lignes sur les headers. Vérifier 5 V VBUS sous charge, protection, rôle USB-C et absence de retour de tension avant de connecter le G29. Si nécessaire interface host externe protégée et isolée contre le retour. Voir [BOARD_PROFILE.md](../hardware/BOARD_PROFILE.md). Ne pas relier les 24 V Logitech à VBUS. Pas de câble USB A-A.
 
 ## Véhicule — alimentation / câblage réversible
 

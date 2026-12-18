@@ -10,7 +10,7 @@ static bool ctrl_pending{},in_pending{},submit_error{},gone{},closed{};
 static int claims{},submitted{};
 static std::array<std::uint8_t,34> config{{9,2,34,0,1,1,0,0x80,50,
   9,4,3,0,1,3,0,0,0,9,0x21,0x11,1,0,1,0x22,4,0,7,5,0x81,3,8,0,10}};
-static usb_device_desc_t descriptor{0x046d,0xc29b};
+static usb_device_desc_t descriptor{0x046d,0xc24f};  // G29 native PID
 esp_err_t usb_host_client_register(const usb_host_client_config_t* c,usb_host_client_handle_t* h) { client_config=*c; *h=&client_config; return 0; }
 static void complete_control();
 static bool dispatch_control{};
@@ -78,7 +78,7 @@ int main() {
   descriptor.idProduct=0xc294; event(true); host.step(1022);
   assert(closed && !ctrl_pending && t.error()==Error::Identity);
   assert(host.observed_vid()==0x046d && host.observed_pid()==0xc294);
-  descriptor.idProduct=0xc29b;
+  descriptor.idProduct=0xc24f;  // G29 native PID — accepted
   event(true); host.step(1023); complete_control(); host.step(1024);
   event(false); event(true); // nouvelle énumération avant drainage de l'ancien IN
   host.step(1025); assert(!closed);

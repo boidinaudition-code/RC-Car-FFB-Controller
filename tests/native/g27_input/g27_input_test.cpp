@@ -1,6 +1,6 @@
-// g27_input_test.cpp — CTest suite for the G27 HID input decoder.
+// g27_input_test.cpp — CTest suite for the G29 HID input decoder.
 //
-// All test layouts here are SYNTHETIC: they do not represent a real G27 report.
+// All test layouts here are SYNTHETIC: they do not represent a real G29 report.
 // They are designed to exercise the decoder logic only; physical offsets are
 // marked as HYPOTHESIS in the production header.
 //

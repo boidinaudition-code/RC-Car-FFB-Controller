@@ -19,8 +19,11 @@ constexpr bool range(unsigned degrees, Payload& out) {
          static_cast<std::uint8_t>(degrees>>8),0,0,0};
     return true;
 }
-// Only after independent G27 identity proof in compatibility mode.
+// Only after independent G29 identity proof in compatibility mode.
+// G29 mode selector byte is 0x05 (G27 uses 0x04). Both share the 0xf8/0x0a preamble.
+// HYPOTHESIS: verify sequence against DEV-08 physical G29 USB capture.
+// Source: documented protocol facts from new-lg4ff/hid-lg4ff.c (GPL, not copied).
 constexpr std::array<Payload,2> native_mode() {
-    return {{{0xf8,0x0a,0,0,0,0,0},{0xf8,0x09,0x04,0x01,0,0,0}}};
+    return {{{0xf8,0x0a,0,0,0,0,0},{0xf8,0x09,0x05,0x01,0,0,0}}};
 }
 }

@@ -40,7 +40,7 @@ inline std::uint32_t bits(const std::uint8_t* p,unsigned offset,unsigned width) 
 inline bool decode(std::uint16_t vid,std::uint16_t pid,const Layout& l,
                    const std::uint8_t* p,std::size_t n,Raw& out) {
     out={};
-    if(vid!=0x046d || pid!=0xc29b || !p || !valid_layout(l) || n!=l.bytes ||
+    if(vid!=0x046d || pid!=0xc24f || !p || !valid_layout(l) || n!=l.bytes ||
        (l.has_report_id && p[0]!=l.report_id)) return false;
     Raw x{};
     x.steering=static_cast<std::uint16_t>(bits(p,l.steering,14));
