@@ -15,7 +15,7 @@ struct usb_host_client_config_t {
   bool is_synchronous; int max_num_event_msg;
   struct { void (*client_event_callback)(const usb_host_client_event_msg_t*,void*); void* callback_arg; } async;
 };
-struct usb_device_desc_t { std::uint16_t idVendor, idProduct; std::uint8_t bMaxPacketSize0{64}; };
+struct usb_device_desc_t { std::uint16_t idVendor, idProduct; std::uint8_t bMaxPacketSize0{64}; std::uint16_t bcdDevice{}; };
 struct usb_config_desc_t { std::uint8_t bLength,bDescriptorType; std::uint16_t wTotalLength; };
 enum usb_transfer_status_t { USB_TRANSFER_STATUS_COMPLETED, USB_TRANSFER_STATUS_ERROR, USB_TRANSFER_STATUS_NO_DEVICE };
 struct usb_transfer_t {

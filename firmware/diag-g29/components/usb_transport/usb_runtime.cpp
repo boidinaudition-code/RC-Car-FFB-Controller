@@ -28,6 +28,7 @@ IdfHost host(transport);
 QueueHandle_t commands, messages, uart_events;
 std::atomic<bool> stop_requested{false};
 std::atomic<bool> library_failed{false};
+std::atomic<bool> mode_switch_requested{false};
 std::atomic<std::uint32_t> tx_drops{0}, command_drops{0}, parser_rejects{0}, uart_errors{0};
 std::atomic<std::uint32_t> current_epoch{0}, capture_generation{0};
 std::uint32_t now_ms() { return static_cast<std::uint32_t>(esp_timer_get_time()/1000); }
@@ -69,6 +70,7 @@ void uart_rx(void*) {
       publish(error);
     }
     if (parser.take_stop()) { stop_requested=true; xQueueReset(commands); }
+    if (parser.take_mode_switch()) { mode_switch_requested=true; }
     if (auto c=parser.take_command()) {
       if (xQueueSend(commands,&*c,0)!=pdTRUE) ++command_drops;
     }
@@ -96,8 +98,8 @@ void client_task(void*) {
     current_epoch=transport.epoch();
     if (previous_epoch!=transport.epoch()) {
       previous_epoch=transport.epoch(); ++capture_generation;
-      std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"log\",\"event\":\"usb_state\",\"epoch\":%lu,\"connected\":%s,\"error\":%u,\"observed_vid\":%u,\"observed_pid\":%u}\n",
-        static_cast<unsigned long>(transport.epoch()),transport.connected()?"true":"false",static_cast<unsigned>(transport.error()),host.observed_vid(),host.observed_pid());
+      std::snprintf(m.text,sizeof(m.text),"{\\"kind\\":\\"log\\",\\"event\\":\\"usb_state\\",\\"epoch\\":%lu,\\"connected\\":%s,\\"compat_mode\\":%s,\\"error\\":%u,\\"observed_vid\\":%u,\\"observed_pid\\":%u,\\"observed_bcd\\":\\"0x%04x\\",\\"mode_switch\\":\\"%s\\"}\\n",
+        static_cast<unsigned long>(transport.epoch()),transport.connected()?"true":"false",transport.compat_mode()?"true":"false",static_cast<unsigned>(transport.error()),host.observed_vid(),host.observed_pid(),static_cast<unsigned>(host.observed_bcd_device()),([&]()->const char*{switch(host.mode_switch_state()){case rc::usb::ModeSwitchState::Idle:return "idle";case rc::usb::ModeSwitchState::WaitReconnect:return "wait";case rc::usb::ModeSwitchState::Done:return "done";case rc::usb::ModeSwitchState::Failed:return "failed";default:return "switching";}})());
       m.capture=false; publish(m);
     }
     if (stop_requested.exchange(false)) {
@@ -105,10 +107,34 @@ void client_task(void*) {
       std::snprintf(m.text,sizeof(m.text),"{\"kind\":\"response\",\"req_id\":null,\"status\":\"OK\",\"code\":\"OK\",\"data\":{\"ffb_allowed\":false,\"capture_stopped\":true}}\n");
       m.capture=false; publish(m);
     }
+    if (mode_switch_requested.exchange(false)) {
+      if (diagnostic.service() && transport.compat_mode()) {
+        const bool ok=host.start_mode_switch();
+        std::snprintf(m.text,sizeof(m.text),
+          "{\"kind\":\"log\",\"event\":\"mode_switch_request\","
+          "\"accepted\":%s,\"attempts\":%u,\"bcd_device\":\"0x%04x\","
+          "\"g29_bcd_expected\":\"0x%04x\",\"g29_identified\":%s}\n",
+          ok?"true":"false",
+          host.mode_switch_attempts(),
+          static_cast<unsigned>(host.observed_bcd_device()),
+          static_cast<unsigned>(rc::usb::kBcdDeviceG29Compat),
+          (host.observed_bcd_device()==rc::usb::kBcdDeviceG29Compat)?"true":"false");
+        m.capture=false; publish(m);
+      } else {
+        std::snprintf(m.text,sizeof(m.text),
+          "{\"kind\":\"log\",\"event\":\"mode_switch_rejected\","
+          "\"reason\":\"%s\"}\n",
+          !diagnostic.service()?"not_in_service_mode":
+          !transport.compat_mode()?"not_compat_mode":"unknown");
+        m.capture=false; publish(m);
+      }
+    }
     contracts::ConsoleCommand command{};
     if (xQueueReceive(commands,&command,0)==pdTRUE) {
       const bool capture_before=transport.capturing();
-      diagnostic.handle(command,transport,now,m.text,sizeof(m.text));
+      diagnostic.handle(command,transport,now,m.text,sizeof(m.text),
+                        host.mode_switch_state(),host.observed_bcd_device(),
+                        host.mode_switch_attempts());
       m.capture=false; publish(m);
       if (command.verb==contracts::ConsoleVerb::Version) {
         char digest[65]; hex(esp_app_get_description()->app_elf_sha256,32,digest);

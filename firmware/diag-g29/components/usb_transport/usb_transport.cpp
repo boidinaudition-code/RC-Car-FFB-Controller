@@ -3,50 +3,89 @@
 
 namespace rc::usb {
 static std::uint16_t le16(const std::uint8_t* p) { return p[0] | (std::uint16_t(p[1])<<8); }
-Error select_interface(std::uint16_t vid, std::uint16_t pid, const std::uint8_t* c,
-                       std::size_t n, Interface& output) {
+
+// select_interface — accepte C294 (compat) ET C24F (natif).
+//
+// Mode C24F (natif) : validation HID complète (descripteur, endpoint IN, rapport HID).
+// Mode C294 (compat) : validation allégée — interface HID de classe 3 suffisante.
+//   L'endpoint OUT est détecté mais pas obligatoire ; descriptor_bytes peut être 0.
+//   Utilisé pour l'identification bcdDevice et la bascule de mode.
+Error select_interface(std::uint16_t vid, std::uint16_t pid, std::uint16_t bcd_device,
+                       const std::uint8_t* c, std::size_t n, Interface& output) {
   output={};
-  if (vid!=0x046d || pid!=0xc24f) return Error::Identity;
+  if (vid!=kVendorLogitech) return Error::Identity;
+  if (pid!=kPidCompatLogitech && pid!=kPidG29Native) return Error::Identity;
+
+  const bool compat = (pid==kPidCompatLogitech);
+
   if (!c || n<9 || n>kDescriptorBytes || c[0]!=9 || c[1]!=2 || le16(c+2)!=n)
     return Error::Descriptor;
+
   Interface selected{}, current{};
   unsigned matches=0, endpoints=0, expected=0, inputs=0;
   bool candidate=false, hid=false;
-  auto finish=[&]() {
+
+  auto finish=[&]() -> bool {
     if (!candidate) return true;
+    if (compat) {
+      // Mode compat : accepte interface HID avec au moins 1 endpoint IN.
+      // Le HID descriptor (0x21) est optionnel en compat — le G29 en C294
+      // peut présenter une interface sans rapport HID explicite.
+      if (inputs<1) return false;
+      selected=current; ++matches; return true;
+    }
+    // Mode natif : validation complète (1 IN, counts corrects, rapport HID requis).
     if (!hid || inputs!=1 || endpoints!=expected || !current.descriptor_bytes) return false;
     selected=current; ++matches; return true;
   };
+
   for (std::size_t p=9;p<n;) {
     if (n-p<2 || c[p]<2 || c[p]>n-p) return Error::Descriptor;
     auto d=c+p;
-    if (d[1]==4) {
+    if (d[1]==4) { // Interface descriptor
       if (!finish() || d[0]!=9) return Error::Interface;
       current={}; current.number=d[2]; endpoints=inputs=0; expected=d[4]; hid=false;
-      candidate=d[3]==0 && d[5]==3 && d[6]==0 && d[7]==0;
-    } else if (candidate && d[1]==0x21) {
+      // Classe HID = 3, sous-classe 0, protocole 0, alt-setting 0.
+      candidate=(d[3]==0 && d[5]==3 && d[6]==0 && d[7]==0);
+    } else if (candidate && d[1]==0x21) { // HID descriptor
       if (hid || d[0]<9 || d[5]!=1 || d[6]!=0x22 || d[0]!=9) return Error::Descriptor;
       current.descriptor_bytes=le16(d+7); hid=true;
-      if (!current.descriptor_bytes || current.descriptor_bytes>kDescriptorBytes) return Error::Length;
-    } else if (candidate && d[1]==5) {
+      if (!compat && (!current.descriptor_bytes || current.descriptor_bytes>kDescriptorBytes))
+        return Error::Length;
+    } else if (candidate && d[1]==5) { // Endpoint descriptor
       if (d[0]!=7 || (d[2]&0x70) || !(d[2]&0x0f) || d[3]!=3 ||
-          !le16(d+4) || le16(d+4)>kReportBytes || !d[6]) return Error::Interface;
+          !le16(d+4) || le16(d+4)>kReportBytes || !d[6]) {
+        if (!compat) return Error::Interface;
+        // Mode compat : endpoint malformé ignoré plutôt que fatal.
+        ++endpoints; p+=d[0]; continue;
+      }
       ++endpoints;
-      if (d[2]&0x80) {
+      if (d[2]&0x80) { // IN endpoint
         ++inputs; current.endpoint=d[2]; current.packet_bytes=le16(d+4); current.interval=d[6];
+      } else { // OUT endpoint
+        current.has_out=true; current.out_endpoint=d[2]; current.out_packet_bytes=le16(d+4);
       }
     }
     p+=d[0];
   }
   if (!finish() || matches!=1) return Error::Interface;
-  output=selected; output.vid=vid; output.pid=pid; return Error::None;
+  output=selected;
+  output.vid=vid; output.pid=pid; output.bcd_device=bcd_device; output.compat_mode=compat;
+  return Error::None;
 }
+
 Error Transport::attach(const Interface& i) {
   if (connected_) return Error::Busy;
   disconnect();
-  if (!i.packet_bytes || i.packet_bytes>kReportBytes || !i.descriptor_bytes ||
-      i.descriptor_bytes>kDescriptorBytes || !(i.endpoint&0x80) ||
-      (i.endpoint&0x70) || !(i.endpoint&15) || !i.interval) return error_=Error::Interface;
+  // En mode compat (C294), packet_bytes peut être 0 (pas encore de descripteur complet).
+  if (!i.compat_mode) {
+    if (!i.packet_bytes || i.packet_bytes>kReportBytes || !i.descriptor_bytes ||
+        i.descriptor_bytes>kDescriptorBytes || !(i.endpoint&0x80) ||
+        (i.endpoint&0x70) || !(i.endpoint&15) || !i.interval) return error_=Error::Interface;
+  } else {
+    // Mode compat : seule contrainte minimale — au moins le vid/pid.
+    if (i.vid!=kVendorLogitech || i.pid!=kPidCompatLogitech) return error_=Error::Identity;
+  }
   interface_=i; connected_=true; error_=Error::None; return Error::None;
 }
 void Transport::disconnect() {
@@ -72,8 +111,6 @@ Error Transport::input(std::uint32_t epoch, const std::uint8_t* bytes, std::size
   if (capturing_) {
     if (count_==kQueueSize) {
       ++dropped_;
-      // Une perte de rapport interdit toute continuité implicite pour le futur
-      // décodeur : invalider, purger et renouveler l'epoch, puis réénumérer.
       fail(Error::Busy); return Error::Busy;
     }
     queue_[(head_+count_)%kQueueSize]=latest_; ++count_;

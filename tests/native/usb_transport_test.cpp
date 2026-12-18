@@ -16,7 +16,9 @@ int main() {
   assert(select_interface(0x046d,0xc24f,c.data(),c.size(),i)==Error::None);
   assert(i.number==3 && i.endpoint==0x81 && i.packet_bytes==8 && i.descriptor_bytes==4);
   assert(select_interface(0x046d,0xc29b,c.data(),c.size(),i)==Error::Identity);  // G27 rejected
-  assert(select_interface(0x046d,0xc294,c.data(),c.size(),i)==Error::Identity);
+  // C294 est maintenant accepté comme mode compat (G29 démarre en C294)
+  assert(select_interface(0x046d,0xc294,c.data(),c.size(),i)==Error::None);
+  assert(i.compat_mode && i.pid==0xc294);
   assert(select_interface(0x1234,0xc24f,c.data(),c.size(),i)==Error::Identity);
   c[14]=1;
   assert(select_interface(0x046d,0xc24f,c.data(),c.size(),i)==Error::Interface);
@@ -136,4 +138,50 @@ int main() {
   assert(std::strlen(large)<sizeof(large)-1 && std::strstr(large,"\"status\":\"OK\""));
   assert(std::string(large).substr(std::strlen(large)-3)=="}}\n");
   std::puts(large); // JSON réellement produit, vérifiable par le test Python.
+
+// ── Tests mode compatible (C294) ─────────────────────────────────────────
+{
+  // Config C294 : interface HID de classe 3 avec un endpoint IN uniquement.
+  std::vector<std::uint8_t> cc{
+    9,2,25,0,1,1,0,0x80,50,  // config desc (25 total bytes)
+    9,4,0,0,1,3,0,0,0,       // interface desc : class=3, subclass=0, protocol=0
+    7,5,0x81,3,8,0,10         // endpoint IN 0x81, interrupt, 8 bytes, interval 10
+  };
+  cc[2]=static_cast<uint8_t>(cc.size()); cc[3]=0; // fix wTotalLength
+  Interface ic{};
+  // C294 accepté en mode compat (bcdDevice=kBcdDeviceG29Compat)
+  assert(select_interface(0x046d,kPidCompatLogitech,kBcdDeviceG29Compat,
+                          cc.data(),cc.size(),ic)==Error::None);
+  assert(ic.compat_mode && ic.pid==kPidCompatLogitech);
+  assert(ic.bcd_device==kBcdDeviceG29Compat);
+  assert(!ic.has_out); // pas d'OUT dans ce descripteur
+  // C294 avec bcdDevice inconnu : toujours accepté (ID pas forcé ici)
+  assert(select_interface(0x046d,kPidCompatLogitech,0x1234,
+                          cc.data(),cc.size(),ic)==Error::None);
+  assert(ic.compat_mode && ic.bcd_device==0x1234);
+  // C24F est rejeté comme Identity si compat_mode inattendu — non : C24F avec ce descripteur?
+  // Le descripteur compat (sans HID descriptor_bytes) doit être rejeté en mode natif.
+  Interface in2{};
+  auto e=select_interface(0x046d,kPidG29Native,0,cc.data(),cc.size(),in2);
+  assert(e==Error::Interface); // C24F sans rapport HID est invalide
+  // Compat avec OUT endpoint
+  std::vector<std::uint8_t> cc_out{
+    9,2,32,0,1,1,0,0x80,50,
+    9,4,0,0,2,3,0,0,0,
+    7,5,0x81,3,8,0,10,  // IN
+    7,5,0x01,3,8,0,10   // OUT (endpoint 0x01)
+  };
+  cc_out[2]=static_cast<uint8_t>(cc_out.size()); cc_out[3]=0;
+  Interface ic_out{};
+  assert(select_interface(0x046d,kPidCompatLogitech,kBcdDeviceG29Compat,
+                          cc_out.data(),cc_out.size(),ic_out)==Error::None);
+  assert(ic_out.compat_mode && ic_out.has_out);
+  assert(ic_out.out_endpoint==0x01);
+  // Transport::attach en mode compat
+  Transport tc;
+  assert(tc.attach(ic)==Error::None);
+  assert(tc.connected() && tc.compat_mode());
+  tc.disconnect(); assert(!tc.connected() && !tc.compat_mode());
+}
+
 }

@@ -44,12 +44,38 @@ Avant toute connexion du G29 :
 ### 1b. Passage en mode natif (séquence de bascule)
 
 > Cette étape est conditionnelle à l'accord du propriétaire et aux preuves d'identité G29.
+> Le firmware `diag-g29` inclut désormais la commande `mode switch` pour la bascule sur banc isolé.
 
-Références : hid-lg4ff.c (Linux) séquences ext09_g27 `{0xf8, 0x09, 0x04, 0x01, ...}`
-Prérequis : firmware de qualification actif (DISTINCT du diag-g29 passif — à développer DEV-07)
+Références : `hid-lg4ff.c` (Linux) séquences `ext09_g29` `{0xf8, 0x09, 0x05, 0x01, ...}`
+Séquence candidate implémentée (HYPOTHESIS — à confirmer via DEV-08) :
+- CMD1 : `F8 0A 00 00 00 00 00`
+- CMD2 : `F8 09 05 01 01 00 00`
 
-> **Le firmware diag-g29 passif n'effectue PAS la bascule de mode.** Cette qualification est
-> réservée à un profil distinct avec interverrouillages spécifiques (DEV-07).
+Prérequis :
+- [ ] Mode service actif (`service enter isolated`)
+- [ ] G29 connecté en mode compat (PID `0xC294` confirmé par `usb describe`)
+- [ ] `bcdDevice` = `0x1350` (valeur attendue G29 en mode compat — HYPOTHESIS)
+
+Procédure :
+```
+1 service enter isolated
+2 usb describe         # vérifier pid=0xC294 et bcd_device=0x1350
+3 mode switch          # déclenche la séquence CMD1 → délai 50ms → CMD2
+```
+
+Surveiller les logs :
+- `mode_switch_request` : `{ "accepted": true, "attempts": 1, "bcd_device": "0x1350", "g29_identified": true }`
+- Attendre la déconnexion + réénumération (timeout 5 s)
+- Log `usb_state` avec `observed_pid` = 49743 (`0xC24F`) et `mode_switch` = `done`
+- Si `mode_switch_rejected` : raison `not_in_service_mode`, `not_compat_mode` ou `unknown`
+- Si échec : `mode_switch` = `failed` dans le log `usb_state`, tenter à nouveau (max 3 fois)
+
+> **Interverrouillages de sécurité :**
+> - La commande `mode switch` est refusée si le mode service n'est pas actif.
+> - La commande est refusée si le périphérique n'est pas en mode compat (PID ≠ 0xC294).
+> - Maximum 3 tentatives de bascule (anti-boucle).
+> - Timeout 5 s sur l'attente de réénumération vers C24F.
+> - En cas d'échec définitif : `mode_switch` = `failed` et aucun réarmement automatique.
 
 ---
 

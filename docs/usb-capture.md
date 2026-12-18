@@ -1,9 +1,8 @@
 # DEV-05 — Préparer la capture USB passive du G29
 
-**Migration G29 :** le projet de capture a migré vers `firmware/diag-g29` (ancien chemin station-dfgt), mais accepte désormais uniquement le PID natif G29. Build et essais non vérifiés ; aucune sortie HID ni bascule de mode.
+**Migration G29 :** le projet de capture a migré vers `firmware/diag-g29` (ancien chemin station-dfgt). Le firmware inclut désormais la commande `mode switch` pour basculer le G29 de mode compatible (`0xC294`) vers mode natif (`0xC24F`) sur banc isolé. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
 
-
-**Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../firmware/diag-g29/components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
+**Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../firmware/diag-g29/components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode *sauf sur demande explicite `mode switch`*. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
 
 ## Périmètre logiciel et provenance
 
@@ -36,9 +35,11 @@ La porte physique du [BOARD_PROFILE](../hardware/BOARD_PROFILE.md) n’est pas f
    1 status
    2 health
    3 service enter isolated
-   4 usb describe
-   5 usb axes
-   6 capture usb 5
+   4 usb describe          # PID observé (attendu 0xC294 en démarrage G29)
+   5 mode switch           # bascule C294 → C24F (si pid=0xC294 et bcd_device=0x1350)
+   6 usb describe          # confirmer PID natif 0xC24F
+   7 usb axes
+   8 capture usb 5
    ```
 
 3. Conserver VID/PID, numéro d'interface et endpoints HID, descripteur de rapports brut, longueurs et ID observés, horodatage monotone, epoch de connexion, rapports et compteurs de pertes. `046D:C24F` est l'identité native référencée dans [g27-migration.md](g27-migration.md), pas la garantie que ce volant démarre dans ce mode ni une preuve de l'interface réelle. Consigner une identité refusée sans forcer une bascule. Ne pas interpréter un préfixe d'ID de rapport ou des offsets en l'absence de descripteur et de preuve de décodage. Si axes ou boutons ne sont pas décodés/valides, noter leur indisponibilité, pas des zéros interprétés comme neutre.

@@ -91,7 +91,7 @@
         "DEV-02"
       ],
       "phase": "S1",
-      "goal": "Adapter l'exemple Espressif HID au S3 N16R8 double USB-C, port natif GPIO19/20 ; ne pas intégrer de contrôle VBUS/mux de l'ancienne carte USB-OTG. Transport asynchrone, identification stricte VID/PID/interface, logs via USB-UART, descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif. Préparer procédure de validation VBUS avec adaptateur OTG. Migration G29 prioritaire (docs/g27-migration.md) : Transport passif G29 natif 046D:C29B ; C294 refusé tant que bascule non qualifiée.",
+      "goal": "Adapter l'exemple Espressif HID au S3 N16R8 double USB-C, port natif GPIO19/20 ; ne pas intégrer de contrôle VBUS/mux de l'ancienne carte USB-OTG. Transport asynchrone, identification stricte VID/PID/interface, logs via USB-UART, descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif. Préparer procédure de validation VBUS avec adaptateur OTG. Migration G29 prioritaire (docs/g27-migration.md) : Transport passif G29 natif 046D:C24F ; C294 accepté comme mode compat (bascule explicite).",
       "deliverables": "firmware/station-s3/components/usb_transport/, docs/usb-capture.md",
       "acceptance": "Build S3 ; mock d'attachement/retrait et erreurs ; file bornée ; commandes de force interdites par défaut ; procédure de capture reproductible. Exposer diagnostics USB passifs et captures bornées selon diagnostics.md, sans conflit USB Host/UART0. Preuves G29 neuves obligatoires ; preuves DFGT historiques uniquement.",
       "human_gate": false,
