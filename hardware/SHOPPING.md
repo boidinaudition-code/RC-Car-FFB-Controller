@@ -49,7 +49,7 @@ Pour le câblage, récupérer les fils, LED, résistances et connecteurs déjà 
 
 ## 4. Ordre de commande
 
-1. Vérifier matériel possédé : G27 et alimentation d'origine, Rustler, CYD, filament, câbles et passifs.
+1. Vérifier matériel possédé : G29 et alimentation d'origine, Rustler, CYD, filament, câbles et passifs.
 2. Lot N16R8 commandé : vérifier cartes à réception, commencer par banc volant seul et contrôle VBUS ; ne pas racheter. Commander IMU si absente.
 3. Batterie NiMH 6 cellules confirmée : MP1584EN retenu, à régler sur 5,00 V avant connexion ; vérifier prise ESC/accu et marge de régulation réelle sous charge, fusible logique 1 A initial. Ne pas commander un faisceau Y non compatible.
 4. Commander l'alimentation station si nécessaire et le faisceau CYD après vérification de sa révision.

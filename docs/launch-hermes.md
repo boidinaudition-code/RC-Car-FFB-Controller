@@ -49,7 +49,7 @@ Le graphe approuvé a 49 liens, reste acyclique, mêmes 10 vagues et 8 cartes au
 
 - DEV-01 : versions exactes ESP-IDF/composants/licences et trois builds minimaux, aucune preuve actuelle. Les exemples externes ne sont pas une autorisation de copier du code sous licence incompatible.
 - DEV-02 : revoir cohérence des contrats v4 et oracles, interface de stockage commune, autorisation service/lease, ownership, politique ACK/recovery et statut FFB OFF, résoudre OPEN du registre. Les règles matérielles non mesurées restent provisoires ; ne pas inventer HID/PWM.
-- DEV-05/06/07/08 : carte clone et VBUS OTG, descripteurs/mappage du G27, plage/expiration des effets/arrêt 24 V, preuve maintien.
+- DEV-05/06/07/08 : carte clone et VBUS OTG, descripteurs/mappage du G29, plage/expiration des effets/arrêt 24 V, preuve maintien.
 - DEV-10/11/13/21 : IMU réellement disponible, orientation, cadence, ESC/servo exacts, neutre, perte PWM/5 V et protection indépendante si nécessaire, alimentation et fusible.
 - DEV-16/17/21 : révision réelle CYD, driver et broches, rendu, luminosité lisible.
 - DEV-08/21 : M8/M9 mécanique V0.7, intégrité, dégagement, température, RF. DEV-22 et DEV-23 restent bloquées jusqu'aux preuves G1/G2 et audit.

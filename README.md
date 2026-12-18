@@ -1,23 +1,23 @@
 # RC-Car-FFB-Controller
 
-Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G27 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
+Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G29 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
 **Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.6 GM3 (prototype sur platine V0.4) + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
 
-## Migration G27 — décision du 18/12/2026
+## Migration G29 — décision du 18/12/2026
 
-Le G27 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, les anciens mappings et la CAO V0.7 sont historiques et non qualifiés pour le G27. Aucun ARM ni FFB actif avant qualification G27. Architecture radio et CYD inchangée.
+Le G29 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, les anciens mappings et la CAO V0.7 sont historiques et non qualifiés pour le G29. Aucun ARM ni FFB actif avant qualification G29. Architecture radio et CYD inchangée.
 
 ## Architecture retenue
 
-- Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et G27 : pilote natif G27 à adapter et qualifier.
-- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du G27, dans un boîtier imprimé 3D V0.7 sur support U fixe à deux appuis sur le capot immobile, retenu mécaniquement. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
+- Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et G29 : pilote natif G29 à adapter et qualifier.
+- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du G29, dans un boîtier imprimé 3D V0.7 sur support U fixe à deux appuis sur le capot immobile, retenu mécaniquement. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
 - Liaison locale bidirectionnelle ESP-NOW, avec arrêt sur perte de liaison. Vidéo indépendante, pas de flux vidéo sur ESP-NOW.
 - Volant et pédales conservés intacts, alimentation Logitech d'origine. Le gyro ne commande pas automatiquement le servo : il mesure le mouvement du châssis pour synthétiser le couple du volant.
 
 ```mermaid
 flowchart LR
-  P[Pédales] --> W[Logitech G27]
+  P[Pédales] --> W[Logitech G29]
   W <-->|USB HID et FFB| H[ESP32-S3 N16R8 USB Host]
   H <-->|UART 3,3 V| D[CYD tableau de bord]
   H <-->|ESP-NOW commandes et télémétrie| C[ESP32-S3 N16R8 Rustler]
@@ -55,13 +55,13 @@ flowchart LR
 | [Matrice de sécurité](docs/safety-matrix.md) | Transitions, 16 défauts, priorités et [69 scénarios de test](tests/fixtures/safety/scenarios-v1.json) |
 | [Protocole et firmware](docs/protocol.md) | Synthèse radio, états, fréquence, sécurité |
 | [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
-| [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons G27 à valider, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
+| [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons G29 à valider, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
 | [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
 | [Intégration mécanique véhicule](hardware/vehicle/README.md) | Rustler 4X4 6723, vidéo V0.6 GM3 sur platine V0.4 et commande V0.5 |
 | [Roadmap véhicule](hardware/vehicle/ROADMAP.md) | Gabarits, cohabitation, essais physiques et preuves |
 | [CAO V0.7](hardware/enclosure/v0.7/) | STEP, notice et rapport de validation numérique |
 | [Roadmap mécanique](hardware/enclosure/ROADMAP.md) | Avancement et portes de prototypage |
-| [Photos de référence Logitech G27](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
+| [Photos de référence Logitech G29](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
 | [BOM CSV](hardware/BOM.csv) | Nomenclature, références, vendeurs et liens d'achat |
 | [Guide d'achat](hardware/SHOPPING.md) | Liens directs, alternatives, petits composants et ordre de commande |
 | [Plan de validation](docs/test-plan.md) | Essais progressifs et critères d'acceptation |
@@ -70,7 +70,7 @@ flowchart LR
 
 ## Approvisionnement — v0.6
 
-G27 retenu ; prix et réception non confirmés.
+G29 retenu ; prix et réception non confirmés.
 
 **[BOM](hardware/BOM.csv) · [Guide d'achat](hardware/SHOPPING.md) · [Profil matériel](hardware/BOARD_PROFILE.md)**
 
@@ -89,7 +89,7 @@ Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'a
 
 ## Avant de brancher
 
-[Banc station seule : capture USB passive du G27 (chemin historique station-dfgt, maintenant diag-g27)](docs/usb-capture.md) — projet optionnel, sans commande ni retour de force. Les contrôles VBUS restent à la charge du propriétaire.
+[Banc station seule : capture USB passive du G29 (chemin historique station-dfgt, maintenant diag-g27)](docs/usb-capture.md) — projet optionnel, sans commande ni retour de force. Les contrôles VBUS restent à la charge du propriétaire.
 
 Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
@@ -98,11 +98,11 @@ Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dash
 
 ## CAO mécanique — V0.7
 
-**V0.7 — historique DFGT, montage G27 non validé ; conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
+**V0.7 — historique DFGT, montage G29 non validé ; conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
 
 Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
 
-Modèle du G27 approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avec boîtier monté avant contrôles préalables de retenue, dégagement et sécurité électrique ; essais thermiques, vibratoires et RF encore à réaliser.
+Modèle du G29 approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avec boîtier monté avant contrôles préalables de retenue, dégagement et sécurité électrique ; essais thermiques, vibratoires et RF encore à réaliser.
 
 [Ouvrir le dossier CAO](hardware/enclosure/v0.7/) · [Roadmap mécanique](hardware/enclosure/ROADMAP.md).
 

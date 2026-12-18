@@ -1,4 +1,4 @@
-# Procédure de qualification G27 — USB/HID/FFB (DEV-08 / Gate G1)
+# Procédure de qualification G29 — USB/HID/FFB (DEV-08 / Gate G1)
 
 > **PORTE HUMAINE — NON EXÉCUTÉE**
 >
@@ -10,14 +10,14 @@
 
 ## Prérequis
 
-Avant toute connexion du G27 :
+Avant toute connexion du G29 :
 
 - [ ] Vérification VBUS 5 V sous charge sur le port USB natif de l'ESP32-S3 (GPIO19/20)
 - [ ] Validation de la protection courant (fusible 1 A ou limiteur)
 - [ ] Vérification de l'absence de réinjection de tension vers l'alimentation principale
-- [ ] `firmware/diag-g27` compilé et flashé sur l'ESP32-S3 (build diag-g27, cible esp32s3)
+- [ ] `firmware/diag-g29` compilé et flashé sur l'ESP32-S3 (build diag-g29, cible esp32s3)
 - [ ] Console série ouverte à 115200 bauds sur UART0 (pont USB-UART, pas le port USB natif)
-- [ ] G27 avec son alimentation originale (non activée pour l'instant)
+- [ ] G29 avec son alimentation originale (non activée pour l'instant)
 
 **Arrêt physique accessible obligatoire.** Ne pas poser les mains sur le volant pendant les séquences FFB.
 
@@ -27,28 +27,28 @@ Avant toute connexion du G27 :
 
 ### 1a. Connexion initiale sans alimentation FFB
 
-1. Connecter le G27 en USB uniquement (alimentation Logitech NON branchée)
+1. Connecter le G29 en USB uniquement (alimentation Logitech NON branchée)
 2. Dans la console : `1 status`
 3. Vérifier la réponse :
    ```json
    {"kind":"response","req_id":1,"status":"OK","data":{"connected":true,...}}
    ```
 4. Identifier le PID de démarrage (compatibilité) : `2 usb describe` → noter `pid`
-   - PID attendu : `0xC294` (DFGT/compatible) ou `0xC29B` (natif G27)
-   - **IMPORTANT** : Si PID = `0xC294`, le G27 démarre en mode de compatibilité. C'est attendu.
+   - PID attendu : `0xC294` (DFGT/compatible) ou `0xC24F` (natif G29)
+   - **IMPORTANT** : Si PID = `0xC294`, le G29 démarre en mode de compatibilité. C'est attendu.
    - Si PID = autre chose : noter et arrêter, bloquer DEV-08.
 
-> **Note sécurité :** Le firmware diag-g27 refuse C294 et C29A pour le profil de conduite.
+> **Note sécurité :** Le firmware diag-g29 refuse C294 et C29A pour le profil de conduite.
 > En mode diagnostic passif, il identifie mais n'effectue aucune sortie HID.
 
 ### 1b. Passage en mode natif (séquence de bascule)
 
-> Cette étape est conditionnelle à l'accord du propriétaire et aux preuves d'identité G27.
+> Cette étape est conditionnelle à l'accord du propriétaire et aux preuves d'identité G29.
 
 Références : hid-lg4ff.c (Linux) séquences ext09_g27 `{0xf8, 0x09, 0x04, 0x01, ...}`
-Prérequis : firmware de qualification actif (DISTINCT du diag-g27 passif — à développer DEV-07)
+Prérequis : firmware de qualification actif (DISTINCT du diag-g29 passif — à développer DEV-07)
 
-> **Le firmware diag-g27 passif n'effectue PAS la bascule de mode.** Cette qualification est
+> **Le firmware diag-g29 passif n'effectue PAS la bascule de mode.** Cette qualification est
 > réservée à un profil distinct avec interverrouillages spécifiques (DEV-07).
 
 ---
@@ -64,7 +64,7 @@ Prérequis : firmware de qualification actif (DISTINCT du diag-g27 passif — à
 
 Vérifier :
 - [ ] `vid` = 1133 (0x046D Logitech)
-- [ ] `pid` = 49819 (0xC29B G27 natif) — ou noter la valeur si mode compatible
+- [ ] `pid` = 49819 (0xC24F G29 natif) — ou noter la valeur si mode compatible
 - [ ] `report_descriptor_hex` non vide (> 0 octets)
 - [ ] `interface` = numéro d'interface HID (noter la valeur)
 - [ ] `packet_bytes` = taille de rapport HID (noter : attendu ≤ 64)
@@ -122,17 +122,17 @@ Consigner chaque rapport dans `docs/evidence/DEV-08.md`.
 
 ---
 
-## 4. Qualification FFB (étape distincte, prérequis : G27 identifié en mode natif)
+## 4. Qualification FFB (étape distincte, prérequis : G29 identifié en mode natif)
 
 > **UNIQUEMENT après validation des étapes 1-3 et accord propriétaire.**
 
 ### 4a. Prérequis
 
-- [ ] G27 identifié en mode natif (PID 0xC29B)
-- [ ] Alimentation originale Logitech G27 connectée
+- [ ] G29 identifié en mode natif (PID 0xC24F)
+- [ ] Alimentation originale Logitech G29 connectée
 - [ ] Mains hors du volant
 - [ ] Arrêt physique accessible
-- [ ] Firmware de qualification FFB distinct du diag-g27 passif
+- [ ] Firmware de qualification FFB distinct du diag-g29 passif
 
 ### 4b. Vérifications FFB minimales
 
@@ -159,13 +159,13 @@ Consigner chaque rapport dans `docs/evidence/DEV-08.md`.
 Documenter dans `docs/evidence/DEV-08.md` :
 
 ```markdown
-# Preuve DEV-08 — Qualification G27
+# Preuve DEV-08 — Qualification G29
 
 Date : 
 Opérateur : 
 Matériel : ESP32-S3 N16R8 (révision : ___)
 Firmware SHA : 
-Configuration : diag-g27 passif / qualification FFB
+Configuration : diag-g29 passif / qualification FFB
 
 ## Étape 1 : Identification USB
 - PID initial : 
@@ -214,7 +214,7 @@ Si GO :
 |----------|-----------|
 | `docs/g27-migration.md` | Spécification migration complète |
 | `docs/g27-button-mapping.md` | Proposition mappage boutons (à valider) |
-| `firmware/diag-g27/` | Firmware de capture passif |
+| `firmware/diag-g29/` | Firmware de capture passif |
 | `docs/usb-capture.md` | Procédure matérielle VBUS |
 | `docs/force-feedback.md` | Modèle FFB et limites |
 | `hardware/BOARD_PROFILE.md` | GPIO et alimentation S3 |

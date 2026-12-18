@@ -24,7 +24,7 @@
       "id": "DEV-02",
       "owner_domain": "architecture et types",
       "write_scope": "components/contracts/; docs/contracts.md; config/parameters.json (schéma et constantes coordonnés)",
-      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler et faire revoir le v5 strict radio/UART selon docs/imu-calibration-cyd.md ; nouveaux vecteurs et 18 familles IMUC ; préserver le socle v4 historique selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés. Geler les interfaces et responsabilités de docs/audit-corrections-v4.md, revue des nouveaux cas de régression et matrice PASS/FAIL/SKIP par oracle avant S1. ; Vérifier cohérence des trois pages armées, persistance du record ordinaire complet et blocage ARM tant que DIRTY/SAVE_FAILED non résolus ; revoir les preuves mécaniques RV2–RV7 et leur rattachement aux portes existantes. Migration G27 : Revoir les événements logiques G27 et invalider les qualifications DFGT. Preuves DFGT non transférables.",
+      "required_evidence": "revue indépendante des spécifications, schémas/ownership gelés, vecteurs wire et matrice des ambiguïtés ; Geler et faire revoir le v5 strict radio/UART selon docs/imu-calibration-cyd.md ; nouveaux vecteurs et 18 familles IMUC ; préserver le socle v4 historique selon docs/driving-v4.md : 14 IDs, SNAPSHOT 81/109, 41 vecteurs, mode/active/blocking masks, indicateur, préférence et marqueur durable, courbes i64, rampes/qualification, schéma ordinaire 2. Revue indépendante des oracles v4 et des interfaces entre modules ; 49 liens approuvés. Geler les interfaces et responsabilités de docs/audit-corrections-v4.md, revue des nouveaux cas de régression et matrice PASS/FAIL/SKIP par oracle avant S1. ; Vérifier cohérence des trois pages armées, persistance du record ordinaire complet et blocage ARM tant que DIRTY/SAVE_FAILED non résolus ; revoir les preuves mécaniques RV2–RV7 et leur rattachement aux portes existantes. Migration G29 : Revoir les événements logiques G29 et invalider les qualifications DFGT. Preuves DFGT non transférables.",
       "handoff": "DEV-03/04/05/06/09/10/14/16",
       "read_first": [
         "AGENTS.md",
@@ -86,7 +86,7 @@
       "id": "DEV-05",
       "owner_domain": "transport USB",
       "write_scope": "firmware/station-s3/components/usb_transport/; docs/usb-capture.md",
-      "required_evidence": "build + mocks et capture passive; protocole VBUS; état santé transport sans inventer périodicité HID Migration G27 : Transport passif G27 natif 046D:C29B ; C294 refusé tant que bascule non qualifiée. Preuves DFGT non transférables.",
+      "required_evidence": "build + mocks et capture passive; protocole VBUS; état santé transport sans inventer périodicité HID Migration G29 : Transport passif G29 natif 046D:C29B ; C294 refusé tant que bascule non qualifiée. Preuves DFGT non transférables.",
       "handoff": "DEV-07/08",
       "read_first": [
         "AGENTS.md",
@@ -102,7 +102,7 @@
       "id": "DEV-06",
       "owner_domain": "décodage HID et axes",
       "write_scope": "firmware/station-s3/components/g27_input/; tests/native/g27_input/",
-      "required_evidence": "fixtures provenance, mapping provisoire, axes i64 et événements critiques ; Capturer PS et START frais, relâchements et simultanéité ; aucun remappage implicite si PS indisponible. Migration G27 : Décodeur G27, trois pédales, boutons et levier ; layout attesté et calibration neuve. Preuves DFGT non transférables.",
+      "required_evidence": "fixtures provenance, mapping provisoire, axes i64 et événements critiques ; Capturer PS et START frais, relâchements et simultanéité ; aucun remappage implicite si PS indisponible. Migration G29 : Décodeur G29, trois pédales, boutons et levier ; layout attesté et calibration neuve. Preuves DFGT non transférables.",
       "handoff": "DEV-07/15/08",
       "read_first": [
         "AGENTS.md",
@@ -121,7 +121,7 @@
       "id": "DEV-07",
       "owner_domain": "backend HID FFB",
       "write_scope": "firmware/station-s3/components/g27_ffb/; tests/native/g27_ffb/",
-      "required_evidence": "writer unique, arrêt/erreurs, cap et signe; aucun effet auto ; Vérifier plage 270° initiale si supportée, et montée bornée de force selon enveloppe v4 ; preuve backend qualification, zéro prioritaire. Migration G27 : Encodeur FFB legacy G27, vecteurs exacts sourcés, stop prioritaire et aucune sortie avant qualification. Preuves DFGT non transférables.",
+      "required_evidence": "writer unique, arrêt/erreurs, cap et signe; aucun effet auto ; Vérifier plage 270° initiale si supportée, et montée bornée de force selon enveloppe v4 ; preuve backend qualification, zéro prioritaire. Migration G29 : Encodeur FFB legacy G29, vecteurs exacts sourcés, stop prioritaire et aucune sortie avant qualification. Preuves DFGT non transférables.",
       "handoff": "DEV-08/18",
       "read_first": [
         "AGENTS.md",
@@ -139,7 +139,7 @@
       "id": "DEV-08",
       "owner_domain": "porte humaine G1",
       "write_scope": "tests/hil/usb/; docs/evidence/DEV-08.md",
-      "required_evidence": "preuve propriétaire VBUS, identité, axes, boutons et arrêt réel; qualification du lease avant effet ; GT/SELECT accessibles, palettes sans effet en conduite ; Qualifier PS, START/GT/SELECT, plage 270° réelle, transitions de force et limites live ; aucune qualification issue de simulation. Migration G27 : Captures physiques G27 et qualification VBUS, axes, boutons et FFB sur banc isolé. Preuves DFGT non transférables.",
+      "required_evidence": "preuve propriétaire VBUS, identité, axes, boutons et arrêt réel; qualification du lease avant effet ; GT/SELECT accessibles, palettes sans effet en conduite ; Qualifier PS, START/GT/SELECT, plage 270° réelle, transitions de force et limites live ; aucune qualification issue de simulation. Migration G29 : Captures physiques G29 et qualification VBUS, axes, boutons et FFB sur banc isolé. Preuves DFGT non transférables.",
       "handoff": "DEV-21",
       "read_first": [
         "AGENTS.md",
@@ -249,7 +249,7 @@
       "id": "DEV-14",
       "owner_domain": "registre et persistance",
       "write_scope": "firmware/station-s3/components/settings/; tests/native/settings/; codec calibration commun (chemin DEV-02)",
-      "required_evidence": "116 oracles, cinq kinds, invalidation durable, A/B; pas d'accès au backend PWM ; 14 paramètres, courbes globales 35/50, préférence FFB persistée ID11, schéma ordinaire 2, marqueur non clôturé durable relu avant ARM, autosave Enter/750 ms désarmé et confirmation post-SELECT, invalidation qualifications ; tests coupures et rollback sans force. Exposer demande/busy/commit relu/échec et marqueur transactionnel ; tester coupures à toutes frontières, aucune autorisation actionneur. Migration G27 : Remapper navigation CYD sans molette rouge ni bouton GT. Preuves DFGT non transférables.",
+      "required_evidence": "116 oracles, cinq kinds, invalidation durable, A/B; pas d'accès au backend PWM ; 14 paramètres, courbes globales 35/50, préférence FFB persistée ID11, schéma ordinaire 2, marqueur non clôturé durable relu avant ARM, autosave Enter/750 ms désarmé et confirmation post-SELECT, invalidation qualifications ; tests coupures et rollback sans force. Exposer demande/busy/commit relu/échec et marqueur transactionnel ; tester coupures à toutes frontières, aucune autorisation actionneur. Migration G29 : Remapper navigation CYD sans molette rouge ni bouton GT. Preuves DFGT non transférables.",
       "handoff": "DEV-15/18",
       "read_first": [
         "AGENTS.md",
@@ -271,7 +271,7 @@
       "id": "DEV-15",
       "owner_domain": "navigation et calibration UI",
       "write_scope": "firmware/station-s3/components/menu/; tests/native/menu/",
-      "required_evidence": "intentions UI, 5+5 étapes, no ARM depuis Enter, DIRTY, états verrouillés ; Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé. Consommer les décisions de sécurité DEV-04 via interface gelée DEV-02 ; aucun second automate ARM/FFB ; afficher confirmation et acquittement. ; Vérifier navigation ARMED NORMAL Conduite/Rapides/Télémétrie, baisse gain sans qualification de hausse et absence de menu dégradé. Migration G27 : Vérifier navigation G27 et événements critiques. Preuves DFGT non transférables.",
+      "required_evidence": "intentions UI, 5+5 étapes, no ARM depuis Enter, DIRTY, états verrouillés ; Rapides 6 lignes dont 3 autorisées armé NORMAL après qualification ; gain +5/250 ms sans queue, transition profil BUSY, luminosité lisible, courbes désarmées ; PS dégradé sans navigation, priorité Carré/GT/SELECT et nouvel START ; autosave désarmé. Consommer les décisions de sécurité DEV-04 via interface gelée DEV-02 ; aucun second automate ARM/FFB ; afficher confirmation et acquittement. ; Vérifier navigation ARMED NORMAL Conduite/Rapides/Télémétrie, baisse gain sans qualification de hausse et absence de menu dégradé. Migration G29 : Vérifier navigation G29 et événements critiques. Preuves DFGT non transférables.",
       "handoff": "DEV-18",
       "read_first": [
         "AGENTS.md",
@@ -293,7 +293,7 @@
       "id": "DEV-16",
       "owner_domain": "rendu écran",
       "write_scope": "firmware/dashboard-cyd/components/display/; tests/fixtures/ui/; docs/ui-preview.md",
-      "required_evidence": "5 pages, états, maquettes 320×240, mires, pas de calcul sécurité ; Rendre 6 lignes Rapides avec scroll 4 visibles, droits qualifiés, préférence distincte d'autorisation, dégradé/FFB OFF/SELECT et vérité des faults ; maquette docs/ui/cyd-rapides-v4.svg. Compléter les états UX proposés dans docs/ui/audit-states-v4.svg ; aucune progression fictive ; distinguer non qualifié, verrouillé, indisponible. ; Utiliser les maquettes V4 complémentaires ; la planche cyd-wireframes.svg est historique pour Rapides/récupération. Migration G27 : Revoir calibration et persistance liées au layout G27. Preuves DFGT non transférables.",
+      "required_evidence": "5 pages, états, maquettes 320×240, mires, pas de calcul sécurité ; Rendre 6 lignes Rapides avec scroll 4 visibles, droits qualifiés, préférence distincte d'autorisation, dégradé/FFB OFF/SELECT et vérité des faults ; maquette docs/ui/cyd-rapides-v4.svg. Compléter les états UX proposés dans docs/ui/audit-states-v4.svg ; aucune progression fictive ; distinguer non qualifié, verrouillé, indisponible. ; Utiliser les maquettes V4 complémentaires ; la planche cyd-wireframes.svg est historique pour Rapides/récupération. Migration G29 : Revoir calibration et persistance liées au layout G29. Preuves DFGT non transférables.",
       "handoff": "DEV-17",
       "read_first": [
         "AGENTS.md",
@@ -351,7 +351,7 @@
       "id": "DEV-19",
       "owner_domain": "format log et replay",
       "write_scope": "tools/replay/; tests/fixtures/traces/; docs/log-format.md",
-      "required_evidence": "rejeu natif, JSONL/CSV, provenance, quantiles et comparaison figée ; Rejouer référence v4 et traces de transition/qualification/mode/marker ; conserver provenance contract_version et distinguer historique v3. ; Prévoir rejeu de traces IMU avec déport mesuré et rotations, sans assimiler accélération locale au centre de gravité. Migration G27 : Requalifier intégration station G27. Preuves DFGT non transférables.",
+      "required_evidence": "rejeu natif, JSONL/CSV, provenance, quantiles et comparaison figée ; Rejouer référence v4 et traces de transition/qualification/mode/marker ; conserver provenance contract_version et distinguer historique v3. ; Prévoir rejeu de traces IMU avec déport mesuré et rotations, sans assimiler accélération locale au centre de gravité. Migration G29 : Requalifier intégration station G29. Preuves DFGT non transférables.",
       "handoff": "DEV-20",
       "read_first": [
         "AGENTS.md",
@@ -371,7 +371,7 @@
       "id": "DEV-20",
       "owner_domain": "QA système et CI",
       "write_scope": "tests/system/; CI coordonnée DEV-01",
-      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter les contrôles logiciels obligatoires (tout SKIP logiciel obligatoire bloque DEV-20). Oracles HIL reportés, sans PASS, obligatoires aux portes prévues ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous les oracles logiciels v4 ; inventorier séparément les oracles HIL reportés ; CI PR verte avant fusion. ; Exécuter les régressions du record ordinaire complet, gains par profil, échec NVS, DIRTY/SAVE_FAILED et tentative ARM avant résolution ; distinguer modèle JS et code natif. Migration G27 : Requalifier sécurité et FFB G27. Preuves DFGT non transférables.",
+      "required_evidence": "25 scénarios/56 assertions référence puis oracles natifs complets, preuves CI, aucune substitution HIL ; Exécuter les contrôles logiciels obligatoires (tout SKIP logiciel obligatoire bloque DEV-20). Oracles HIL reportés, sans PASS, obligatoires aux portes prévues ; aucune validation HIL par agent. Courbes i64, 116 oracles paramètres, 69 base sécurité, 41 vecteurs de base et régressions sémantiques ; couverture mode/PS, marqueur/coupures, transitions et priorité STOP. Exécuter et rapporter individuellement les 116 oracles paramètres, 69 base sécurité et tous les oracles logiciels v4 ; inventorier séparément les oracles HIL reportés ; CI PR verte avant fusion. ; Exécuter les régressions du record ordinaire complet, gains par profil, échec NVS, DIRTY/SAVE_FAILED et tentative ARM avant résolution ; distinguer modèle JS et code natif. Migration G29 : Requalifier sécurité et FFB G29. Preuves DFGT non transférables.",
       "handoff": "DEV-21/22",
       "read_first": [
         "AGENTS.md",
@@ -393,7 +393,7 @@
       "id": "DEV-21",
       "owner_domain": "porte humaine G2",
       "write_scope": "tests/hil/bench/; docs/evidence/DEV-21.md",
-      "required_evidence": "preuves propriétaire, moteur déconnecté, mesures rails, PWM, NC, radio, IMU, CYD, mécanique ; Qualifier indicateur indépendant et perte, retour CYD, frein sans reverse toutes séquences, FFB live et lisibilité ; aucune fonctionnalité non qualifiée accessible ; nouveau matériel soumis au propriétaire. ; Joindre preuves propriétaire RV2–RV5 (gabarits conjoints, batterie, carrosserie, accessoires, thermiques/RF) et partie banc de RV6 (axes, déport IMU, vibration et arrêt) ; aucune preuve physique inventée. Migration G27 : Recette finale G27, support mécanique et arrêts. Preuves DFGT non transférables.",
+      "required_evidence": "preuves propriétaire, moteur déconnecté, mesures rails, PWM, NC, radio, IMU, CYD, mécanique ; Qualifier indicateur indépendant et perte, retour CYD, frein sans reverse toutes séquences, FFB live et lisibilité ; aucune fonctionnalité non qualifiée accessible ; nouveau matériel soumis au propriétaire. ; Joindre preuves propriétaire RV2–RV5 (gabarits conjoints, batterie, carrosserie, accessoires, thermiques/RF) et partie banc de RV6 (axes, déport IMU, vibration et arrêt) ; aucune preuve physique inventée. Migration G29 : Recette finale G29, support mécanique et arrêts. Preuves DFGT non transférables.",
       "handoff": "DEV-22",
       "read_first": [
         "AGENTS.md",

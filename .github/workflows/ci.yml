@@ -14,7 +14,7 @@ jobs:
         include:
           - firmware: station-s3
             target: esp32s3
-          - firmware: diag-g27
+          - firmware: diag-g29
             target: esp32s3
           - firmware: car
             target: esp32s3

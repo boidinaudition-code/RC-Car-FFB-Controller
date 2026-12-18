@@ -1,5 +1,5 @@
 #pragma once
-// G27 HID decoder with epoch-based freshness and normalized WheelState.
+// G29 HID decoder with epoch-based freshness and normalized WheelState.
 // This component sits ABOVE g27_raw (pure bit extractor) and BELOW the station
 // drive path.  It owns normalisation, gear/paddle decoding, and freshness.
 //
@@ -42,7 +42,7 @@ struct InputLayout {
     bool     has_paddles{};            // false → paddles always 0
 };
 
-// ── Documented G27 candidate layout ─────────────────────────────────────────
+// ── Documented G29 candidate layout ─────────────────────────────────────────
 // Source material: Linux hid-lg4ff.c (GPL, not copied — only public
 // protocol facts are reproduced), berarma/new-lg4ff README (audit DEV-05),
 // sonik-br/lgff_wheel_adapter.
@@ -147,7 +147,7 @@ public:
     // Returns false (and leaves state_.valid=false) if:
     //   • data is null or length != layout.base.bytes
     //   • report ID mismatch
-    //   • VID/PID not G27 native (0x046D / 0xC29B)
+    //   • VID/PID not G29 native (0x046D / 0xC24F)
     //   • epoch == 0  (transport not initialised)
     //   • layout does not pass valid_input_layout()
     //   • hat value out of range [0..8]
@@ -202,7 +202,7 @@ inline bool WheelDecoder::feed(uint32_t epoch,
 
     // Decode the base raw report (checks VID/PID, length, report ID, hat range).
     Raw raw{};
-    if (!decode(0x046d, 0xc29b, layout_.base, data, len, raw)) return false;
+    if (!decode(0x046d, 0xc24f, layout_.base, data, len, raw)) return false;
 
     // ── Normalise MVP driving axes ──
     state_.steering    = normalize_steering(raw.steering);
@@ -280,7 +280,7 @@ inline int8_t WheelDecoder::decode_gear(uint8_t shifter_mask, bool has_shifter) 
 
 inline InputLayout DocumentedLayout::make_candidate() {
     // ALL offsets below are HYPOTHESES derived from public driver documentation.
-    // None has been validated by a physical G27 USB capture.  DEV-08 required.
+    // None has been validated by a physical G29 USB capture.  DEV-08 required.
     //
     // Report structure assumed (12 bytes, report ID 0x01):
     //   Byte  0     : report ID (0x01)                          — mandatory prefix
@@ -332,7 +332,7 @@ inline InputLayout DocumentedLayout::make_candidate() {
 }
 
 inline const char* DocumentedLayout::provenance() {
-    return "Hypothetical G27 layout: derived from hid-lg4ff.c (GPL, not copied), "
+    return "Hypothetical G29 layout: derived from hid-lg4ff.c (GPL, not copied), "
            "berarma/new-lg4ff README (audit DEV-05), sonik-br/lgff_wheel_adapter. "
            "ALL OFFSETS UNCONFIRMED — DEV-08 physical USB capture required.";
 }

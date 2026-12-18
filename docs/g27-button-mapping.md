@@ -1,4 +1,4 @@
-# Mappage des boutons G27 — Proposition v1.0 (18/12/2026)
+# Mappage des boutons G29 — Proposition v1.0 (18/12/2026)
 
 > **STATUT : PROPOSITION SOUMISE AU PROPRIÉTAIRE — NON ACTIVÉE**
 >
@@ -10,11 +10,11 @@
 
 ---
 
-## Inventaire des boutons G27
+## Inventaire des boutons G29
 
 ### Volant (11 boutons + D-pad + 2 palettes)
 
-Le G27 ne dispose **pas** de molette rouge ni de bouton GT central contrairement au DFGT.
+Le G29 ne dispose **pas** de molette rouge ni de bouton GT central contrairement au DFGT.
 
 | ID logique | Libellé physique | Position              | Note                                     |
 |-----------:|------------------|-----------------------|------------------------------------------|
@@ -54,7 +54,7 @@ Aucun bouton du levier n'active de commande de sécurité ni de traction dans le
 
 ### Commandes critiques (toutes pages, indépendant de la navigation)
 
-| Fonction              | Bouton G27     | Comportement                                                | Equiv. DFGT |
+| Fonction              | Bouton G29     | Comportement                                                | Equiv. DFGT |
 |-----------------------|----------------|-------------------------------------------------------------|-------------|
 | **STOP prioritaire**  | PS (maintien ~1 s) | Arrêt immédiat, FFB nul, FAILSAFE. Maintien requis pour éviter actionnement accidentel. | GT centre |
 | **DÉSARMEMENT**       | Select         | DISARM immédiat, sans délai                                 | SELECT      |
@@ -66,7 +66,7 @@ Aucun bouton du levier n'active de commande de sécurité ni de traction dans le
 
 ### Navigation et édition
 
-| Fonction                        | Bouton G27        | Restriction                                        |
+| Fonction                        | Bouton G29        | Restriction                                        |
 |---------------------------------|-------------------|---------------------------------------------------|
 | Cycle pages (gauche/droite)     | D-pad ←/→         | Armé NORMAL : Conduite ↔ Rapides ↔ Télémétrie     |
 | Sélection ligne (haut/bas)      | D-pad ↑/↓         | Bloqué en mode édition                             |
@@ -81,7 +81,7 @@ Le comportement est identique sur le fond : un pas = ±5 points, pas de file de 
 
 ### Armement
 
-| Fonction                       | Bouton G27          | Comportement                                              |
+| Fonction                       | Bouton G29          | Comportement                                              |
 |--------------------------------|---------------------|-----------------------------------------------------------|
 | ARM volontaire                 | Start (maintien ~1 s) | Déclenchement au relâchement après ≥ 1 000 ms maintenu. Interverrouillages complets (neutre 500 ms, santé, page Conduite). |
 | Mode dégradé (DEGRADED_CYD)    | PS court + Select   | Séquence après STOP et conditions v4 satisfaites. À qualifier avant activation. |
@@ -106,18 +106,18 @@ Le comportement est identique sur le fond : un pas = ±5 points, pas de file de 
 
 ## Différences avec DFGT — impacts sur le code
 
-| Feature DFGT              | Équivalent G27                    | Action code requise                                   |
+| Feature DFGT              | Équivalent G29                    | Action code requise                                   |
 |---------------------------|-----------------------------------|-------------------------------------------------------|
 | Molette rouge (incrément) | R2 / L2                           | Remplacer la logique `wheel_delta` par événements R2/L2 |
 | GT (centre, STOP)         | PS (maintien ~1 s)                | Remplacer `kBtnStop` par `kBtnPS` avec timer maintien  |
 | Enter (pression molette)  | Croix (×)                         | Remplacer `kBtnEnter`                                 |
 | Palettes inactives        | Palettes inactives                | Pas de changement                                     |
-| Embrayage absent (DFGT)   | Embrayage G27 (3e pédale)         | Lire embrayage → diagnostic uniquement, pas de traction |
-| Sans levier (DFGT)        | Levier de vitesses G27            | Lire position levier → diagnostic uniquement, MVP     |
+| Embrayage absent (DFGT)   | Embrayage G29 (3e pédale)         | Lire embrayage → diagnostic uniquement, pas de traction |
+| Sans levier (DFGT)        | Levier de vitesses G29            | Lire position levier → diagnostic uniquement, MVP     |
 
 ---
 
-## Schéma ASCII du volant G27
+## Schéma ASCII du volant G29
 
 ```
          ┌─────────────────────────────┐
@@ -144,7 +144,7 @@ Le comportement est identique sur le fond : un pas = ±5 points, pas de file de 
 
 ---
 
-## Schéma ASCII du levier de vitesses G27
+## Schéma ASCII du levier de vitesses G29
 
 ```
          ┌──────────┐
@@ -189,7 +189,7 @@ Positions levier : 1..6, R (marche arrière, NON UTILISÉE dans le MVP).
 
 ## Preuves requises avant activation
 
-- [ ] DEV-08 (G1) : capture physique des rapports HID G27 avec positions de tous les boutons
+- [ ] DEV-08 (G1) : capture physique des rapports HID G29 avec positions de tous les boutons
 - [ ] Vérification accessibilité PS, Select, Carré en position de conduite normale
 - [ ] Validation numérotation exacte des boutons dans le rapport HID
 - [ ] Accord propriétaire explicite sur ce document ou une version révisée
@@ -201,8 +201,8 @@ Positions levier : 1..6, R (marche arrière, NON UTILISÉE dans le MVP).
 
 | Source | Pertinence | Licence |
 |--------|-----------|---------|
-| `hid-lg4ff.c` (kernel Linux) | Protocole Logitech G27 | GPL v2 — aucune copie, faits réimplémentés |
-| `new-lg4ff` (berarma) | Boutons G27, layout rapport | GPL v2 — même règle |
-| `lgff_wheel_adapter` (sonik-br) | Mappage pratique G27 | MIT / voir repo |
+| `hid-lg4ff.c` (kernel Linux) | Protocole Logitech G29 | GPL v2 — aucune copie, faits réimplémentés |
+| `new-lg4ff` (berarma) | Boutons G29, layout rapport | GPL v2 — même règle |
+| `lgff_wheel_adapter` (sonik-br) | Mappage pratique G29 | MIT / voir repo |
 | `LogiWheelHost` (botsofcog) | Transport USB S3 | MIT |
 | `docs/g27-migration.md` | Spécification migration propriétaire | — |
