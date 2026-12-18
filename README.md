@@ -6,7 +6,7 @@ Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un L
 
 ## Migration G27 — décision du 18/12/2026
 
-Le G27 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, le firmware station-dfgt, les mappings et la CAO V0.7 sont historiques et non qualifiés pour le G27. Aucun ARM ni FFB actif avant qualification G27. Architecture radio et CYD inchangée.
+Le G27 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, les anciens mappings et la CAO V0.7 sont historiques et non qualifiés pour le G27. Aucun ARM ni FFB actif avant qualification G27. Architecture radio et CYD inchangée.
 
 ## Architecture retenue
 
@@ -89,7 +89,7 @@ Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'a
 
 ## Avant de brancher
 
-[Banc station seule : capture USB passive du DFGT](docs/usb-capture.md) — projet optionnel, sans commande ni retour de force. Les contrôles VBUS restent à la charge du propriétaire.
+[Banc station seule : capture USB passive du G27 (chemin historique station-dfgt)](docs/usb-capture.md) — projet optionnel, sans commande ni retour de force. Les contrôles VBUS restent à la charge du propriétaire.
 
 Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
 
