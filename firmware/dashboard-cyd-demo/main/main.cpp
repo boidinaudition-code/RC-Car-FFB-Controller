@@ -50,8 +50,7 @@ extern "C" void app_main() {
   for (;;) {
     std::uint8_t byte{};
     while (uart_read_bytes(UART_NUM_0, &byte, 1, 0) == 1) {
-      if (byte == '
-' || byte == '') {
+      if (byte == '\n' || byte == '\r') {
         if (cmd_len > 0) {
           g_demo.handle_command(std::string_view(cmd_buf.data(), cmd_len), now_ms());
           cmd_len = 0;
