@@ -1,5 +1,8 @@
 # AGENTS.md — Instructions de travail
 
+**Migration G27 (18/12/2026) :** le G27 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G27. Voir [spécification prioritaire](docs/g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 Applicables à tous les agents intervenant dans ce dépôt, y compris Hermes, développeurs, intégrateur et relecteurs. À lire avant toute modification. Le projet est en conception : aucun firmware ni montage réel n'est validé au 11 décembre 2026.
 
 ## 1. Mission et périmètre non négociable
