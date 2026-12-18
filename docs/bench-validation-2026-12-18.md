@@ -1,0 +1,23 @@
+# Validation physique du banc — 18 décembre 2026
+
+Ce relevé prime sur les hypothèses historiques DFGT/G27. Cible réelle Logitech G29. Aucun ARM, radio ou FFB qualifié. Voiture hors tension pendant les essais.
+
+## G29 — ESP32-S3, ESP-IDF 5.4.2
+Compilation et flash diag-g29 réussis sur COM6 (USB-UART), volant sur USB OTG. Commandes série 115200, CRLF, envoyées en bloc via pyserial (LF initial de resynchronisation). Service isolé obligatoire pour la bascule.
+
+- Compatible VID 046D PID C294 bcdDevice 1350, configuration 41 octets : `090229000101048031090400000203000000092100012101229d000705810340000a0705010310000a`.
+- Bascule manuelle validée physiquement : F8 0A 00 00 00 00 00 puis F8 09 05 01 01 00 00. Réénumération C24F bcdDevice 6400. Ne pas généraliser à d'autres révisions sans preuve.
+- Configuration native 66 octets : `090242000201048064090400000203000000092111010001227b00070581031000020705010340000209040100010300000009211101000122360007058203140002`.
+- Interface 0 HID : IN 81, 16 octets, OUT 01, 64 octets, intervalle 2 ms, rapport 123 octets. Interface 1 : IN 82, 20 octets, rapport 54 octets, ignorée. Ancien sélecteur refusait deux interfaces. Correctif 94e4f0496bb35ae6e3990be272074ad307de8318 validé sur banc. Diagnostic config 07863873af9602ead8e69cb4cfea2922197fd08b.
+- Descripteur HID interface 0 : `05010904a1010939150025073500463b0165147504950181420509190129196500250145017501951981027501950381030501093027ffff000047ffff000075109501810209320935093126ff0046ff007508950381020600ff0901950281020600ff0901950181020600ff090226ff0046ff00951075089102c0`.
+- Rapport 12 octets sans ID : D-pad bits 0–3, boutons bits 4–28 (25), padding bits 29–31, direction LE16 octets 4–5, trois pédales octets 6–8, constructeur octets 9–11. Rapport au repos observé `080000000000ffffff808010`. Trois pédales indépendantes 255 relâché / 0 enfoncé, affectation physique à confirmer (usages Z/Rz/Ry). D-pad neutre 8, boutons et impulsions observés, mapping individuel non qualifié. Exemple pédale 6 enfoncée `08000000000000ffff808010`, pédale 7 `080000000000ff00ff808010`, pédale 8 `080000000000ffff00808010`.
+- Capture 10 s réussie, rapports souvent espacés de 10 ms pendant mouvements, capture_dropped=0, tx_dropped_total=0, raw_valid=true, axes_valid=false, buttons_valid=false. Aucun rapport au repos avant mouvement : ne pas assimiler polling à fraîcheur des commandes; investiguer stratégie sûre de fraîcheur/heartbeat.
+- Direction constante 0 : alimentation externe non branchée, attendue le 19/12. Cause non prouvée. Tester auto-calibration mains libres, butées et centre, polarité et résolution effective. Ne pas activer FFB/ARM. Garder coupure physique accessible, vérifier VBUS et absence de retour de tension.
+- Commandes éprouvées : 3 service enter isolated ; 5 mode switch ; 6 usb describe ; 7 status ; 8 usb axes ; 9 capture usb 10. Préfixes numériques req_id, CRLF. Quitter monitor avant pyserial.
+
+## CYD — ESP32 classique, COM5
+Correctif CMake 3505ecfa6fa58a593688456ebff95a40e823448b : limiter EXTRA_COMPONENT_DIRS à board_profile et wire, COMPONENTS main. Compilation et flash dashboard-cyd réussis sous IDF 5.4.2. Boot sans crash, cinq pages toutes les 5 s. Flash physique 4 MiB, image configurée 2 MiB : avertissement non bloquant, corriger configuration et vérifier partitions.
+Validation physique propriétaire 7/7 : rétroéclairage, paysage 320x240, orientation texte, couleurs, lisibilité, cinq pages, absence de scintillement/artefact. Profil ST7789/BGR actuel validé pour cet exemplaire. Conserver GPIO et réglages écran actuels. UART GPIO27 TX / GPIO22 RX CYD, station GPIO17 TX / GPIO18 RX, masse commune, 3,3 V logique. Liaison UART physique non encore qualifiée. Firmware actuel aperçu automatique, valeurs --, HELLO et réception SNAPSHOT v5 banc uniquement, pas de CYD_OK.
+
+## Suite approuvée
+Créer dashboard-cyd-demo autonome et dashboard-cyd réel avec moteur graphique commun, cinq pages Conduite/Rapides/FFB/Télémétrie/Système, assistant IMU guidé, alertes et navigation. Demo explicitement marquée, aucune simulation dans cible réelle, aucun actionneur ni radio sur CYD. Conserver sécurité, tactile désactivé, pas de CYD_OK avant rendu réellement validé et contrat revu. Corriger documentation G29 (molette rouge présente, mapping à mesurer), références G27/DFGT obsolètes et version de build. Harmoniser roadmap, tickets et contrats v5 sans régression ni changement silencieux des arbitrages. Tests hôtes et builds IDF des cibles, preuves physiques distinctes des tests simulés. Ne pas déclarer qualification FFB, direction, UART ou véhicule acquise. Les deux nouveaux firmwares ne sont pas encore développés à la date de ce relevé.
