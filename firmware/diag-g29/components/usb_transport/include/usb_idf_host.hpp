@@ -3,6 +3,7 @@
 #include "usb/usb_host.h"
 
 namespace rc::usb {
+
 // Un client/un périphérique, deux transferts réutilisés ; API IDF mockée en natif.
 // Ne jamais libérer/fermer avant retour de tous les callbacks en vol.
 class IdfHost {
@@ -11,14 +12,28 @@ class IdfHost {
   esp_err_t start();
   void step(std::uint32_t now_ms);
   void abort() { retired_=true; pending_address_=0; fail(Error::Io); }
+
+  // Accesseurs diagnostic.
   std::uint16_t observed_vid() const { return observed_vid_; }
   std::uint16_t observed_pid() const { return observed_pid_; }
+  std::uint16_t observed_bcd_device() const { return observed_bcd_device_; }
+  ModeSwitchState mode_switch_state() const { return switch_state_; }
+  unsigned mode_switch_attempts() const { return switch_attempts_; }
+
+  // Déclenche la bascule compat→natif.
+  // Pré-conditions : service_mode actif, périphérique connecté en C294, tentative < 1.
+  // Retourne false si les pré-conditions ne sont pas satisfaites.
+  bool start_mode_switch();
+
  private:
   static void event(const usb_host_client_event_msg_t*,void*);
   static void completed(usb_transfer_t*);
   void open(std::uint8_t address);
   void fail(Error);
   void close_if_drained();
+  // Envoi d'une commande de bascule via SET_REPORT (EP0) ou OUT endpoint.
+  bool submit_switch_cmd(const std::uint8_t* payload, std::size_t len);
+
   Transport& transport_;
   usb_host_client_handle_t client_{};
   usb_device_handle_t device_{};
@@ -26,8 +41,18 @@ class IdfHost {
   Interface interface_{};
   std::uint32_t now_{}, descriptor_started_{}, transfer_epoch_{};
   std::uint8_t pending_address_{};
-  std::uint16_t observed_vid_{}, observed_pid_{};
+  std::uint16_t observed_vid_{}, observed_pid_{}, observed_bcd_device_{};
   bool claimed_{}, ctrl_pending_{}, input_pending_{}, reading_{}, closing_{}, flushed_{};
   bool retired_{};
+
+  // État de la bascule de mode.
+  ModeSwitchState switch_state_{ModeSwitchState::Idle};
+  std::uint32_t switch_started_{};   // timestamp du début de la tentative courante
+  std::uint32_t delay_started_{};    // timestamp du début du délai inter-commandes
+  unsigned switch_attempts_{};       // nombre de tentatives (anti-boucle infinie)
+  bool switch_cmd_out_used_{};       // true = commande envoyée via OUT endpoint
+
+  static constexpr std::uint32_t kSwitchDelayMs     =  50u;  // délai entre CMD1 et CMD2
+  static constexpr std::uint32_t kReconnectTimeoutMs = 5000u; // attente C24F max
 };
 } // namespace rc::usb

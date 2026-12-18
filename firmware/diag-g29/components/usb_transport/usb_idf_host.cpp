@@ -2,6 +2,13 @@
 #include <cstring>
 
 namespace rc::usb {
+
+// Séquences de bascule G29 compat→natif.
+// Source : faits documentaires de new-lg4ff/hid-lg4ff.c (GPL, non copiés).
+// HYPOTHESIS : byte[4]=0x01 dans CMD2 — à confirmer via DEV-08 capture physique.
+static const std::uint8_t kSwitchCmd1[7] = {0xf8,0x0a,0x00,0x00,0x00,0x00,0x00};
+static const std::uint8_t kSwitchCmd2[7] = {0xf8,0x09,0x05,0x01,0x01,0x00,0x00};
+
 esp_err_t IdfHost::start() {
   // IDF alloue ces buffers DMA en RAM interne ; jamais de malloc PSRAM applicatif.
   auto e=usb_host_transfer_alloc(kDescriptorBytes+8,0,&control_);
@@ -15,79 +22,173 @@ esp_err_t IdfHost::start() {
   config.async.client_event_callback=event; config.async.callback_arg=this;
   return usb_host_client_register(&config,&client_);
 }
+
 void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
   auto& h=*static_cast<IdfHost*>(arg);
   if (e->event==USB_HOST_CLIENT_EVENT_NEW_DEV) {
-    // Un seul volant actif ; conserver une réénumération arrivée avant le
-    // drainage de l'ancien périphérique. Aucune ouverture concurrente.
+    // Un seul volant actif. Accepter l'adresse si aucun device ouvert.
     if (!h.retired_ && !h.pending_address_) h.pending_address_=e->new_dev.address;
   } else if (e->event==USB_HOST_CLIENT_EVENT_DEV_GONE && e->dev_gone.dev_hdl==h.device_) {
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
+    // Si on attendait la réénumération C24F, ne pas annuler ; pending_address_ sera re-rempli.
   }
 }
-void IdfHost::fail(Error e) { transport_.fail(e); closing_=true; reading_=false; }
+
+void IdfHost::fail(Error e) {
+  transport_.fail(e); closing_=true; reading_=false;
+  if (switch_state_==ModeSwitchState::Cmd1Pending ||
+      switch_state_==ModeSwitchState::Cmd2Pending ||
+      switch_state_==ModeSwitchState::Delay)
+    switch_state_=ModeSwitchState::Failed;
+}
+
+bool IdfHost::submit_switch_cmd(const std::uint8_t* payload, std::size_t len) {
+  if (!device_ || !claimed_ || ctrl_pending_ || closing_) return false;
+  auto* p=control_->data_buffer;
+  if (interface_.has_out) {
+    // Voie préférée : OUT interrupt endpoint (si présent en mode compat).
+    std::memcpy(p, payload, len);
+    control_->device_handle=device_;
+    control_->bEndpointAddress=interface_.out_endpoint;
+    control_->num_bytes=static_cast<int>(len);
+    control_->timeout_ms=500;
+    switch_cmd_out_used_=true;
+    if (usb_host_transfer_submit(control_)!=ESP_OK) return false;
+  } else {
+    // Voie de repli : SET_REPORT via EP0 (HID Output Report, ID=0).
+    // bmRequestType=0x21 (H2D|Class|Interface), bRequest=0x09 (SET_REPORT),
+    // wValue=0x0200 (Output type, ID 0), wIndex=interface, wLength=len.
+    const std::uint8_t setup[8] = {
+      0x21, 0x09,
+      0x00, 0x02,  // wValue: Output report (type=2), ID=0
+      static_cast<std::uint8_t>(interface_.number), 0x00,  // wIndex
+      static_cast<std::uint8_t>(len), 0x00  // wLength
+    };
+    std::memcpy(p, setup, 8);
+    std::memcpy(p+8, payload, len);
+    control_->device_handle=device_;
+    control_->bEndpointAddress=0;  // EP0
+    control_->num_bytes=8+static_cast<int>(len);
+    control_->timeout_ms=500;
+    switch_cmd_out_used_=false;
+    if (usb_host_transfer_submit_control(client_,control_)!=ESP_OK) return false;
+  }
+  ctrl_pending_=true;
+  return true;
+}
+
+bool IdfHost::start_mode_switch() {
+  // Pré-conditions : périphérique connecté en mode compat, pas de boucle infinie.
+  if (!transport_.connected() || !transport_.compat_mode()) return false;
+  if (switch_state_!=ModeSwitchState::Idle && switch_state_!=ModeSwitchState::Failed)
+    return false;
+  if (switch_attempts_>=3) return false;  // anti-boucle : max 3 tentatives
+  if (ctrl_pending_) return false;        // EP0 en cours, réessayer plus tard
+  switch_state_=ModeSwitchState::Cmd1Pending;
+  switch_started_=now_;
+  ++switch_attempts_;
+  if (!submit_switch_cmd(kSwitchCmd1, sizeof kSwitchCmd1)) {
+    switch_state_=ModeSwitchState::Failed; return false;
+  }
+  return true;
+}
+
 void IdfHost::open(std::uint8_t address) {
-  observed_vid_=observed_pid_=0;
+  observed_vid_=observed_pid_=observed_bcd_device_=0;
   if (usb_host_device_open(client_,address,&device_)!=ESP_OK) { fail(Error::Io); return; }
   const usb_device_desc_t* d=nullptr;
   const usb_config_desc_t* c=nullptr;
   if (usb_host_get_device_descriptor(device_,&d)!=ESP_OK ||
-      usb_host_get_active_config_descriptor(device_,&c)!=ESP_OK || !d || !c) { fail(Error::Descriptor); return; }
-  observed_vid_=d->idVendor; observed_pid_=d->idProduct;
-  auto e=select_interface(d->idVendor,d->idProduct,reinterpret_cast<const std::uint8_t*>(c),c->wTotalLength,interface_);
+      usb_host_get_active_config_descriptor(device_,&c)!=ESP_OK || !d || !c) {
+    fail(Error::Descriptor); return;
+  }
+  observed_vid_=d->idVendor;
+  observed_pid_=d->idProduct;
+  observed_bcd_device_=d->bcdDevice;
+  auto e=select_interface(d->idVendor,d->idProduct,d->bcdDevice,
+                          reinterpret_cast<const std::uint8_t*>(c),c->wTotalLength,interface_);
   if (e!=Error::None) { fail(e); return; }
-  if (usb_host_interface_claim(client_,device_,interface_.number,0)!=ESP_OK) { fail(Error::Interface); return; }
+  if (usb_host_interface_claim(client_,device_,interface_.number,0)!=ESP_OK) {
+    fail(Error::Interface); return;
+  }
   claimed_=true;
   if (transport_.attach(interface_)!=Error::None) { fail(Error::Interface); return; }
   transfer_epoch_=transport_.epoch();
-  // Seul contrôle applicatif : standard GET_DESCRIPTOR(report), interface-to-host.
-  // Aucun SET_REPORT, changement de mode, idle/protocol ou endpoint OUT.
+
+  if (interface_.compat_mode) {
+    // Mode compat (C294) : on est connecté et identifié ; pas de GET_DESCRIPTOR.
+    // Si la bascule était attendue (WaitReconnect après déconnexion), la réinitialiser.
+    if (switch_state_==ModeSwitchState::WaitReconnect)
+      switch_state_=ModeSwitchState::Idle; // attendu C24F, on a eu C294 de nouveau
+    // Pas de reading_ ni de ctrl_pending_ ; lecture passive seulement après bascule réussie.
+    reading_=false;
+    return;
+  }
+
+  // Mode natif (C24F) : GET_DESCRIPTOR(report) classique.
+  if (switch_state_==ModeSwitchState::WaitReconnect)
+    switch_state_=ModeSwitchState::Done;
+
   auto* p=control_->data_buffer;
   const std::uint8_t setup[]{0x81,6,0,0x22,interface_.number,0,
-    static_cast<std::uint8_t>(interface_.descriptor_bytes),static_cast<std::uint8_t>(interface_.descriptor_bytes>>8)};
+    static_cast<std::uint8_t>(interface_.descriptor_bytes),
+    static_cast<std::uint8_t>(interface_.descriptor_bytes>>8)};
   std::memcpy(p,setup,8);
   control_->device_handle=device_; control_->bEndpointAddress=0;
   const unsigned mps=d->bMaxPacketSize0;
   if (mps!=8 && mps!=16 && mps!=32 && mps!=64) { fail(Error::Descriptor); return; }
-  // wLength reste exact ; la capacité DMA IN est arrondie au paquet EP0.
   control_->num_bytes=8+((interface_.descriptor_bytes+mps-1)/mps)*mps;
   control_->timeout_ms=1000;
   descriptor_started_=now_;
   if (usb_host_transfer_submit_control(client_,control_)!=ESP_OK) { fail(Error::Io); return; }
   ctrl_pending_=true;
 }
+
 void IdfHost::completed(usb_transfer_t* t) {
   auto& h=*static_cast<IdfHost*>(t->context);
-  const bool control=t==h.control_;
+  const bool control=(t==h.control_);
   if (control) h.ctrl_pending_=false; else h.input_pending_=false;
   if (h.closing_) return;
   if (t->status!=USB_TRANSFER_STATUS_COMPLETED) { h.fail(Error::Io); return; }
+
   if (control) {
+    // Distinguish GET_DESCRIPTOR vs SET_REPORT callbacks.
+    if (h.switch_state_==ModeSwitchState::Cmd1Pending) {
+      // CMD1 renvoyé avec succès → démarrer le délai inter-commandes.
+      h.switch_state_=ModeSwitchState::Delay;
+      h.delay_started_=h.now_;
+      return;
+    }
+    if (h.switch_state_==ModeSwitchState::Cmd2Pending) {
+      // CMD2 renvoyé avec succès → attente de la déconnexion/reconnexion.
+      h.switch_state_=ModeSwitchState::WaitReconnect;
+      h.switch_started_=h.now_; // reset du timer pour le timeout de reconnexion
+      return;
+    }
+    // GET_DESCRIPTOR natif.
     if (t->actual_num_bytes!=8+h.interface_.descriptor_bytes ||
-        h.transport_.set_descriptor(h.transfer_epoch_,t->data_buffer+8,t->actual_num_bytes-8)!=Error::None) {
+        h.transport_.set_descriptor(h.transfer_epoch_,t->data_buffer+8,
+                                     t->actual_num_bytes-8)!=Error::None) {
       h.fail(Error::Descriptor); return;
     }
     h.reading_=true;
   } else {
     if (t->actual_num_bytes<0) { h.fail(Error::Length); return; }
-    const auto error=h.transport_.input(h.transfer_epoch_,t->data_buffer,static_cast<std::size_t>(t->actual_num_bytes),h.now_);
+    const auto error=h.transport_.input(h.transfer_epoch_,t->data_buffer,
+                                         static_cast<std::size_t>(t->actual_num_bytes),h.now_);
     if (error!=Error::None) {
-      // Le noyau a déjà invalidé/purgé après une perte de file : conserver
-      // sa cause et son nouvel epoch, sans réactiver ni masquer le défaut.
       if (h.transport_.connected()) h.fail(error);
       h.closing_=true; h.reading_=false;
     }
   }
 }
+
 void IdfHost::close_if_drained() {
   if (!closing_) return;
   if (input_pending_ && !flushed_) {
-    // Pas de clear/retry implicite après STALL. Drainage avant release.
     if (usb_host_endpoint_halt(device_,interface_.endpoint)==ESP_OK &&
         usb_host_endpoint_flush(device_,interface_.endpoint)==ESP_OK) flushed_=true;
   }
-  // EP0 ne dispose pas de cancellation publique IDF 5.4.2. En cas de timeout,
-  // quarantaine jusqu'au callback/retrait : ne pas fermer ni réutiliser son buffer.
   if (ctrl_pending_ || input_pending_) return;
   if (claimed_) {
     if (usb_host_interface_release(client_,device_,interface_.number)!=ESP_OK) return;
@@ -96,11 +197,39 @@ void IdfHost::close_if_drained() {
   if (device_ && usb_host_device_close(client_,device_)!=ESP_OK) return;
   device_=nullptr; interface_={}; closing_=flushed_=false;
 }
+
 void IdfHost::step(std::uint32_t now) {
   now_=now;
-  // L'échéance inclusive gagne sur un callback livré par la pompe à ce tick.
-  // Invalider sans libérer EP0 : completed() drainera sans publier si closing_.
-  if (ctrl_pending_ && !closing_ && std::uint32_t(now-descriptor_started_)>=1000) fail(Error::Io);
+  // Timeout GET_DESCRIPTOR natif (1 s).
+  if (ctrl_pending_ && !closing_ &&
+      !interface_.compat_mode &&  // pas un SET_REPORT de bascule en cours
+      switch_state_!=ModeSwitchState::Cmd1Pending &&
+      switch_state_!=ModeSwitchState::Cmd2Pending &&
+      std::uint32_t(now-descriptor_started_)>=1000) fail(Error::Io);
+
+  // Timeout SET_REPORT / CMD en attente de bascule (500 ms par commande).
+  if (ctrl_pending_ && !closing_ &&
+      (switch_state_==ModeSwitchState::Cmd1Pending ||
+       switch_state_==ModeSwitchState::Cmd2Pending) &&
+      std::uint32_t(now-switch_started_)>=500) {
+    fail(Error::Io); switch_state_=ModeSwitchState::Failed;
+  }
+
+  // Délai inter-commandes.
+  if (!closing_ && switch_state_==ModeSwitchState::Delay &&
+      std::uint32_t(now-delay_started_)>=kSwitchDelayMs) {
+    switch_state_=ModeSwitchState::Cmd2Pending;
+    switch_started_=now;
+    if (!submit_switch_cmd(kSwitchCmd2, sizeof kSwitchCmd2))
+      switch_state_=ModeSwitchState::Failed;
+  }
+
+  // Timeout attente reconnexion C24F.
+  if (!closing_ && switch_state_==ModeSwitchState::WaitReconnect &&
+      std::uint32_t(now-switch_started_)>=kReconnectTimeoutMs) {
+    switch_state_=ModeSwitchState::Failed;
+  }
+
   auto e=usb_host_client_handle_events(client_,0);
   if (e!=ESP_OK && e!=ESP_ERR_TIMEOUT && !retired_) abort();
   transport_.tick(now);

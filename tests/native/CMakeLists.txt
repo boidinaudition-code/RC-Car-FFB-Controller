@@ -68,6 +68,11 @@ add_executable(usb_idf_host_test usb_transport/idf_host_test.cpp
 target_include_directories(usb_idf_host_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
 target_compile_options(usb_idf_host_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME usb_idf_host COMMAND usb_idf_host_test)
+add_executable(usb_mode_switch_test usb_transport/mode_switch_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(usb_mode_switch_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_options(usb_mode_switch_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME usb_mode_switch COMMAND usb_mode_switch_test)
 add_test(NAME usb_diagnostic_json
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
 

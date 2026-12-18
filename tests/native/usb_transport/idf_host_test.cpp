@@ -76,8 +76,12 @@ int main() {
   assert(!t.connected() && !closed); // pas de free/close d'un transfert en vol
   complete_control(); host.step(1021); assert(closed && !t.latest().valid);
   descriptor.idProduct=0xc294; event(true); host.step(1022);
-  assert(closed && !ctrl_pending && t.error()==Error::Identity);
+  // C294 est maintenant accepté comme mode compat (G29 en mode compatible).
+  // Pas d'erreur Identity, pas de ctrl_pending (pas de GET_DESCRIPTOR en compat).
+  assert(!ctrl_pending && t.connected() && t.compat_mode());
   assert(host.observed_vid()==0x046d && host.observed_pid()==0xc294);
+  // Simuler déconnexion du C294, reconnexion en C24F natif
+  event(false); host.step(1022);  // déconnexion
   descriptor.idProduct=0xc24f;  // G29 native PID — accepted
   event(true); host.step(1023); complete_control(); host.step(1024);
   event(false); event(true); // nouvelle énumération avant drainage de l'ancien IN

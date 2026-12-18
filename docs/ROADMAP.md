@@ -139,7 +139,7 @@ flowchart TD
 
 **Justification de difficulté :** USB Host, descripteurs propriétaires et déconnexion.
 
-**But et travail :** Adapter l'exemple Espressif HID au S3 N16R8 double USB-C, port natif GPIO19/20 ; ne pas intégrer de contrôle VBUS/mux de l'ancienne carte USB-OTG. Transport asynchrone, identification stricte VID/PID/interface, logs via USB-UART, descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif. Préparer procédure de validation VBUS avec adaptateur OTG. Migration G29 prioritaire (docs/g27-migration.md) : Transport passif G29 natif 046D:C29B ; C294 refusé tant que bascule non qualifiée.
+**But et travail :** Adapter l'exemple Espressif HID au S3 N16R8 double USB-C, port natif GPIO19/20 ; ne pas intégrer de contrôle VBUS/mux de l'ancienne carte USB-OTG. Transport asynchrone, identification stricte VID/PID/interface, logs via USB-UART, descripteurs/rapports, reset d'état à déconnexion ; profil diagnostic sans radio ni FFB actif. Préparer procédure de validation VBUS avec adaptateur OTG. Migration G29 prioritaire (docs/g27-migration.md) : Transport passif G29 natif 046D:C24F ; C294 accepté comme mode compat (bascule explicite).
 
 **Livrables :** firmware/station-s3/components/usb_transport/, docs/usb-capture.md
 
