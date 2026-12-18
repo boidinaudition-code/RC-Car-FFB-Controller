@@ -132,9 +132,9 @@ int main() {
     SnapshotView v{&s, nullptr, std::nullopt, false, 0x01050000u};
     sink.stripes_written = 0;
     assert(render_frame_partial(v, pages, stripe, ss, hashes, true));
-    // Page 3 (i=2) : x=124, y=226 -> bord kMuted, centre (125, 227) = kBg
+    // Page 3 (i=2) : x=124, y=226 -> bord kMuted, centre (125, 227) = kBackground
     assert(sink.fb[226 * kWidth + 124] == kMuted);
-    assert(sink.fb[227 * kWidth + 125] == kBg);
+    assert(sink.fb[227 * kWidth + 125] == kBackground);
   }
 
   return 0;

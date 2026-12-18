@@ -1,6 +1,5 @@
 #pragma once
 
-#include "contracts/generated_table.hpp"
 #include "contracts/parameters.hpp"
 #include "contracts/types.hpp"
 #include "g29_input/g29_input.hpp"

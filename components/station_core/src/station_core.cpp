@@ -12,9 +12,9 @@ namespace {
 
 using namespace rc::contracts;
 
-const ParamMeta* find_meta(ParamId id) {
-  for (const auto& m : kParamTable) {
-    if (m.id == id) return &m;
+const ParameterSpec* find_meta(ParamId id) {
+  for (const auto& m : kParameters) {
+    if (m.id == static_cast<std::uint16_t>(id)) return &m;
   }
   return nullptr;
 }
@@ -131,8 +131,10 @@ ButtonEvents ButtonTracker::update(std::uint32_t now_ms, std::uint32_t usb_epoch
 }
 
 ParamStore::ParamStore() {
-  for (const auto& m : kParamTable) {
-    values_[param_index(m.id)] = m.default_value;
+  for (const auto& m : kParameters) {
+    if (m.id < values_.size()) {
+      values_[m.id] = m.default_value;
+    }
   }
 }
 
@@ -154,7 +156,7 @@ bool ParamStore::adjust_candidate(int delta_steps) {
   const auto* m = find_meta(editing_param_);
   if (!m) return false;
   std::int32_t next = candidate_ + static_cast<std::int32_t>(delta_steps) * m->step;
-  next = std::clamp(next, m->min_value, m->max_value);
+  next = std::clamp(next, m->minimum, m->maximum);
   if (next == candidate_) return false;
   candidate_ = next;
   return true;
@@ -163,7 +165,7 @@ bool ParamStore::adjust_candidate(int delta_steps) {
 bool ParamStore::commit_edit() {
   const auto* m = find_meta(editing_param_);
   if (!m) return false;
-  const std::int32_t clamped = std::clamp(candidate_, m->min_value, m->max_value);
+  const std::int32_t clamped = std::clamp(candidate_, m->minimum, m->maximum);
   const auto idx = param_index(editing_param_);
   if (values_[idx] != clamped) {
     values_[idx] = clamped;
@@ -366,7 +368,7 @@ bool StationApp::on_ui_status(const UiStatus& ui, std::uint64_t station_boot,
 
 bool StationApp::cyd_ok(std::uint32_t now_ms) const {
   return has_ui_status_ && (now_ms - last_ui_status_ms_ < kCydTimeoutMs) &&
-         ((last_ui_status_.flags & (1u << 1)) != 0);
+         (last_ui_status_.render_fault == 0);
 }
 
 bool StationApp::should_emit_snapshot(std::uint32_t now_ms) const {
@@ -458,7 +460,7 @@ Diag StationApp::build_diag(std::uint32_t snapshot_seq) const {
   d.diag_validity = (1u << 2); // station_version
   if (qual_.usb_native_ready && decoded_.valid) {
     d.diag_validity |= (1u << 0) | (1u << 1) | (1u << 5); // buttons | raw_axes | report_meta
-    d.buttons = decoded_.buttons_25bit;
+    d.buttons = decoded_.buttons_25bit & 0x1FFFFu;
     d.raw_steering = static_cast<std::int32_t>(decoded_.raw_steering_le16);
     d.raw_accel = static_cast<std::int32_t>(decoded_.raw_pedal_ch0);
     d.raw_brake = static_cast<std::int32_t>(decoded_.raw_pedal_ch1);

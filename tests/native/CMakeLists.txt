@@ -57,7 +57,7 @@ set_tests_properties(settings_blocked_worker PROPERTIES TIMEOUT 10)
 # Store voiture disponible pour tests seulement, hors du CMake firmware.
 add_subdirectory(car_calibration)
 
-set(USB_TRANSPORT ../../firmware/diag-g29/components/usb_transport)
+set(USB_TRANSPORT ../../components/usb_transport)
 add_executable(usb_transport_test usb_transport_test.cpp
   ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_diagnostic.cpp)
 target_include_directories(usb_transport_test PRIVATE ${USB_TRANSPORT}/include ../../components/contracts/include)
@@ -112,5 +112,22 @@ add_executable(uart_link_test uart_link_test.cpp
 target_include_directories(uart_link_test PRIVATE ../../firmware/dashboard-cyd/main ../../components/cyd_ui/include ../../components/wire/include ../../components/contracts/include)
 target_compile_options(uart_link_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME uart_link COMMAND uart_link_test)
+
+# Station S3 V1 integrated core tests (native)
+add_executable(station_core_test station_core_test.cpp
+    ../../components/station_core/src/station_core.cpp
+    ../../components/wire/codec.cpp
+    ${USB_TRANSPORT}/usb_transport.cpp
+    ${USB_TRANSPORT}/usb_diagnostic.cpp
+    ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(station_core_test PRIVATE
+    usb_transport/fakes
+    ../../components/station_core/include
+    ../../components/g29_input/include
+    ${USB_TRANSPORT}/include
+    ../../components/wire/include
+    ../../components/contracts/include)
+target_compile_options(station_core_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME station_core COMMAND station_core_test)
 
 add_subdirectory(usb_ffb_writer)

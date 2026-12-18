@@ -2,7 +2,7 @@
 
 **Migration G29 :** le projet de capture a migré vers `firmware/diag-g29` (ancien chemin station-dfgt). Le firmware inclut désormais la commande `mode switch` pour basculer le G29 de mode compatible (`0xC294`) vers mode natif (`0xC24F`) sur banc isolé. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
 
-**Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../firmware/diag-g29/components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode *sauf sur demande explicite `mode switch`*. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
+**Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode *sauf sur demande explicite `mode switch`*. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
 
 ## Périmètre logiciel et provenance
 

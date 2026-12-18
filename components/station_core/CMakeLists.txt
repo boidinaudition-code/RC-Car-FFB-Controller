@@ -3,8 +3,8 @@ idf_component_register(
     "src/station_core.cpp"
   INCLUDE_DIRS
     "include"
+    "../contracts/include"
   REQUIRES
-    contracts
     g29_input
     usb_transport
 )

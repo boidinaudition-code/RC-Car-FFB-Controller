@@ -51,9 +51,10 @@ void test_safety_invariants() {
 
   // Meme avec UI_STATUS sain, jamais d'ARM ni de FFB ni de radio
   UiStatus ui{};
-  ui.page = 1;
-  ui.cyd_state = 1;
-  ui.flags = 0x07;
+  ui.rendered_snapshot_seq = 1;
+  ui.render_counter = 1;
+  ui.render_fault = 0;
+  ui.firmware_version = 0x01050000u;
   assert(app.on_ui_status(ui, 0x53544131ULL, 0x43594435ULL, 110));
   assert(app.cyd_ok(110));
 
@@ -178,9 +179,10 @@ void test_usb_disconnect_and_epoch_invalidation() {
 void test_uart_loss_and_cyd_timeout() {
   StationApp app(0x1111ULL, 0x2222ULL);
   UiStatus ui{};
-  ui.page = 1;
-  ui.cyd_state = 1;
-  ui.flags = 0x07;
+  ui.rendered_snapshot_seq = 1;
+  ui.render_counter = 1;
+  ui.render_fault = 0;
+  ui.firmware_version = 0x01050000u;
   assert(app.on_ui_status(ui, 0x1111ULL, 0x2222ULL, 100));
   assert(app.cyd_ok(1099));
   assert(!app.cyd_ok(1100)); // Timeout >= 1000 ms
