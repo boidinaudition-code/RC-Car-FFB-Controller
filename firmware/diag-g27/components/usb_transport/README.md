@@ -1,8 +1,8 @@
 # USB Transport — profil diagnostic DEV-05
 
-Le chemin station-dfgt est historique ; le filtre natif cible maintenant le G27. Aucun build ni essai physique G27 vérifié.
+Le firmware diag-g27 (ancien chemin station-dfgt) est un profil de diagnostic passif ciblant le G27 natif. Aucun build ni essai physique G27 vérifié.
 
-Ce composant est un **bring-up USB passif**, pas un firmware de conduite ni un backend FFB. Le projet volontaire station-dfgt démarre dans ce profil ; aucune radio, aucun actionneur, aucun armement et aucune sortie HID ne sont initialisés. `Transport::try_output` refuse toujours. Les commandes de changement de mode Logitech sont absentes ; un volant qui démarre avec un autre PID est refusé.
+Ce composant est un **bring-up USB passif**, pas un firmware de conduite ni un backend FFB. Le projet volontaire diag-g27 démarre dans ce profil ; aucune radio, aucun actionneur, aucun armement et aucune sortie HID ne sont initialisés. `Transport::try_output` refuse toujours. Les commandes de changement de mode Logitech sont absentes ; un volant qui démarre avec un autre PID est refusé.
 
 ## Contrat local et intégration
 
@@ -32,7 +32,7 @@ Conception originale MIT, adaptée aux API et au schéma tâches/callbacks de l'
 cmake -S tests/native -B build/native
 cmake --build build/native
 ctest --test-dir build/native --output-on-failure
-idf.py -C firmware/station-dfgt -B "$PWD/build/station-dfgt" -D IDF_TARGET=esp32s3 build
+idf.py -C firmware/diag-g27 -B "$PWD/build/station-dfgt" -D IDF_TARGET=esp32s3 build
 ```
 
 Les mocks compilent **le même** `usb_idf_host.cpp` contre une fausse API IDF : attachement/retrait, callbacks retardés, erreurs IN/soumission, refus PID, timeout EP0 et réénumération avant drainage. `usb_transport_test` couvre sélection, état, file/capture, console et refus des sorties ; `usb_diagnostic_json` parse la réponse réellement sérialisée avec un descripteur synthétique de taille maximale. Le runtime FreeRTOS/UART est compilé pour S3, **pas exécuté sur matériel** par ces tests. Voir [capture et VBUS](../../../../docs/usb-capture.md). Les G1/FFB restent fermées jusqu'aux preuves du propriétaire.

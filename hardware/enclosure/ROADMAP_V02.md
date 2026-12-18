@@ -1,4 +1,4 @@
-# Roadmap de refonte DFGT V0.2 — exécution numérique
+# Roadmap de refonte G27 V0.2 — exécution numérique
 
 Base : prototype V0.1, sources CAO et rendus. Le modèle Logitech demeure approximatif, sans nouvelles mesures utilisateur.
 
@@ -18,4 +18,4 @@ Base : prototype V0.1, sources CAO et rendus. Le modèle Logitech demeure approx
 
 La fixation directe sur le capot n'est pas retenue faute de cotes fiables. Le support doit être mécaniquement immobilisé au bureau ; il reste visible sous certains angles. Le boîtier est plus étroit et plus bas, mais plus profond de 5 mm hors casquette pour loger les cartes superposées. Les câbles sortent à l'arrière, sans cache intégral ; adaptateur OTG rigide non validé, prévoir des fiches souples courtes. Aucune mesure, impression, validation de charge, essai RF ou FFB réel n'a été exécuté.
 
-Le pack DFGT_CAO_V02.zip (STEP, sources CadQuery, rendus, notice et validation JSON) a été remis dans la conversation. Les fichiers binaires ne sont pas présents dans ce dépôt. La roadmap de référence demeure [ROADMAP.md](ROADMAP.md).
+Le pack G27_CAO_V02.zip (STEP, sources CadQuery, rendus, notice et validation JSON) a été remis dans la conversation. Les fichiers binaires ne sont pas présents dans ce dépôt. La roadmap de référence demeure [ROADMAP.md](ROADMAP.md).

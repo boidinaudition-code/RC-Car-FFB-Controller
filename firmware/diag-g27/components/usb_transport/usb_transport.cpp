@@ -39,7 +39,7 @@ Error select_interface(std::uint16_t vid, std::uint16_t pid, const std::uint8_t*
     p+=d[0];
   }
   if (!finish() || matches!=1) return Error::Interface;
-  output=selected; return Error::None;
+  output=selected; output.vid=vid; output.pid=pid; return Error::None;
 }
 Error Transport::attach(const Interface& i) {
   if (connected_) return Error::Busy;

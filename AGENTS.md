@@ -7,12 +7,12 @@ Applicables à tous les agents intervenant dans ce dépôt, y compris Hermes, d�
 
 ## 1. Mission et périmètre non négociable
 
-Livrer le MVP autonome de commande d'une Traxxas Rustler par Logitech Driving Force GT (DFGT) et ses deux pédales, avec retour de force synthétisé à partir de la télémétrie réelle et écran CYD piloté par les boutons du volant.
+Livrer le MVP autonome de commande d'une Traxxas Rustler par Logitech G27 et ses trois pédales, avec retour de force synthétisé à partir de la télémétrie réelle et écran CYD piloté par les boutons du volant.
 
 - Deux ESP32-S3 N16R8 identiques (station et voiture) et un ESP32-2432S028 (CYD). Pas de Raspberry Pi, de passerelle Linux, de PC requis en exploitation ni de repli sur une autre architecture. PC permis pour développement, captures et tests.
-- Station : seule propriétaire des entrées USB DFGT, du modèle FFB, de la configuration/NVS, de la navigation et des commandes radio. Voiture : IMU, commande servo/ESC, sécurité locale et télémétrie. CYD : rendu et santé de l'IHM via UART 3,3 V ; pas de décision de conduite, pas de tactile actif, pas de Wi-Fi/BLE.
+- Station : seule propriétaire des entrées USB G27, du modèle FFB, de la configuration/NVS, de la navigation et des commandes radio. Voiture : IMU, commande servo/ESC, sécurité locale et télémétrie. CYD : rendu et santé de l'IHM via UART 3,3 V ; pas de décision de conduite, pas de tactile actif, pas de Wi-Fi/BLE.
 - ESP-NOW unicast chiffré, appairage au banc, canal fixe à valider. Vidéo Caddx existante indépendante ; ne pas la modifier.
-- Garder le DFGT intact et son bloc d'alimentation d'origine. Le gyro ne pilote jamais le servo. Pas de vitesse fictive, de mesure fictive d'adhérence ou de couple mécanique.
+- Alimenter le G27 selon sa procédure dédiée. Le gyro ne pilote jamais le servo. Pas de vitesse fictive, de mesure fictive d'adhérence ou de couple mécanique.
 - Hors MVP : marche arrière, conduite autonome, capteur de vitesse, OTA, changement radio, optimisation vitesse/portée, tactile, profils avancés. Ne pas élargir le périmètre sans accord du propriétaire.
 - CAO V0.7 approuvée pour prototypage uniquement. Intégration véhicule vidéo V0.4 + commande V0.5 documentée, portes RV2–RV7 ouvertes. Ne pas modifier le modèle mécanique sans demande ; ne pas confondre validation numérique et essais physiques.
 
@@ -29,7 +29,7 @@ Lire [README.md](README.md), puis les documents ci-dessous avant de commencer. N
 | Architecture | [docs/architecture.md](docs/architecture.md) |
 | Cibles, GPIO et alimentation | [hardware/BOARD_PROFILE.md](hardware/BOARD_PROFILE.md), [docs/wiring.md](docs/wiring.md), [hardware/BOM.csv](hardware/BOM.csv) |
 | Radio, UART, interfaces et vecteurs | Cible v5 stricte à geler en DEV-02 : [extension IMU CYD](docs/imu-calibration-cyd.md). Socle historique de régression v4 : [contrats](docs/contracts.md), [fixtures v4](tests/fixtures/contracts/v4.json), [protocole](docs/protocol.md). |
-| IHM, UART et commandes DFGT | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
+| IHM, UART et commandes G27 | [docs/dashboard.md](docs/dashboard.md), [docs/ui-preview.md](docs/ui-preview.md) (UX v0.2 approuvée) |
 | Paramètres et persistance | [config/parameters.json](config/parameters.json), [docs/parameters.md](docs/parameters.md), [oracles](tests/fixtures/parameters/scenarios-v1.json) |
 | Sécurité normative et oracles | [docs/safety-matrix.md](docs/safety-matrix.md), [scénarios](tests/fixtures/safety/scenarios-v1.json) |
 | Diagnostic local et journaux | [docs/diagnostics.md](docs/diagnostics.md), [docs/log-format.md](docs/log-format.md), [fixtures](tests/fixtures/diagnostics/v1.json) |
@@ -59,7 +59,7 @@ En cas de contradiction, noter les fichiers/sections, conséquences et propositi
 
 Arborescence cible (à créer par les tickets prévus, ne pas supposer qu'elle existe) :
 
-- firmware/station-s3 : USB, DFGT, FFB, radio, menus, configuration.
+- firmware/station-s3 : USB, G27, FFB, radio, menus, configuration.
 - firmware/car : IMU, radio, sorties PWM, sécurité locale.
 - firmware/dashboard-cyd : UART, rendu, surveillance du rendu.
 - components : contrats, codecs, sécurité pure, FFB mathématique, transport commun.
@@ -104,7 +104,7 @@ Les spécifications détaillées restent celles de contracts.md, safety-matrix.m
 
 Le profil matériel v0.6 décrit des cartes génériques de type DevKitC-1, non des schémas confirmés. Station/voiture : esp32s3 N16R8 (16 MiB flash, 8 MiB PSRAM attendus) ; CYD : esp32. Respecter BOARD_PROFILE.md : station GPIO19/20 USB natif, GPIO17/18 UART ; voiture GPIO8/9 I2C, 4/5 PWM, 6 STOP NC, 7 LED, 10 buffer optionnel. Ne pas utiliser GPIO35/36/37 de PSRAM octale ni anciens GPIO de carte abandonnée.
 
-VBUS OTG, révision des cartes, niveaux, ESC/servo, CYD et HID non confirmés : ne pas les déclarer compatibles avant mesure. Batterie NiMH 6 cellules 7,2 V ; buck MP1584EN réglé 5,00 V, fusible logique 1 A initial à valider. BEC servo séparé, masses communes, aucune réinjection USB. Aucun branchement DFGT avant validation VBUS/protection et aucun raccordement traction sans contrôles prescrits.
+VBUS OTG, révision des cartes, niveaux, ESC/servo, CYD et HID non confirmés : ne pas les déclarer compatibles avant mesure. Batterie NiMH 6 cellules 7,2 V ; buck MP1584EN réglé 5,00 V, fusible logique 1 A initial à valider. BEC servo séparé, masses communes, aucune réinjection USB. Aucun branchement G27 avant validation VBUS/protection et aucun raccordement traction sans contrôles prescrits.
 
 DEV-08 (G1), DEV-21 (G2), DEV-23 (G4) sont des portes humaines. DEV-22 (G3) requiert une revue indépendante ; DEV-24 est conditionné à G4 et à l'accord de publication. Les gates mécaniques M8/M9 restent ouvertes tant que les essais physiques ne sont pas attestés. Les agents peuvent fournir les procédures et scripts, analyser les preuves remises, mais ne peuvent pas simuler leur exécution réelle.
 

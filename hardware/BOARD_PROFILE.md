@@ -29,12 +29,12 @@ DEV-01 doit vérifier le marquage, mode flash et PSRAM (boot logs / esptool, tes
 
 Ne pas utiliser GPIO35/36/37 (PSRAM octale R8), ni les lignes internes de mémoire GPIO26–34. Éviter les broches de strapping GPIO0/3/45/46 et les GPIO43/44 UART0. Ne pas se fier aux labels LED RGB intégrés de la photo : utiliser LED externe véhicule. Tous les GPIO de signaux sont en 3,3 V. Confirmer le brochage et l'absence de conflits sur les cartes reçues.
 
-## Porte USB Host avant branchement du DFGT
+## Porte USB Host avant branchement du G27
 Le propriétaire possède un adaptateur USB-C mâle vers USB-A femelle OTG. C'est l'option prioritaire, pas une preuve de VBUS disponible. USB natif GPIO19/20, second connecteur USB-UART pour alimentation/diagnostic. Aucun réglage de mux/BOOST/DEV_VBUS_EN spécifique à l'ancienne carte Espressif USB-OTG n'est applicable.
 1. Identifier les deux connecteurs d'après sérigraphie, continuité et énumération ; inspecter schéma réel si disponible.
 2. Alimenter par USB-UART avec source 5 V stable. Sans volant, mesurer VBUS/GND côté USB-A via testeur/breakout, vérifier polarité, tension sous charge d'essai appropriée et circuit de protection/limite de courant. Un 5 V à vide ne suffit pas.
 3. Vérifier rôle USB-C/CC et l'absence de retour vers alimentation/PC ; ne pas relier plusieurs sources VBUS. Ne pas utiliser d'adaptateur Y passif d'injection non vérifié. Si VBUS absent ou protection non démontrée, utiliser une interface host dédiée avec source 5 V protégée, limitation de courant et isolation anti-retour adaptée à la carte, puis revalider. Pas d'achat imposé avant diagnostic.
-4. Seulement après validation, connecter DFGT (bloc 24 V d'origine séparé), vérifier descripteurs/énumération, puis suivre DEV-08. Aucun mouvement de force par défaut.
+4. Seulement après validation, connecter G27 (alimentation originale séparée), vérifier descripteurs/énumération, puis suivre DEV-08. Aucun mouvement de force par défaut.
 
 ## Alimentation véhicule
 Module buck MP1584EN LYMISPIYA retenu par le propriétaire en remplacement du Hobbywing et du Pololu. Capture Amazon fournie : 4,5–28 V entrée, 0,8–20 V sortie réglable, 3 A annoncés, lot de dix à 8,99 € (0,899 €/module au prorata, prix affiché et non facture). Le courant de 3 A est une caractéristique annoncée, pas un courant continu validé sur ce mini-module. Il s'agit d'un abaisseur uniquement : une entrée de 4,5 V ne permet pas une sortie de 5 V. La marge de régulation réelle à 6 V ou lors des appels moteur doit être mesurée. Aucun maintien de 5 V garanti à basse tension. Le servo reste alimenté par BEC ESC, positifs séparés, masses communes.

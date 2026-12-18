@@ -11,11 +11,11 @@ Les données des maquettes sont synthétiques. Les écrans représentent le cont
 
 ## Intentions et système graphique
 
-- Combiné automobile minimaliste, 320 × 240 paysage, 2,8 pouces, lisible d'un coup d'œil ; écran fixé près du socle du DFGT (CAO V0.7).
+- Combiné automobile minimaliste, 320 × 240 paysage, 2,8 pouces, lisible d'un coup d'œil ; écran fixé près du socle du G27 (CAO V0.7).
 - Français, termes courts ; fond #101216, panneaux #1C2026, blanc #F3F5F7, secondaire #A0A9B5, cyan #50D4ED pour sélection/édition ; vert #52D391 pour OK, ambre pour avertissement, rouge #FF686E pour STOP/défaut. Toujours doubler les couleurs d'un libellé.
 - Bandeau d'état permanent ~29 px : état confirmé par maître, radio, FFB. Pied ~24 px : actions physiques disponibles ; cinq points de pagination, page active cyan (hors défaut/édition si nécessaire). Corps ~187 px ; marges 8–12 px, 4–5 lignes au maximum, texte courant 12–16 px cible, valeur principale 48–64 px. Les légendes compactes des maquettes sont indicatives ; vérifier lisibilité à distance réelle.
 - Pas de décor, animations bloquantes ni tactile actif (même à l'arrêt dans le MVP). Aucun compteur de vitesse sans mesure. Pas de « batterie % » extrapolé, d'adhérence déduite du gyro ni de couple en N·m.
-- Navigation intégralement DFGT → S3 maître → snapshots UART → CYD ; CYD affiche, ne décide ni de la sécurité ni des consignes. Wi-Fi/BLE du CYD désactivés.
+- Navigation intégralement G27 → S3 maître → snapshots UART → CYD ; CYD affiche, ne décide ni de la sécurité ni des consignes. Wi-Fi/BLE du CYD désactivés.
 
 ## Navigation horizontale (choix v0.2)
 
@@ -59,7 +59,7 @@ Valeurs initiales, pas, bornes, droits d'édition et persistance : [registre des
 
 0–100 % = fraction de la plage de coefficient validée ; gain global 0–100 % = fraction du plafond calibré, jamais pleine puissance moteur. Plafond Umax initial 0,05 au banc, maximum 0,15 après validation selon force-feedback.md. Gain initial 30 %. Accélération initiale plafonnée à 20 % de course calibrée ; aucun contrôle UI ne relève le plafond autorisé. Plage volant 270° proposée, 180–900° seulement si driver et essais le permettent. Pas de marche arrière MVP.
 
-## Affectations physiques DFGT — décision utilisateur v0.2
+## Affectations physiques G27 — décision utilisateur v0.2
 
 Fonctions logiques retenues ; codes HID et faisabilité physique à confirmer lors de DEV-06/08, pas de masques inventés.
 

@@ -9,6 +9,7 @@ enum class Error : std::uint8_t { None, Identity, Interface, Descriptor, Length,
 struct Interface {
   std::uint8_t number{}, endpoint{}, interval{};
   std::uint16_t packet_bytes{}, descriptor_bytes{};
+  std::uint16_t vid{}, pid{};  // identity validated by select_interface
 };
 // Une seule interface HID non-boot/alt0 et un seul endpoint IN interrupt.
 // Aucun numéro d'interface supposé, aucune chaîne/numéro de série exporté.

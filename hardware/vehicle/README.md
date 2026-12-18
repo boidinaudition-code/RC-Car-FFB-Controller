@@ -1,6 +1,6 @@
 # Intégration mécanique véhicule — Rustler 4X4 6723
 
-**Référence courante au 12 décembre 2026 : vidéo V0.6 GM3 sur platine V0.4 + commande V0.5, prototypes numériques.** Ne pas confondre avec la V0.7 du volant DFGT. Aucune cohabitation des platines, aucun firmware, ni essai mécanique, thermique ou RF sur véhicule n'est validé par cette publication.
+**Référence courante au 12 décembre 2026 : vidéo V0.6 GM3 sur platine V0.4 + commande V0.5, prototypes numériques.** Ne pas confondre avec la V0.7 du volant G27. Aucune cohabitation des platines, aucun firmware, ni essai mécanique, thermique ou RF sur véhicule n'est validé par cette publication.
 
 | Révision | Rôle | Preuves |
 |---|---|---|
