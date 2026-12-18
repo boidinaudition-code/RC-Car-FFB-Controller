@@ -13,7 +13,7 @@ assert response["kind"] == "response"
 assert response["req_id"] == 14
 assert response["status"] == "OK"
 data = response["data"]
-assert data["vid"] == 0x046D and data["pid"] == 0xC29A
+assert data["vid"] == 0x046D and data["pid"] == 0xC29B
 assert len(bytes.fromhex(data["report_descriptor_hex"])) == 1024
 assert data["interface"] == 3
 print("USB passive maximum-descriptor JSONL: OK (synthetic)")
