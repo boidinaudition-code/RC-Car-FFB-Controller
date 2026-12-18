@@ -3,7 +3,7 @@
 #include "contracts/parameters.hpp"
 #include "contracts/types.hpp"
 #include "g29_input/g29_input.hpp"
-#include "usb_idf_host.hpp"
+#include "usb_runtime.hpp"
 
 #include <array>
 #include <cstdint>
@@ -11,6 +11,37 @@
 #include <string>
 
 namespace rc::station {
+
+enum class ParamId : std::uint16_t {
+  None = 0,
+  GainPct = 1,
+  ProfileId = 2,
+  AccelLimitPct = 3,
+  BrightnessPct = 4,
+  CenterPct = 5,
+  DampingPct = 6,
+  LateralPct = 7,
+  YawPct = 8,
+  RoadPct = 9,
+  WheelRangeDeg = 10,
+  FfbPreference = 11,
+  FfbCapPermille = 12,
+  SteeringExpoPct = 13,
+  AccelProgressPct = 14,
+};
+
+struct DecodedInput {
+  bool valid = false;
+  std::uint8_t dpad_nibble = rc::g29::kDpadNeutral;
+  std::uint32_t buttons_25bit = 0;
+  std::uint16_t raw_steering_le16 = 0;
+  std::uint8_t raw_pedal_ch0 = 255;
+  std::uint8_t raw_pedal_ch1 = 255;
+  std::uint8_t raw_pedal_ch2 = 255;
+  std::uint16_t pedal_ch0_permille = 0;
+  std::uint16_t pedal_ch1_permille = 0;
+  std::uint16_t pedal_ch2_permille = 0;
+};
 
 // Invariants de securite imperatifs de la V1 (banc isole).
 struct BenchSafetyPolicy {
@@ -86,7 +117,7 @@ public:
 
   void invalidate();
   ButtonEvents update(std::uint32_t now_ms, std::uint32_t usb_epoch, bool input_valid,
-                      const rc::g29_input::G29ButtonEvents& dpad, std::uint32_t buttons_25bit);
+                      std::uint8_t dpad_nibble, std::uint32_t buttons_25bit);
 
   std::uint32_t held_mask() const { return prev_buttons_; }
   std::uint32_t blocked_until_release_mask() const { return blocked_until_release_; }
@@ -112,14 +143,14 @@ class ParamStore {
 public:
   ParamStore();
 
-  std::int32_t get(rc::contracts::ParamId id) const;
-  bool begin_edit(rc::contracts::ParamId id);
+  std::int32_t get(ParamId id) const;
+  bool begin_edit(ParamId id);
   bool adjust_candidate(int delta_steps);
   bool commit_edit();
   void cancel_edit();
 
-  bool is_editing() const { return editing_param_ != rc::contracts::ParamId::None; }
-  rc::contracts::ParamId editing_param() const { return editing_param_; }
+  bool is_editing() const { return editing_param_ != ParamId::None; }
+  ParamId editing_param() const { return editing_param_; }
   std::int32_t candidate() const { return candidate_; }
   std::uint32_t param_revision() const { return param_revision_; }
   std::uint32_t saved_revision() const { return saved_revision_; }
@@ -127,7 +158,7 @@ public:
 
 private:
   std::array<std::int32_t, 15> values_{};
-  rc::contracts::ParamId editing_param_ = rc::contracts::ParamId::None;
+  ParamId editing_param_ = ParamId::None;
   std::int32_t candidate_ = 0;
   std::uint32_t param_revision_ = 1;
   std::uint32_t saved_revision_ = 1;
@@ -177,7 +208,7 @@ public:
   std::uint8_t ui_mode() const { return ui_mode_; }
   bool cyd_ok(std::uint32_t now_ms) const;
   const InputQualification& qualification() const { return qual_; }
-  const rc::g29_input::G29DecodedReport& last_decoded() const { return decoded_; }
+  const DecodedInput& last_decoded() const { return decoded_; }
   const ButtonEvents& last_button_events() const { return last_btn_events_; }
   const PedalMapConfig& pedal_map() const { return pedal_map_; }
   const ButtonMapConfig& button_map() const { return button_map_; }
@@ -187,7 +218,7 @@ public:
 
 private:
   std::uint8_t max_selection_for_page(std::uint8_t page) const;
-  std::optional<rc::contracts::ParamId> param_for_selection(std::uint8_t page, std::uint8_t sel) const;
+  std::optional<ParamId> param_for_selection(std::uint8_t page, std::uint8_t sel) const;
   void handle_navigation(const ButtonEvents& ev);
   bool action_pressed(const ButtonEvents& ev, LogicalAction action) const;
 
@@ -216,7 +247,7 @@ private:
   ButtonMapConfig button_map_{};
   ButtonTracker btn_tracker_{};
   ButtonEvents last_btn_events_{};
-  rc::g29_input::G29DecodedReport decoded_{};
+  DecodedInput decoded_{};
   std::uint16_t last_report_crc_ = 0;
   std::uint8_t last_report_len_ = 0;
   ParamStore params_{};

@@ -74,7 +74,7 @@ void test_station_restart_resets_diag() {
 void test_cyd_restart_epoch_isolation() {
   UartLink link(0x9999ULL);
   Snapshot snap = make_snapshot(1);
-  snap.gain_pct = 88;
+  snap.gain_pct = 85;
   // Trame d'un ancien epoch CYD -> ignoree
   feed_frame(link, UartFrame{{UartType::Snapshot, 0x0001ULL, 0x8888ULL, 1}, snap}, 200);
   assert(!link.has_fresh_snapshot(200));

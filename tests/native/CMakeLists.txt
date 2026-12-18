@@ -116,12 +116,8 @@ add_test(NAME uart_link COMMAND uart_link_test)
 # Station S3 V1 integrated core tests (native)
 add_executable(station_core_test station_core_test.cpp
     ../../components/station_core/src/station_core.cpp
-    ../../components/wire/codec.cpp
-    ${USB_TRANSPORT}/usb_transport.cpp
-    ${USB_TRANSPORT}/usb_diagnostic.cpp
-    ${USB_TRANSPORT}/usb_idf_host.cpp)
+    ../../components/wire/codec.cpp)
 target_include_directories(station_core_test PRIVATE
-    usb_transport/fakes
     ../../components/station_core/include
     ../../components/g29_input/include
     ${USB_TRANSPORT}/include

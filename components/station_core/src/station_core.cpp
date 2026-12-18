@@ -1,7 +1,5 @@
 #include "station_core/station_core.hpp"
 
-#include "usb_diagnostic.hpp"
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +9,45 @@ namespace rc::station {
 namespace {
 
 using namespace rc::contracts;
+
+const char* host_state_str(rc::usb::UsbHostState st) {
+  switch (st) {
+    case rc::usb::UsbHostState::Disconnected: return "disconnected";
+    case rc::usb::UsbHostState::ConnectedCompat: return "compat";
+    case rc::usb::UsbHostState::Switching: return "switching";
+    case rc::usb::UsbHostState::NativeReady: return "native_ready";
+    case rc::usb::UsbHostState::Fault: return "fault";
+  }
+  return "unknown";
+}
+
+std::string format_diagnostic_json(const rc::usb::UsbRuntimeSnapshot& s) {
+  char buf[320];
+  std::snprintf(buf, sizeof(buf),
+                "{\"state\":\"%s\",\"claimed\":%s,\"epoch\":%lu,\"vid\":\"%04X\",\"pid\":\"%04X\",\"bcd\":\"%04X\",\"report_seq\":%lu,\"report_valid\":%s,\"err\":%u,\"sw_state\":%u,\"sw_attempts\":%u}",
+                host_state_str(s.state), s.interface_claimed ? "true" : "false",
+                static_cast<unsigned long>(s.usb_epoch), s.device.vid, s.device.pid,
+                s.device.bcd_device, static_cast<unsigned long>(s.report_seq),
+                s.last_report_valid ? "true" : "false", static_cast<unsigned>(s.last_error),
+                static_cast<unsigned>(s.mode_switch_state), s.mode_switch_attempts);
+  return buf;
+}
+
+std::string format_raw_report_json(const std::vector<std::uint8_t>& bytes,
+                                   std::uint32_t seq, std::uint32_t local_ms) {
+  char hex[132]{};
+  std::size_t pos = 0;
+  for (std::size_t i = 0; i < bytes.size() && pos + 2 < sizeof(hex); ++i) {
+    std::snprintf(hex + pos, sizeof(hex) - pos, "%02X", bytes[i]);
+    pos += 2;
+  }
+  char buf[256];
+  std::snprintf(buf, sizeof(buf),
+                "{\"report_valid\":true,\"seq\":%lu,\"local_ms\":%lu,\"len\":%u,\"hex\":\"%s\"}",
+                static_cast<unsigned long>(seq), static_cast<unsigned long>(local_ms),
+                static_cast<unsigned>(bytes.size()), hex);
+  return buf;
+}
 
 const ParameterSpec* find_meta(ParamId id) {
   for (const auto& m : kParameters) {
@@ -75,7 +112,7 @@ bool ButtonTracker::step_dpad(DpadRepeatState& st, bool level, std::uint32_t now
 }
 
 ButtonEvents ButtonTracker::update(std::uint32_t now_ms, std::uint32_t usb_epoch, bool input_valid,
-                                   const rc::g29_input::G29ButtonEvents& dpad,
+                                   std::uint8_t dpad_nibble,
                                    std::uint32_t buttons_25bit) {
   ButtonEvents ev{};
   const std::uint32_t masked = buttons_25bit & 0x01FFFFFFu;
@@ -123,10 +160,14 @@ ButtonEvents ButtonTracker::update(std::uint32_t now_ms, std::uint32_t usb_epoch
 
   prev_buttons_ = effective;
 
-  ev.dpad_up_nav = step_dpad(dpad_[0], dpad.dpad_up, now_ms);
-  ev.dpad_down_nav = step_dpad(dpad_[1], dpad.dpad_down, now_ms);
-  ev.dpad_left_nav = step_dpad(dpad_[2], dpad.dpad_left, now_ms);
-  ev.dpad_right_nav = step_dpad(dpad_[3], dpad.dpad_right, now_ms);
+  const bool dpad_up = (dpad_nibble == 0 || dpad_nibble == 1 || dpad_nibble == 7);
+  const bool dpad_right = (dpad_nibble == 1 || dpad_nibble == 2 || dpad_nibble == 3);
+  const bool dpad_down = (dpad_nibble == 3 || dpad_nibble == 4 || dpad_nibble == 5);
+  const bool dpad_left = (dpad_nibble == 5 || dpad_nibble == 6 || dpad_nibble == 7);
+  ev.dpad_up_nav = step_dpad(dpad_[0], dpad_up, now_ms);
+  ev.dpad_down_nav = step_dpad(dpad_[1], dpad_down, now_ms);
+  ev.dpad_left_nav = step_dpad(dpad_[2], dpad_left, now_ms);
+  ev.dpad_right_nav = step_dpad(dpad_[3], dpad_right, now_ms);
   return ev;
 }
 
@@ -315,7 +356,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     last_usb_epoch_ = usb_snap.usb_epoch;
     last_report_seq_ = 0;
     last_report_local_ms_ = 0;
-    decoded_ = rc::g29_input::G29DecodedReport{};
+    decoded_ = DecodedInput{};
     last_report_crc_ = 0;
     last_report_len_ = 0;
   }
@@ -327,14 +368,27 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       last_report_seq_ = usb_snap.report_seq;
       last_report_local_ms_ = now_ms;
       // La direction reste explicitement non qualifiee tant que 24 V non qualifie.
-      decoded_ = rc::g29_input::decode_report_12(usb_snap.last_report_bytes.data(),
-                                                 usb_snap.last_report_bytes.size(), false);
+      if (const auto raw = rc::g29::decode_native_report(usb_snap.last_report_bytes.data(),
+                                                         usb_snap.last_report_bytes.size())) {
+        decoded_.valid = true;
+        decoded_.dpad_nibble = raw->dpad;
+        decoded_.buttons_25bit = raw->buttons_mask;
+        decoded_.raw_steering_le16 = raw->steering_le16;
+        decoded_.raw_pedal_ch0 = raw->pedals[0];
+        decoded_.raw_pedal_ch1 = raw->pedals[1];
+        decoded_.raw_pedal_ch2 = raw->pedals[2];
+        decoded_.pedal_ch0_permille = rc::g29::pedal_byte_to_permille(raw->pedals[0]);
+        decoded_.pedal_ch1_permille = rc::g29::pedal_byte_to_permille(raw->pedals[1]);
+        decoded_.pedal_ch2_permille = rc::g29::pedal_byte_to_permille(raw->pedals[2]);
+      } else {
+        decoded_ = DecodedInput{};
+      }
       last_report_len_ = static_cast<std::uint8_t>(usb_snap.last_report_bytes.size());
       last_report_crc_ = crc16_ccitt(usb_snap.last_report_bytes.data(),
                                      usb_snap.last_report_bytes.size());
     }
   } else if (!native_ready) {
-    decoded_ = rc::g29_input::G29DecodedReport{};
+    decoded_ = DecodedInput{};
     last_report_len_ = 0;
     last_report_crc_ = 0;
   }
@@ -350,7 +404,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       (button_map_.home_bit < 25);
 
   last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, native_ready && decoded_.valid,
-                                         decoded_.events, decoded_.buttons_25bit);
+                                         decoded_.dpad_nibble, decoded_.buttons_25bit);
   handle_navigation(last_btn_events_);
 }
 
@@ -512,12 +566,12 @@ std::string StationApp::handle_console_command(const char* line,
   }
   if (std::strcmp(line, "status") == 0 || std::strcmp(line, "diag") == 0 ||
       std::strcmp(line, "usb") == 0 || std::strcmp(line, "g29") == 0) {
-    return rc::usb::format_diagnostic_json(usb_snap);
+    return format_diagnostic_json(usb_snap);
   }
   if (std::strcmp(line, "capture") == 0 || std::strcmp(line, "report") == 0) {
     if (usb_snap.last_report_valid) {
-      return rc::usb::format_raw_report_json(usb_snap.last_report_bytes, usb_snap.report_seq,
-                                             usb_snap.last_report_ms);
+      return format_raw_report_json(usb_snap.last_report_bytes, usb_snap.report_seq,
+                                    usb_snap.last_report_ms);
     }
     return "{\"report_valid\":false}";
   }

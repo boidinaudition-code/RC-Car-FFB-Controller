@@ -1,3 +1,4 @@
+#include "usb_runtime.hpp"
 #include "usb_diagnostic.hpp"
 #include "usb_idf_host.hpp"
 #include "board_profile.hpp"
@@ -8,6 +9,8 @@
 #include "esp_app_desc.h"
 #include "esp_system.h"
 #include "esp_idf_version.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include <atomic>
@@ -171,4 +174,131 @@ void start_passive_host() {
   ESP_ERROR_CHECK(xTaskCreate(uart_rx,"usb_diag_rx",4096,nullptr,4,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
   ESP_ERROR_CHECK(xTaskCreate(client_task,"usb_client",12288,nullptr,4,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
+
+namespace {
+SemaphoreHandle_t svc_mutex = nullptr;
+UsbRuntimeSnapshot svc_snapshot{};
+std::atomic<bool> svc_started{false};
+std::atomic<bool> svc_mode_switch_req{false};
+
+UsbHostState compute_host_state(const Transport& t, const IdfHost& h) {
+  if (t.error() != Error::None) return UsbHostState::Fault;
+  const auto sw = h.mode_switch_state();
+  if (sw == ModeSwitchState::Cmd1Pending || sw == ModeSwitchState::Delay ||
+      sw == ModeSwitchState::Cmd2Pending || sw == ModeSwitchState::WaitReconnect) {
+    return UsbHostState::Switching;
+  }
+  if (!t.connected()) return UsbHostState::Disconnected;
+  if (t.compat_mode()) return UsbHostState::ConnectedCompat;
+  return UsbHostState::NativeReady;
+}
+
+void service_client_task(void*) {
+  ESP_ERROR_CHECK(host.start());
+  std::uint32_t last_epoch = 0;
+  std::uint32_t last_report_ms = 0;
+  std::uint32_t report_seq = 0;
+  for (;;) {
+    const auto now = now_ms();
+    if (library_failed.exchange(false)) host.abort();
+    host.step(now);
+
+    if (svc_mode_switch_req.exchange(false)) {
+      const bool identified = host.observed_vid() == kVendorLogitech &&
+                              host.observed_pid() == kPidCompatLogitech &&
+                              host.observed_bcd_device() == kBcdDeviceG29Compat;
+      if (identified) {
+        (void)host.start_mode_switch();
+      }
+    }
+
+    if (transport.epoch() != last_epoch) {
+      last_epoch = transport.epoch();
+      last_report_ms = 0;
+    }
+
+    UsbRuntimeSnapshot next{};
+    next.state = compute_host_state(transport, host);
+    next.interface_claimed = transport.connected();
+    next.compat_mode = transport.compat_mode();
+    next.usb_epoch = transport.epoch();
+    next.device.vid = host.observed_vid();
+    next.device.pid = host.observed_pid();
+    next.device.bcd_device = host.observed_bcd_device();
+    next.device.has_interface_0 = transport.connected() && transport.interface().number == 0;
+    next.device.in_ep = transport.interface().endpoint;
+    next.device.out_ep = transport.interface().out_endpoint;
+    next.device.in_mps = transport.interface().packet_bytes;
+    next.device.out_mps = transport.interface().out_packet_bytes;
+    next.last_error = transport.error();
+    next.mode_switch_state = host.mode_switch_state();
+    next.mode_switch_attempts = host.mode_switch_attempts();
+
+    const Report& r = transport.latest();
+    if (transport.connected() && r.valid && r.size > 0) {
+      if (r.local_ms != last_report_ms || report_seq == 0) {
+        last_report_ms = r.local_ms;
+        ++report_seq;
+      }
+      next.report_seq = report_seq;
+      next.last_report_valid = true;
+      next.last_report_ms = r.local_ms;
+      next.last_report_bytes.assign(r.bytes.begin(), r.bytes.begin() + r.size);
+    }
+
+    if (svc_mutex && xSemaphoreTake(svc_mutex, portMAX_DELAY) == pdTRUE) {
+      svc_snapshot = std::move(next);
+      xSemaphoreGive(svc_mutex);
+    }
+    vTaskDelay(1);
+  }
+}
+} // namespace
+
+bool UsbRuntimeService::start() {
+  if (svc_started.exchange(true)) return true;
+  svc_mutex = xSemaphoreCreateMutex();
+  if (!svc_mutex) return false;
+  usb_host_config_t config{};
+  config.skip_phy_setup = false;
+  config.intr_flags = ESP_INTR_FLAG_LEVEL1;
+  if (usb_host_install(&config) != ESP_OK) return false;
+  if (xTaskCreate(library_task, "usb_library", 4096, nullptr, 5, nullptr) != pdPASS) return false;
+  if (xTaskCreate(service_client_task, "usb_station", 12288, nullptr, 4, nullptr) != pdPASS) return false;
+  return true;
+}
+
+UsbRuntimeSnapshot UsbRuntimeService::snapshot() const {
+  UsbRuntimeSnapshot copy{};
+  if (svc_mutex && xSemaphoreTake(svc_mutex, portMAX_DELAY) == pdTRUE) {
+    copy = svc_snapshot;
+    xSemaphoreGive(svc_mutex);
+  }
+  return copy;
+}
+
+UsbHostState UsbRuntimeService::state() const {
+  return snapshot().state;
+}
+
+ModeSwitchResult UsbRuntimeService::request_manual_mode_switch() {
+  const auto snap = snapshot();
+  if (snap.state == UsbHostState::NativeReady) {
+    return {false, "already_native"};
+  }
+  if (snap.device.vid != kVendorLogitech || snap.device.pid != kPidCompatLogitech ||
+      snap.device.bcd_device != kBcdDeviceG29Compat) {
+    return {false, "g29_compat_not_identified"};
+  }
+  if (snap.mode_switch_attempts >= 1) {
+    return {false, "attempt_limit_reached"};
+  }
+  svc_mode_switch_req.store(true);
+  return {true, "queued"};
+}
+
 } // namespace rc::usb
+
+extern "C" void run_diag_g29_usb_runtime() {
+  rc::usb::start_passive_host();
+}

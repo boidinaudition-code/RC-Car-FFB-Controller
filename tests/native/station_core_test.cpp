@@ -12,6 +12,16 @@ using namespace rc::contracts;
 using namespace rc::station;
 using namespace rc::usb;
 
+template <typename T>
+bool is_wire_valid(const T& payload) {
+  rc::wire::Codec codec;
+  std::array<std::uint8_t, kMaxCobsBytes + 1> buf{};
+  const UartType t = std::is_same_v<T, Snapshot> ? UartType::Snapshot : UartType::Diag;
+  const auto res = codec.encode_uart(UartFrame{{t, 0x1111ULL, 0x2222ULL, 1}, payload},
+                                     Direction::StationToCyd, {buf.data(), buf.size()});
+  return res.value.has_value();
+}
+
 UsbRuntimeSnapshot make_native_g29_usb(std::uint32_t epoch, std::uint32_t report_seq,
                                          const std::array<std::uint8_t, 12>& report) {
   UsbRuntimeSnapshot s{};
@@ -59,7 +69,7 @@ void test_safety_invariants() {
   assert(app.cyd_ok(110));
 
   const Snapshot snap = app.build_snapshot(120);
-  assert(valid(snap));
+  assert(is_wire_valid(snap));
   assert(snap.local_state == State::Disarmed);
   assert(snap.car_state == State::Unknown);
   assert(snap.car_fault == 0);
@@ -84,7 +94,7 @@ void test_pedals_and_partial_validity() {
 
   // Sans confirmation du mapping pedales -> INPUT_AXES reste 0
   const Snapshot s_unconf = app.build_snapshot(200);
-  assert(valid(s_unconf));
+  assert(is_wire_valid(s_unconf));
   assert((s_unconf.validity & (1u << 1)) == 0);
   assert(s_unconf.accel == 0 && s_unconf.brake == 0 && s_unconf.steering == 0);
   assert(!app.qualification().pedals_qualified);
@@ -92,7 +102,7 @@ void test_pedals_and_partial_validity() {
 
   // Diag expose toujours les valeurs brutes pour la qualification
   const Diag d = app.build_diag(1);
-  assert(valid(d));
+  assert(is_wire_valid(d));
   assert((d.diag_validity & (1u << 1)) != 0);
   assert(d.raw_steering == 0x1234);
   assert(d.raw_accel == 0);
@@ -102,7 +112,7 @@ void test_pedals_and_partial_validity() {
   assert(app.confirm_pedal_map(0, 1, 2));
   app.step(210, make_native_g29_usb(1, 2, r));
   const Snapshot s_conf = app.build_snapshot(210);
-  assert(valid(s_conf));
+  assert(is_wire_valid(s_conf));
   assert((s_conf.validity & (1u << 1)) != 0);
   assert(s_conf.accel == 1000);
   assert(s_conf.brake == (255u - 128u) * 1000u / 255u);
@@ -170,7 +180,7 @@ void test_usb_disconnect_and_epoch_invalidation() {
   disc.state = UsbHostState::Disconnected;
   app.step(150, disc);
   const Snapshot s_disc = app.build_snapshot(150);
-  assert(valid(s_disc));
+  assert(is_wire_valid(s_disc));
   assert((s_disc.flags & (1u << 0)) == 0);
   assert((s_disc.validity & (1u << 1)) == 0);
   assert(s_disc.accel == 0);
