@@ -8,6 +8,27 @@ Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un L
 
 Le G29 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, les anciens mappings et la CAO V0.7 sont historiques et non qualifiés pour le G29. Aucun ARM ni FFB actif avant qualification G29. Architecture radio et CYD inchangée.
 
+## Développement CYD avancé — 18/12/2026
+
+Deux firmwares CYD partageant un moteur graphique commun (`components/cyd_ui`) :
+
+- **dashboard-cyd-demo** : démonstration autonome, 5 pages complètes, données synthétiques évolutives, simulation IMU wizard, scénarios FAILSAFE/STOP/degraded, interface série USB de test, indication permanente **DEMO**. Cible `esp32`, flash 4 MiO, partitions corrigées.
+- **dashboard-cyd** : interface définitive connectée à la station ESP32-S3 via UART v5 (115200 8N1, GPIO22 RX / GPIO27 TX), sans données fictives, exploitations snapshots/diag, détection pertes liaison, navigation commandée par station, CYD_OK conditionnel. Cible `esp32`, flash 4 MiO.
+
+Architecture graphique : résolution native 320×240 paysage, pilote ST7789 conservé (BGR, DMA stripes 8 lignes, GPIO21 backlight), fond anthracite (#101216), texte blanc/gris, cyan interactif, vert prêt/actif, ambre avertissement, rouge défaut/STOP/FAILSAFE, grands chiffres, contraste élevé, sans décoration superflue. 5 pages : Conduite, Réglages rapides, FFB avancé, Télémétrie, Système (avec assistant calibration IMU guidé 10 étapes per `docs/imu-calibration-cyd.md`).
+
+## Décodeur HID Logitech G29 — 18/12/2026
+
+Identité validée physiquement :
+- Mode compat : VID 0x046D, PID 0xC294, bcdDevice 0x1350
+- Mode natif : VID 0x046D, PID 0xC24F, bcdDevice 0x6400
+
+Interface HID native : interface 0, EP IN 0x81 (16 octets), EP OUT 0x01 (64 octets), descripteur 123 octets. Rapport d'entrée 12 octets sans Report ID : D-pad (bits 0-3), 25 boutons (bits 4-28), padding (29-31), direction LE16 (octets 4-5), 3 pédales inversées (octets 6-8, 255=repos, 0=enfoncé), 3 octets vendor (9-11). Bascule native `F8 0A...` → `F8 09 05 01 01 00 00` validée, ne pas modifier sans preuve.
+
+Composant `components/g29_input` : décodeur `decode_native_report`, normalisation pédales `pedal_byte_to_permille`, conversion `to_wheel_input` avec drapeaux de qualification explicites (pas d'ARM/FFB sans qualification complète). Tests natifs : longueurs invalides, rapport au repos observé `080000000000ffffff808010`, D-pad/boutons/direction/pédales, qualification partielle vs complète.
+
+Script de qualification physique : `tools/g29_qualification.py` (Python + pyserial, capture guidée 15 étapes, export JSON).
+
 ## Architecture retenue
 
 - Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et G29 : pilote natif G29 à adapter et qualifier.

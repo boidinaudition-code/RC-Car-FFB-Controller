@@ -23,6 +23,8 @@ jobs:
             target: esp32s3
           - firmware: dashboard-cyd
             target: esp32
+          - firmware: dashboard-cyd-demo
+            target: esp32
           - firmware: car-imu-radio-bench
             project: imu-radio-bench/car
             target: esp32s3

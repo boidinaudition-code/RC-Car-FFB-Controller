@@ -89,4 +89,20 @@ add_test(NAME g27_ffb COMMAND g27_ffb_test)
 
 add_subdirectory(g27_input)
 
+# G29 HID decoder tests (native)
+add_executable(g29_input_test g29_input_test.cpp)
+target_include_directories(g29_input_test PRIVATE ../../components/g29_input/include ../../components/contracts/include)
+target_compile_options(g29_input_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_input COMMAND g29_input_test)
+
+# CYD UI shared graphics engine tests (native)
+add_executable(cyd_ui_test cyd_ui_test.cpp
+    ../../components/cyd_ui/src/pages.cpp
+    ../../components/cyd_ui/src/render.cpp
+    ../../components/cyd_ui/src/canvas.cpp
+    ../../components/wire/codec.cpp)
+target_include_directories(cyd_ui_test PRIVATE ../../components/cyd_ui/include ../../components/wire/include ../../components/contracts/include)
+target_compile_options(cyd_ui_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME cyd_ui COMMAND cyd_ui_test)
+
 add_subdirectory(usb_ffb_writer)

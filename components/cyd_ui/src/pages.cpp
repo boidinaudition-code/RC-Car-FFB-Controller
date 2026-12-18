@@ -1,0 +1,362 @@
+#include "cyd_ui/render.hpp"
+
+#include <algorithm>
+#include <array>
+#include <string_view>
+
+namespace rc::cyd_ui {
+namespace {
+
+using namespace contracts;
+
+constexpr unsigned kCarValid = 1u << 0;
+constexpr unsigned kRadioOk = 1u << 1;
+constexpr unsigned kFfbEnabled = 1u << 3;
+constexpr unsigned kImuFresh = 1u << 4;
+constexpr unsigned kImuCalibrated = 1u << 5;
+
+std::string_view profile_label(std::uint8_t id) {
+  switch (id) {
+    case 0: return "P1";
+    case 1: return "P2";
+    case 2: return "P3";
+    default: return kUnknown;
+  }
+}
+
+std::string_view imu_step_instruction(std::uint8_t step) {
+  switch (step) {
+    case 1: return "Debrancher moteur. Degager roues.";
+    case 2: return "Voiture a plat, roues en bas (+Z)";
+    case 3: return "Retourner voiture, roues en haut (-Z)";
+    case 4: return "Nez vers le haut (+X)";
+    case 5: return "Nez vers le bas (-X)";
+    case 6: return "Cote droit en bas (+Y)";
+    case 7: return "Cote gauche en bas (-Y)";
+    case 8: return "Reposer a plat. Ne plus bouger.";
+    case 9: return "Pivoter nez a gauche, reposer";
+    case 10: return "Calibration verifiee - Enregistrer?";
+    default: return "Consultation etat IMU";
+  }
+}
+
+std::string_view imu_phase_label(ImuPhase phase) {
+  switch (phase) {
+    case ImuPhase::Wait: return "ATTENTE";
+    case ImuPhase::Capturing: return "MESURE";
+    case ImuPhase::Retry: return "A REFAIRE";
+    case ImuPhase::Review: return "REVUE";
+    case ImuPhase::Saving: return "SAUVEGARDE";
+    case ImuPhase::Committed: return "VALIDE";
+    case ImuPhase::Cancelled: return "ANNULE";
+    case ImuPhase::Error: return "ERREUR";
+    case ImuPhase::RecordStatus: return "ETAT RECORD";
+    default: return kUnknown;
+  }
+}
+
+Color imu_phase_color(ImuPhase phase) {
+  switch (phase) {
+    case ImuPhase::Capturing: return kCyan;
+    case ImuPhase::Committed: return kGreen;
+    case ImuPhase::Retry: return kAmber;
+    case ImuPhase::Error: return kRed;
+    case ImuPhase::Cancelled: return kAmber;
+    case ImuPhase::Saving: return kCyan;
+    default: return kWhite;
+  }
+}
+
+std::string_view imu_reason_label(ImuReason reason) {
+  switch (reason) {
+    case ImuReason::None: return "";
+    case ImuReason::Moving: return "Mouvement detecte";
+    case ImuReason::WrongFace: return "Mauvaise face";
+    case ImuReason::Sensor: return "Defaut capteur";
+    case ImuReason::Orientation: return "Orientation invalide";
+    case ImuReason::Interlock: return "Interlock actif";
+    case ImuReason::Timeout: return "Delai expire";
+    case ImuReason::SaveFailed: return "Echec sauvegarde";
+    case ImuReason::Busy: return "Occupe";
+    case ImuReason::Link: return "Liaison perdue";
+    case ImuReason::InvalidRequest: return "Requete invalide";
+    default: return kUnknown;
+  }
+}
+
+void draw_imu_pictogram(Canvas& c, Rect box, std::uint8_t step) {
+  c.fill(box, kPanel);
+  c.stroke_rect(box, kBorder, 1);
+  const int cx = box.x + box.w / 2;
+  const int cy = box.y + box.h / 2;
+  // Silhouette simplifiee de voiture (chassis + nez) selon l'orientation attendue.
+  switch (step) {
+    case 2: // +Z a plat roues en bas
+    case 8:
+    case 10:
+      c.fill({cx - 18, cy - 4, 36, 10}, kCyan);
+      c.fill({cx + 12, cy - 6, 6, 4}, kWhite); // nez
+      c.fill({cx - 14, cy + 6, 8, 4}, kMuted); // roue arr
+      c.fill({cx + 6, cy + 6, 8, 4}, kMuted);  // roue av
+      break;
+    case 3: // -Z retournee
+      c.fill({cx - 18, cy - 6, 36, 10}, kAmber);
+      c.fill({cx + 12, cy + 4, 6, 4}, kWhite);
+      c.fill({cx - 14, cy - 10, 8, 4}, kMuted);
+      c.fill({cx + 6, cy - 10, 8, 4}, kMuted);
+      break;
+    case 4: // +X nez haut
+      c.fill({cx - 5, cy - 16, 10, 32}, kCyan);
+      c.fill({cx - 3, cy - 20, 6, 5}, kWhite);
+      break;
+    case 5: // -X nez bas
+      c.fill({cx - 5, cy - 16, 10, 32}, kAmber);
+      c.fill({cx - 3, cy + 15, 6, 5}, kWhite);
+      break;
+    case 6: // +Y cote droit en bas
+      c.fill({cx - 16, cy - 10, 32, 20}, kCyan);
+      c.hline(cx - 16, cy + 9, 32, kWhite);
+      break;
+    case 7: // -Y cote gauche en bas
+      c.fill({cx - 16, cy - 10, 32, 20}, kAmber);
+      c.hline(cx - 16, cy - 10, 32, kWhite);
+      break;
+    case 9: // lacet gauche
+      c.fill({cx - 14, cy - 6, 28, 12}, kCyan);
+      c.text({cx - 9, cy - 20, 24, 9}, "<<", kWhite);
+      break;
+    default:
+      c.text({cx - 6, cy - 4, 18, 9}, "--", kMuted);
+      break;
+  }
+}
+
+void draw_imu_wizard(Canvas& c, const View& view) {
+  const auto& s = view.snapshot;
+  c.fill({8, 33, 304, 20}, kPanel);
+  c.stroke_rect({8, 33, 304, 20}, kCyan, 1);
+  c.text({14, 39, 190, 9}, "CALIBRATION IMU", kCyan);
+  const auto step_txt = integer(true, s.calibration_step);
+  c.text({230, 39, 30, 9}, step_txt.view(), kWhite);
+  c.text({256, 39, 44, 9}, "/ 10", kMuted);
+
+  c.fill({8, 57, 224, 44}, kPanel);
+  c.stroke_rect({8, 57, 224, 44}, kBorder, 1);
+  c.text({14, 63, 212, 9}, imu_step_instruction(s.calibration_step), kWhite);
+  c.text({14, 80, 90, 9}, "Phase :", kMuted);
+  c.text({76, 80, 140, 9}, imu_phase_label(s.imu_cal_phase), imu_phase_color(s.imu_cal_phase));
+
+  draw_imu_pictogram(c, {238, 57, 74, 56}, s.calibration_step);
+
+  // Barre de progression
+  c.text({8, 107, 90, 9}, "Progression", kMuted);
+  c.text_right({170, 107, 62, 9}, integer(true, s.imu_cal_progress_pct, "%").view(), kWhite);
+  c.bar({8, 119, 224, 14}, s.imu_cal_progress_pct, 100,
+        imu_phase_color(s.imu_cal_phase), kPanelAlt, kBorder);
+
+  // Faces validees (bits 0..5)
+  constexpr std::array<std::string_view, 6> kFaceNames{"+Z", "-Z", "+X", "-X", "+Y", "-Y"};
+  c.text({8, 140, 60, 9}, "Faces :", kMuted);
+  for (unsigned i = 0; i < 6; ++i) {
+    const bool ok = (s.imu_cal_faces & (1u << i)) != 0;
+    const int bx = 68 + static_cast<int>(i) * 40;
+    c.fill({bx, 138, 36, 15}, ok ? kPanelAlt : kPanel);
+    c.stroke_rect({bx, 138, 36, 15}, ok ? kGreen : kBorder, 1);
+    c.text({bx + 8, 141, 24, 9}, kFaceNames[i], ok ? kGreen : kMuted);
+  }
+
+  // Motif / Statut record
+  c.fill({8, 159, 304, 30}, kPanel);
+  c.stroke_rect({8, 159, 304, 30}, kBorder, 1);
+  const auto reason_txt = imu_reason_label(s.imu_cal_reason);
+  if (!reason_txt.empty()) {
+    c.text({14, 165, 290, 9}, reason_txt, kAmber);
+  } else if (s.imu_cal_phase == ImuPhase::Committed) {
+    c.text({14, 165, 290, 9}, "IMU enregistree - remettre a plat, sortir", kGreen);
+  } else {
+    c.text({14, 165, 290, 9}, s.imu_cal_valid ? "Record durable valide" : "Record non valide",
+           s.imu_cal_valid ? kGreen : kMuted);
+  }
+  c.text({14, 177, 130, 9}, "Revision durable :", kMuted);
+  c.text({146, 177, 100, 9}, integer(s.imu_cal_revision != 0, s.imu_cal_revision).view(), kWhite);
+
+  c.text({8, 196, 304, 9}, "Enter : lancer/confirmer   Rond : annuler", kCyan);
+}
+
+void draw_row(Canvas& c, int idx, std::string_view label, std::string_view value,
+              bool selected, bool editing, bool locked) {
+  const int top = 34 + idx * 30;
+  const Color bg = selected ? kPanelAlt : kPanel;
+  const Color border = editing ? kCyan : (selected ? kCyan : kBorder);
+  c.fill({8, top, 304, 26}, bg);
+  c.stroke_rect({8, top, 304, 26}, border, 1);
+  c.text({16, top + 9, 175, 9}, label, selected ? kWhite : kMuted);
+  if (locked) {
+    c.text({194, top + 9, 36, 9}, "[V]", kAmber);
+  }
+  const Color val_col = editing ? kCyan : (locked ? kMuted : kWhite);
+  c.text_right({228, top + 9, 76, 9}, value, val_col);
+}
+
+void page_drive(Canvas& c, const View& view) {
+  const auto& s = view.snapshot;
+  const bool car_valid = wire::radio_link_ok(s) && (s.validity & kCarValid);
+
+  // Carte principale Gain FFB + Profil
+  c.fill({8, 33, 184, 52}, kPanel);
+  c.stroke_rect({8, 33, 184, 52}, kBorder, 1);
+  c.text({14, 38, 90, 9}, "GAIN FFB", kMuted);
+  const auto gain = integer(true, s.gain_pct, "%");
+  c.text({14, 52, 168, 28}, gain.view(), (s.flags & kFfbEnabled) ? kGreen : kWhite, 3);
+
+  c.fill({198, 33, 114, 52}, kPanel);
+  c.stroke_rect({198, 33, 114, 52}, kBorder, 1);
+  c.text({206, 38, 96, 9}, "PROFIL", kMuted);
+  c.text({206, 52, 96, 28}, profile_label(s.profile_id), kCyan, 3);
+
+  // Force FFB signee
+  c.text({8, 92, 96, 9}, "FORCE FFB", kMuted);
+  c.signed_bar({106, 90, 146, 13}, s.ffb_permille, 1000, kCyan, kAmber);
+  c.text_right({256, 92, 56, 9}, integer(true, s.ffb_permille).view(), kWhite);
+
+  // Accelerateur
+  c.text({8, 112, 96, 9}, "ACCEL", kMuted);
+  c.bar({106, 110, 146, 13}, s.accel, 1000, kGreen);
+  c.text_right({256, 112, 56, 9}, integer(true, s.accel / 10, "%").view(), kWhite);
+
+  // Frein
+  c.text({8, 132, 96, 9}, "FREIN", kMuted);
+  c.bar({106, 130, 146, 13}, s.brake, 1000, kRed);
+  c.text_right({256, 132, 56, 9}, integer(true, s.brake / 10, "%").view(), kWhite);
+
+  // Direction centree (+gauche / -droite)
+  c.text({8, 152, 96, 9}, "DIRECTION", kMuted);
+  c.signed_bar({106, 150, 146, 13}, s.steering, 1000, kCyan, kCyan);
+  c.text_right({256, 152, 56, 9}, integer(true, s.steering).view(), kWhite);
+
+  // Bandeau bas : radio, batterie, cap accel
+  c.fill({8, 172, 304, 38}, kPanel);
+  c.stroke_rect({8, 172, 304, 38}, kBorder, 1);
+  c.text({16, 178, 56, 9}, "RADIO :", kMuted);
+  c.text({74, 178, 72, 9},
+         wire::radio_link_ok(s) ? integer(s.rssi > -128, s.rssi, "dBm").view() : "NOK",
+         wire::radio_link_ok(s) ? kGreen : kAmber);
+  c.text({166, 178, 66, 9}, "BATT :", kMuted);
+  c.text_right({232, 178, 72, 9}, battery_volts(car_valid, s.battery_mv).view(),
+               car_valid ? kWhite : kMuted);
+
+  c.text({16, 194, 80, 9}, "LIMITE :", kMuted);
+  c.text({96, 194, 60, 9}, integer(true, s.accel_limit_pct, "%").view(), kWhite);
+  c.text({166, 194, 66, 9}, "IMU :", kMuted);
+  const bool imu_ok = car_valid && (s.validity & kImuFresh);
+  c.text_right({232, 194, 72, 9}, imu_ok ? "OK" : "--", imu_ok ? kGreen : kMuted);
+}
+
+void page_quick(Canvas& c, const View& view) {
+  const auto& s = view.snapshot;
+  const bool armed = s.local_state == State::Armed || s.local_state == State::ArmPending;
+  const bool editing = view.mode() == UiMode::Edit;
+  const auto sel = s.selection;
+
+  const auto val_or_cand = [&](std::uint16_t param_id, std::int32_t current, std::string_view unit) {
+    if (editing && s.edit_param == param_id) {
+      return integer(true, s.candidate, unit);
+    }
+    return integer(true, current, unit);
+  };
+
+  draw_row(c, 0, "Gain FFB global", val_or_cand(1, s.gain_pct, "%").view(), sel == 0,
+           editing && s.edit_param == 1, false);
+  const std::string_view prof = (editing && s.edit_param == 2)
+      ? profile_label(static_cast<std::uint8_t>(s.candidate))
+      : profile_label(s.profile_id);
+  draw_row(c, 1, "Profil actif", prof, sel == 1, editing && s.edit_param == 2, armed);
+  draw_row(c, 2, "Luminosite", val_or_cand(3, s.brightness_pct, "%").view(), sel == 2,
+           editing && s.edit_param == 3, false);
+  draw_row(c, 3, "Expo direction", val_or_cand(4, s.steering_expo_pct, "%").view(), sel == 3,
+           editing && s.edit_param == 4, armed);
+  draw_row(c, 4, "Progressivite accel.", val_or_cand(5, s.accel_progress_pct, "%").view(), sel == 4,
+           editing && s.edit_param == 5, armed);
+  draw_row(c, 5, "Plage volant", val_or_cand(6, s.wheel_range_deg, " deg").view(), sel == 5,
+           editing && s.edit_param == 6, armed);
+}
+
+void page_ffb(Canvas& c, const View& view) {
+  const auto& s = view.snapshot;
+  const bool armed = s.local_state == State::Armed || s.local_state == State::ArmPending;
+  const bool editing = view.mode() == UiMode::Edit;
+  const auto sel = s.selection;
+
+  const auto val_or_cand = [&](std::uint16_t param_id, std::int32_t current) {
+    if (editing && s.edit_param == param_id) return integer(true, s.candidate, "%");
+    return integer(true, current, "%");
+  };
+
+  draw_row(c, 0, "Recentrage", val_or_cand(10, s.center_pct).view(), sel == 0,
+           editing && s.edit_param == 10, armed);
+  draw_row(c, 1, "Amortissement", val_or_cand(11, s.damping_pct).view(), sel == 1,
+           editing && s.edit_param == 11, armed);
+  draw_row(c, 2, "Effort lateral", val_or_cand(12, s.lateral_pct).view(), sel == 2,
+           editing && s.edit_param == 12, armed);
+  draw_row(c, 3, "Lacet", val_or_cand(13, s.yaw_pct).view(), sel == 3,
+           editing && s.edit_param == 13, armed);
+  draw_row(c, 4, "Bosses", val_or_cand(14, s.road_pct).view(), sel == 4,
+           editing && s.edit_param == 14, armed);
+  draw_row(c, 5, "Gain global", val_or_cand(1, s.gain_pct).view(), sel == 5,
+           editing && s.edit_param == 1, armed);
+}
+
+void page_telemetry(Canvas& c, const View& view) {
+  const auto& s = view.snapshot;
+  const bool linked = wire::radio_link_ok(s);
+  const bool car_valid = linked && (s.validity & kCarValid);
+  const bool imu_fresh = car_valid && (s.validity & kImuFresh);
+
+  draw_row(c, 0, "Accel. laterale",
+           fixed_hundredths(imu_fresh, s.ay_cms2, " m/s2").view(), false, false, !imu_fresh);
+  draw_row(c, 1, "Vitesse lacet",
+           fixed_tenths(imu_fresh, s.yaw_ddeg_s, " deg/s").view(), false, false, !imu_fresh);
+  draw_row(c, 2, "Qualite radio",
+           linked ? integer(s.rssi > -128, s.rssi, " dBm").view() : "PERDUE",
+           false, false, !linked);
+  draw_row(c, 3, "Latence RTT",
+           integer(linked && s.rtt_ms != 0xffffu, s.rtt_ms, " ms").view(), false, false, !linked);
+  draw_row(c, 4, "Tension batterie",
+           battery_volts(car_valid, s.battery_mv).view(), false, false, !car_valid);
+
+  const std::string_view imu_state = !car_valid ? kUnknown :
+      !(s.validity & kImuCalibrated) ? "NON CAL." :
+      imu_fresh ? "OK" : "PERIME";
+  draw_row(c, 5, "Etat IMU", imu_state, false, false, !imu_fresh);
+}
+
+void page_system(Canvas& c, const View& view) {
+  const auto& s = view.snapshot;
+  if (s.subpage == 5) {
+    draw_imu_wizard(c, view);
+    return;
+  }
+  const auto sel = s.selection;
+  draw_row(c, 0, "Calibration volant", "SERVICE LOCAL", sel == 0, false, true);
+  draw_row(c, 1, "Calibration pedales", "SERVICE LOCAL", sel == 1, false, true);
+  draw_row(c, 2, "Calibration IMU",
+           (s.validity & kImuCalibrated) ? "CALIBRE" : "OUVRIR", sel == 2, false, false);
+  draw_row(c, 3, "Qualification ESC", "SERVICE LOCAL", sel == 3, false, true);
+
+  const bool diag_ok = view.diag && (view.diag->diag_validity != 0);
+  draw_row(c, 4, "Diagnostics",
+           diag_ok ? integer(true, view.diag->raw_steering).view() : kUnknown,
+           sel == 4, false, !diag_ok);
+
+  const std::uint32_t ver = view.diag ? view.diag->station_version : view.cyd_version;
+  draw_row(c, 5, "Versions & Comms",
+           version_str(ver != 0, ver).view(), sel == 5, false, false);
+}
+
+} // namespace
+
+Pages default_pages() {
+  return {page_drive, page_quick, page_ffb, page_telemetry, page_system};
+}
+
+} // namespace rc::cyd_ui
