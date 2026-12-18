@@ -1,5 +1,8 @@
 # Boîtier combiné d'instrumentation — V0.7
 
+**Migration G27 (18/12/2026) :** la CAO DFGT est historique ; aucun montage G27 validé. Voir [spécification prioritaire](../../docs/g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 **V0.7 — conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
 
 Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
