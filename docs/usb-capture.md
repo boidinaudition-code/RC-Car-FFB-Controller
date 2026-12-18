@@ -1,5 +1,8 @@
 # DEV-05 — Préparer la capture USB passive du DFGT
 
+**Migration G27 (18/12/2026) :** la procédure ci-dessous concerne le DFGT historique ; ne pas flasher ce profil pour qualifier le G27. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 **Procédure matérielle préparatoire, non exécutée.** La recette sur matériel est réservée au propriétaire (DEV-08 / G1). Le [profil diagnostic DEV-05](../firmware/station-dfgt/components/usb_transport/README.md) ne démarre ni radio ni FFB, et n'envoie aucun rapport HID de sortie ou commande de changement de mode. Build et mocks ne qualifient ni le comportement du volant ni l'arrêt du couple.
 
 ## Périmètre logiciel et provenance
