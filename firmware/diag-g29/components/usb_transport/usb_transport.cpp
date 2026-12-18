@@ -17,6 +17,8 @@ Error select_interface(std::uint16_t vid, std::uint16_t pid, std::uint16_t bcd_d
   if (pid!=kPidCompatLogitech && pid!=kPidG29Native) return Error::Identity;
 
   const bool compat = (pid==kPidCompatLogitech);
+  // Profil natif observé sur le G29 du banc (bcdDevice 0x6400).
+  const bool observed_g29 = !compat && bcd_device==0x6400;
 
   if (!c || n<9 || n>kDescriptorBytes || c[0]!=9 || c[1]!=2 || le16(c+2)!=n)
     return Error::Descriptor;
@@ -36,6 +38,9 @@ Error select_interface(std::uint16_t vid, std::uint16_t pid, std::uint16_t bcd_d
     }
     // Mode natif : validation complète (1 IN, counts corrects, rapport HID requis).
     if (!hid || inputs!=1 || endpoints!=expected || !current.descriptor_bytes) return false;
+    if (observed_g29 && (current.number!=0 || current.endpoint!=0x81 ||
+        current.packet_bytes!=16 || !current.has_out || current.out_endpoint!=0x01 ||
+        current.out_packet_bytes!=64 || current.descriptor_bytes!=123 || current.interval!=2)) return false;
     selected=current; ++matches; return true;
   };
 
@@ -46,7 +51,8 @@ Error select_interface(std::uint16_t vid, std::uint16_t pid, std::uint16_t bcd_d
       if (!finish() || d[0]!=9) return Error::Interface;
       current={}; current.number=d[2]; endpoints=inputs=0; expected=d[4]; hid=false;
       // Classe HID = 3, sous-classe 0, protocole 0, alt-setting 0.
-      candidate=(d[3]==0 && d[5]==3 && d[6]==0 && d[7]==0);
+      candidate=(d[3]==0 && d[5]==3 && d[6]==0 && d[7]==0 &&
+                 (!observed_g29 || d[2]==0));
     } else if (candidate && d[1]==0x21) { // HID descriptor
       if (hid || d[0]<9 || d[5]!=1 || d[6]!=0x22 || d[0]!=9) return Error::Descriptor;
       current.descriptor_bytes=le16(d+7); hid=true;
