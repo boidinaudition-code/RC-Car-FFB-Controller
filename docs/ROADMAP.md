@@ -1,5 +1,8 @@
 # Roadmap software — architecture ESP32 autonome v0.6
 
+**Migration G27 (18/12/2026) :** le G27 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G27. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 **Évolution demandée le 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md), 10 étapes, sans PC en usage normal. Socle v4 inchangé pour reproductibilité ; extension v5 à geler/revoir avant S1. Aucun lancement d'agents ni validation matérielle.
 
 
