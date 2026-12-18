@@ -15,12 +15,10 @@ constexpr unsigned kImuFresh = 1u << 4;
 constexpr unsigned kImuCalibrated = 1u << 5;
 
 std::string_view trim(std::string_view sv) {
-  while (!sv.empty() && (sv.front() == ' ' || sv.front() == '	' || sv.front() == '' || sv.front() == '
-')) {
+  while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r' || sv.front() == '\n')) {
     sv.remove_prefix(1);
   }
-  while (!sv.empty() && (sv.back() == ' ' || sv.back() == '	' || sv.back() == '' || sv.back() == '
-')) {
+  while (!sv.empty() && (sv.back() == ' ' || sv.back() == '\t' || sv.back() == '\r' || sv.back() == '\n')) {
     sv.remove_suffix(1);
   }
   return sv;
