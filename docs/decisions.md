@@ -1,5 +1,8 @@
 # Registre des décisions et audit de cohérence — 11/12/2026
 
+**Migration G27 (18/12/2026) :** le G27 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G27. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G27.
+
+
 Statut : audit documentaire préparatoire, pas validation matérielle ou logicielle. Périmètre : documents de conception actifs du README, instructions agents, manifeste des 24 tickets, nomenclature/guide d'achat, notices mécaniques V0.7. Les anciennes révisions restent historiques. Pas de nouvel essai, compilation, analyse de solides ou vérification externe des références commerciales. Les décisions utilisateur priment ; voir AGENTS.md.
 
 ## Décisions acquises (ne pas rouvrir sans demande)
