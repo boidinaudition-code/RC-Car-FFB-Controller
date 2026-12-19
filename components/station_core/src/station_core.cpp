@@ -263,7 +263,7 @@ std::optional<ParamId> StationApp::param_for_selection(std::uint8_t page, std::u
 }
 
 // Vérifie si une action logique a été pressée (front montant).
-// Pour Validate, accepte aussi le centre de la molette (bit 24) comme alternative.
+// Pour Validate, accepte aussi le centre de la molette (bit 23) comme alternative.
 bool StationApp::action_pressed(const ButtonEvents& ev, LogicalAction action) const {
   std::uint8_t bit = kUnmappedBit;
   switch (action) {
@@ -278,9 +278,9 @@ bool StationApp::action_pressed(const ButtonEvents& ev, LogicalAction action) co
   }
   if (bit >= 25) return false;
   const std::uint32_t mask = 1u << bit;
-  // Validate accepte aussi le centre molette (bit 24) si mappé ou par défaut.
+  // Validate accepte aussi le centre molette (bit 23) si mappé ou par défaut.
   if (action == LogicalAction::Validate) {
-    return (ev.raw_pressed_edges & mask) != 0 || (ev.raw_pressed_edges & (1u << 24)) != 0;
+    return (ev.raw_pressed_edges & mask) != 0 || (ev.raw_pressed_edges & (1u << 23)) != 0;
   }
   return (ev.raw_pressed_edges & mask) != 0;
 }
@@ -400,7 +400,9 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     }
   }
 
-  qual_.usb_native_ready = native_ready;
+  // A dropped event breaks continuity. Stay inhibited until station restart.
+  const bool hid_loss = usb_snap.hid_dropped != 0;
+  qual_.usb_native_ready = native_ready && !hid_loss;
 
   // Auto-configuration du mapping pédales et boutons dès que natif prêt (une fois par epoch USB)
   if (native_ready && usb_snap.usb_epoch != 0 && usb_snap.usb_epoch != auto_configured_epoch_) {
@@ -416,7 +418,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
   if (native_ready && usb_snap.last_report_valid && usb_snap.last_report_bytes.size() == 12) {
     if (usb_snap.report_seq != last_report_seq_) {
       last_report_seq_ = usb_snap.report_seq;
-      last_report_local_ms_ = now_ms;
+      last_report_local_ms_ = usb_snap.hid_batch_valid ? usb_snap.last_report_ms : now_ms;
       // La direction reste explicitement non qualifiee tant que 24 V non qualifie.
       if (const auto raw = rc::g29::decode_native_report(usb_snap.last_report_bytes.data(),
                                                          usb_snap.last_report_bytes.size())) {
@@ -445,7 +447,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
 
   // Le G29 peut suspendre les rapports HID au repos ; une donnee est fraiche si recue recemment
   // et l'etat USB reste toujours pilote par usb_native_ready.
-  qual_.report_fresh = native_ready && decoded_.valid && (last_report_local_ms_ != 0) &&
+  qual_.report_fresh = native_ready && !hid_loss && decoded_.valid && (last_report_local_ms_ != 0) &&
                        (now_ms - last_report_local_ms_ < kReportStaleMs);
 
   // Validité des pédales : mapping confirmé ET rapport frais
@@ -457,9 +459,34 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       (button_map_.validate_bit < 25) && (button_map_.cancel_bit < 25) &&
       (button_map_.home_bit < 25) && qual_.report_fresh;
 
-  last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, qual_.report_fresh,
-                                         decoded_.dpad_nibble, decoded_.buttons_25bit);
-  handle_navigation(last_btn_events_);
+  if (usb_snap.hid_batch_valid) {
+    // Prevalidate the entire bounded batch before applying any UI action.
+    bool valid = native_ready && !hid_loss;
+    for (const auto& ev : usb_snap.hid_batch) {
+      if (ev.epoch != usb_snap.usb_epoch || ev.size != 12 ||
+          now_ms - ev.timestamp_ms >= kReportStaleMs ||
+          !rc::g29::decode_native_report(ev.data.data(), ev.size)) valid = false;
+    }
+    if (!valid) {
+      qual_.usb_native_ready = false;
+      qual_.report_fresh = qual_.pedals_qualified = qual_.buttons_qualified = false;
+      decoded_ = DecodedInput{};
+      last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, false, 8, 0);
+      handle_navigation(last_btn_events_);
+      return;
+    }
+    // Process press/release in FIFO order, never replay the latest snapshot.
+    for (const auto& ev : usb_snap.hid_batch) {
+      const auto raw = rc::g29::decode_native_report(ev.data.data(), ev.size);
+      last_btn_events_ = btn_tracker_.update(ev.timestamp_ms, ev.epoch, true,
+                                             raw->dpad, raw->buttons_mask);
+      handle_navigation(last_btn_events_);
+    }
+  } else {
+    last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, qual_.report_fresh,
+                                           decoded_.dpad_nibble, decoded_.buttons_25bit);
+    handle_navigation(last_btn_events_);
+  }
 }
 
 bool StationApp::on_ui_status(const UiStatus& ui, std::uint64_t station_boot,
@@ -732,22 +759,7 @@ std::string StationApp::handle_console_command(const char* line,
     return buf;
   }
   if (std::strcmp(line, "hid_pop") == 0) {
-    rc::usb::Transport::HidEvent ev{};
-    if (usb_svc.hid_pop_event(ev)) {
-      char buf[192];
-      std::snprintf(buf, sizeof(buf),
-                    "{\"ok\":true,\"size\":%zu,\"ts\":%lu,\"epoch\":%lu,\"data\":\"",
-                    ev.size, static_cast<unsigned long>(ev.timestamp_ms), static_cast<unsigned long>(ev.epoch));
-      for (std::size_t i = 0; i < ev.size; ++i) {
-        char byte_str[4];
-        std::snprintf(byte_str, sizeof(byte_str), "%02X", ev.data[i]);
-        std::strcat(buf, byte_str);
-        if (i + 1 < ev.size) std::strcat(buf, " ");
-      }
-      std::strcat(buf, "\"}");
-      return buf;
-    }
-    return "{\"ok\":false,\"reason\":\"empty\"}";
+    return "{\"ok\":false,\"reason\":\"station_owns_fifo\"}";
   }
   if (std::strcmp(line, "auto_switch") == 0) {
     char buf[160];
