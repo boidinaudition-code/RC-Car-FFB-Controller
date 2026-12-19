@@ -344,6 +344,43 @@ void test_page2_page3_parameter_mapping() {
   assert(app.param_for_selection(3, 5) == ParamId::GainPct);           // Gain global
 }
 
+void test_fifo_navigation_and_loss() {
+  StationApp app(1,2);
+  const std::array<std::uint8_t,12> neutral{8,0,0,0,0,0,255,255,255,0,0,0};
+  auto snap=make_native_g29_usb(1,1,neutral);
+  snap.hid_batch_valid=true;
+  snap.last_report_ms=100;
+  auto event=[&](std::uint8_t first, std::uint8_t fourth, std::uint32_t ms) {
+    Transport::HidEvent e{};
+    e.epoch=1; e.timestamp_ms=ms; e.size=12;
+    for (unsigned i=0;i<12;++i) e.data[i]=neutral[i];
+    e.data[0]=first; e.data[3]=fourth;
+    return e;
+  };
+  snap.hid_batch={event(8,0,100)};
+  app.step(100,snap);
+  // Press and release both arrive before the next station tick.
+  snap.hid_batch={event(0x18,0,110),event(8,0,111)};
+  app.step(112,snap);
+  assert(app.page()==2);
+  // PS bit 24 must not enter edit; rotary center bit 23 must.
+  snap.hid_batch={event(8,0x10,120),event(8,0,121)};
+  app.step(122,snap);
+  assert(app.ui_mode()==0);
+  snap.hid_batch={event(8,0x08,130),event(8,0,131)};
+  app.step(132,snap);
+  assert(app.ui_mode()==1);
+  // Loss inhibits all inputs and cancels editing before any queued action.
+  snap.hid_dropped=1;
+  snap.hid_batch={event(0x18,0,140)};
+  app.step(141,snap);
+  assert(app.ui_mode()==0 && !app.qualification().report_fresh);
+  assert(!app.qualification().usb_native_ready);
+  const auto out=app.build_snapshot(141);
+  assert(out.accel==0 && out.brake==0 && out.steering==0);
+  assert(out.local_state==State::Disarmed && out.ffb_permille==0);
+}
+
 } // namespace
 
 namespace rc::usb {
@@ -354,6 +391,7 @@ std::size_t UsbRuntimeService::hid_queue_size() const { return 0; }
 } // namespace rc::usb
 
 int main() {
+  test_fifo_navigation_and_loss();
   test_safety_invariants();
   test_pedals_and_partial_validity();
   test_dpad_navigation_and_edit_limits();
