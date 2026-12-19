@@ -17,8 +17,8 @@ Error select_interface(std::uint16_t vid, std::uint16_t pid, std::uint16_t bcd_d
   if (pid!=kPidCompatLogitech && pid!=kPidG29Native) return Error::Identity;
 
   const bool compat = (pid==kPidCompatLogitech);
-  // Profil natif observé sur le G29 du banc (bcdDevice 0x6400).
-  const bool observed_g29 = !compat && bcd_device==0x6400;
+  // Profil natif observé sur le G29 du banc (bcdDevice 0x6400 et 0x6401).
+  const bool observed_g29 = !compat && (bcd_device==0x6400 || bcd_device==0x6401);
 
   if (!c || n<9 || n>kDescriptorBytes || c[0]!=9 || c[1]!=2 || le16(c+2)!=n)
     return Error::Descriptor;
