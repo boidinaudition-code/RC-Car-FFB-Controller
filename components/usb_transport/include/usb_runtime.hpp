@@ -53,6 +53,10 @@ struct UsbRuntimeSnapshot {
   std::size_t hid_queue_size{};
   unsigned get_accepted{}, get_superseded{}, get_invalid{};
   unsigned idle_result{}, get_report_result{}, idle_attempts{}, get_report_attempts{};
+#ifdef RC_G29_WATCHDOG
+  WatchdogTrace wd_trace{};
+#endif
+  unsigned stop_sequence{};
   unsigned ffb_state{}, ffb_completed{}, ffb_errors{};
   bool hid_batch_valid{};
   std::vector<Transport::HidEvent> hid_batch{};
@@ -71,7 +75,7 @@ public:
   UsbHostState state() const;
   bool request_set_idle(unsigned ms);
   bool request_get_report();
-  bool request_ffb_bench(int command);
+  bool request_ffb_bench(int command, BenchSpring spring={});
   ModeSwitchResult request_manual_mode_switch();
   // Accesseurs file d'événements HID
   bool hid_pop_event(Transport::HidEvent& out);

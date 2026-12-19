@@ -353,19 +353,23 @@ void test_steering_display() {
     u.device.bcd_device=0x6401;
     app.step(ms,u);
   };
-  sample(1,33007,100);
+  sample(1,31122,100);
+  assert(!app.qualification().steering_qualified);
+  assert((app.build_snapshot(100).flags&(1u<<10))==0);
+  sample(2,33168,105);
+  assert(app.build_snapshot(105).steering<0);
   assert(!app.qualification().steering_qualified);
   assert(app.enable_steering_display());
-  sample(2,0,110);
+  sample(3,0,110);
   assert(app.build_snapshot(110).steering==1000);
-  sample(3,33007,120);
+  sample(4,31122,120);
   assert(app.build_snapshot(120).steering==0);
-  sample(4,65535,130);
+  sample(5,65535,130);
   auto out=app.build_snapshot(130);
   assert(out.steering==-1000 && is_wire_valid(out));
   assert((out.flags&(1u<<10))==0 && (out.flags&(1u<<11))!=0);
   assert(out.local_state==State::Disarmed && out.ffb_permille==0);
-  sample(4,65535,630);
+  sample(5,65535,630);
   assert(!app.qualification().steering_qualified && app.build_snapshot(630).steering==0);
   app.step(640,UsbRuntimeSnapshot{});
   assert(!app.enable_steering_display());
@@ -378,7 +382,7 @@ void test_fifo_navigation_and_loss() {
   snap.hid_batch_valid=true;
   snap.last_report_ms=100;
   auto event=[&](std::uint8_t first, std::uint8_t fourth, std::uint32_t ms) {
-    Transport::HidEvent e{};
+    rc::usb::Transport::HidEvent e{};
     e.epoch=1; e.timestamp_ms=ms; e.size=12;
     for (unsigned i=0;i<12;++i) e.data[i]=neutral[i];
     e.data[0]=first; e.data[3]=fourth;
@@ -419,7 +423,83 @@ bool UsbRuntimeService::hid_queue_empty() const { return true; }
 std::size_t UsbRuntimeService::hid_queue_size() const { return 0; }
 } // namespace rc::usb
 
+static void test_station_persistence() {
+  StationApp app(1,2);
+  unsigned seq=0, wheel=32000, stops=1, state=0;
+  auto send=[&](unsigned key,unsigned a=255,unsigned b=255,unsigned c=255,bool linked=true) {
+    ++seq;
+    auto usb=make_native_g29_usb(1,seq,{std::uint8_t(key),0,0,0,std::uint8_t(wheel),std::uint8_t(wheel>>8),
+        std::uint8_t(a),std::uint8_t(b),std::uint8_t(c),128,128,16});
+    usb.device.bcd_device=0x6401;
+    usb.stop_sequence=stops; usb.ffb_state=state;
+    const unsigned now=seq*25;
+    if (linked) app.on_ui_status({seq,seq,0,1},1,2,now);
+    app.step(now,usb);
+    assert(is_wire_valid(app.build_snapshot(now)));
+  };
+  auto tap=[&](unsigned key) { send(key); send(8); };
+  send(8); tap(2); tap(2);
+  for (int i=0;i<5;++i) tap(4);
+  assert(app.page()==3 && app.selection()==5);
+  tap(0x18); tap(0); tap(0x18);
+  assert(app.spring().gain==35);
+  tap(2); tap(2); tap(0x18);
+  assert(app.take_calibration_stop() && app.ui_mode()==0);
+  send(8); assert(app.waiting_stop() && app.ui_mode()==0);
+  ++stops; send(8); assert(app.ui_mode()==2);
+  auto capture=[&](unsigned pos,unsigned a=255,unsigned b=255) {
+    wheel=pos;
+    for (int i=0;i<22;++i) send(8,a,b);
+    send(0x18,a,b); send(8);
+  };
+  tap(0x18);
+  assert(app.build_snapshot(seq*25).calibration_step==1);
+  capture(32000); capture(100); capture(65400); capture(32000);
+  assert(app.ui_mode()==3); tap(0x18);
+  assert(app.spring().center==32000 && app.ui_mode()==3);
+  app.saved(app.params().param_revision());
+  assert(app.ui_mode()==0);
+  tap(4); tap(0x18); assert(app.take_calibration_stop()); ++stops; send(8); capture(32000);
+  capture(32000,255,10);
+  assert(app.build_snapshot(seq*25).calibration_step==2);
+  capture(32000,10); capture(32000,255,20); capture(32000); tap(0x18);
+  assert(app.params().calibration().full[0]==10);
+  const auto rev=app.params().param_revision();
+  app.saved(rev-1); assert(app.params().is_dirty());
+  app.saved(rev); assert(!app.params().is_dirty());
+  tap(0x18); assert(app.take_calibration_stop()); ++stops; send(8); tap(0x18);
+  seq+=100; send(8,255,255,255,false);
+  assert(app.ui_mode()==0 && !app.params().is_dirty());
+  send(8); tap(0x18); assert(app.take_calibration_stop());
+  state=1; send(8); assert(app.waiting_stop() && app.ui_mode()==0);
+  state=4; send(8);
+  assert(!app.waiting_stop() && app.ui_mode()==0);
+  assert(app.build_snapshot(seq*25).reason==Reason::Usb);
+  tap(0x18); assert(!app.take_calibration_stop());
+  state=3; send(8); assert(app.build_snapshot(seq*25).flags & (1u<<3));
+  auto blob=app.params().record();
+  StationApp reboot(3,4);
+  assert(reboot.restore(blob) && reboot.spring().gain==35 && reboot.spring().center==32000);
+  assert(reboot.params().calibration().full[1]==20 && !reboot.qualification().steering_qualified);
+  for (unsigned i=0;i<blob.size();++i) {
+    blob[i]^=1; assert(!reboot.restore(blob)); blob[i]^=1;
+  }
+  ParamStore store;
+  assert(store.restore(blob));
+  auto edit=[&](ParamId id,int steps) {
+    assert(store.begin_edit(id) && store.adjust_candidate(steps) && store.commit_edit());
+  };
+  edit(ParamId::ProfileId,1);
+  assert(store.get(ParamId::GainPct)==50);
+  edit(ParamId::CenterPct,1); edit(ParamId::WheelRangeDeg,1);
+  ParamStore copy; assert(copy.restore(store.record()));
+  assert(copy.get(ParamId::CenterPct)==45 && copy.get(ParamId::WheelRangeDeg)==300);
+  edit(ParamId::ProfileId,-1);
+  assert(store.get(ParamId::GainPct)==35 && store.get(ParamId::CenterPct)==25);
+}
+
 int main() {
+  test_station_persistence();
   test_steering_display();
   test_fifo_navigation_and_loss();
   test_safety_invariants();

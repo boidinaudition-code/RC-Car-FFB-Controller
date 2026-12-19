@@ -1,7 +1,13 @@
 #include "usb_idf_host.hpp"
 #include <cstring>
 #include <cstdio>
+#include <algorithm>
+#include <cstdlib>
 
+#ifdef RC_G29_LED_SILENCE
+extern "C" void rc_led_suspend(void);
+extern "C" bool rc_led_suspended(void);
+#endif
 namespace rc::usb {
 
 // Séquences de bascule G29 compat→natif.
@@ -16,6 +22,11 @@ esp_err_t IdfHost::start() {
   if (e!=ESP_OK) return e;
   e=usb_host_transfer_alloc(kReportBytes,0,&input_);
   if (e!=ESP_OK) return e;
+#ifdef RC_FFB_PREFLIGHT
+  e=usb_host_transfer_alloc(64,0,&ffb_out_);
+  if (e!=ESP_OK) return e;
+  ffb_out_->context=this; ffb_out_->callback=completed;
+#endif
   control_->context=input_->context=this;
   control_->callback=input_->callback=completed;
   usb_host_client_config_t config{};
@@ -32,8 +43,20 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
   } else if (e->event==USB_HOST_CLIENT_EVENT_DEV_GONE && e->dev_gone.dev_hdl==h.device_) {
     // Marquer si on attendait une réénumération (bascule en cours)
     const bool was_waiting_reconnect = (h.switch_state_==ModeSwitchState::WaitReconnect);
+#ifdef RC_G29_WATCHDOG
+    if (h.wd_!=Wd::Idle) {
+      if (h.wd_==Wd::Observe) {
+        h.wd_trace.elapsed=h.now_-h.wd_start_;
+        h.wd_trace.result="usb_disconnect";
+      } else h.wd_trace.result="interrupted";
+      h.wd_=Wd::Idle;
+    }
+#endif
+    h.device_gone_=true;
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
-    if (h.ffb_state_!=0) { h.ffb_state_=4; h.ffb_prepare_pending_=false; }
+    if (h.ffb_state_!=0) h.ffb_stop(true);
+    h.ffb_stop_pending_=false; // aucun OUT possible après retrait physique
+    h.ffb_recover_=false;
     // Si on attendait la réénumération C24F, ne pas annuler ; pending_address_ sera re-rempli.
     // IMPORTANT: On ne remet PAS switch_attempts_ à zéro ici — la reconnexion physique
     // sera détectée par un nouvel événement NEW_DEV avec un epoch USB incrémenté.
@@ -44,7 +67,7 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
 
 void IdfHost::fail(Error e) {
   transport_.fail(e); closing_=true; reading_=false;
-  if (ffb_state_!=0) { ffb_state_=4; ffb_prepare_pending_=false; }
+  if (ffb_state_!=0) ffb_stop(true); // tenter STOP avant drainage si le device existe encore
   if (switch_state_==ModeSwitchState::Cmd1Pending ||
       switch_state_==ModeSwitchState::Cmd2Pending ||
       switch_state_==ModeSwitchState::Delay)
@@ -87,6 +110,9 @@ bool IdfHost::submit_switch_cmd(const std::uint8_t* payload, std::size_t len) {
 }
 
 bool IdfHost::start_mode_switch() {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   // Pré-conditions : périphérique connecté en mode compat, pas de boucle infinie.
   if (!transport_.connected() || !transport_.compat_mode()) return false;
   if (switch_state_!=ModeSwitchState::Idle && switch_state_!=ModeSwitchState::Failed)
@@ -104,6 +130,9 @@ bool IdfHost::start_mode_switch() {
 
 // Nouvelle fonction : démarrage automatique de la bascule si conditions remplies
 bool IdfHost::try_auto_mode_switch() {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   // Conditions pour bascule automatique :
   // - Connecté en mode compat
   // - Identifié comme G29 (VID 046D, PID C294, bcdDevice 1350)
@@ -124,6 +153,9 @@ bool IdfHost::try_auto_mode_switch() {
 }
 
 bool IdfHost::request_set_idle(std::uint8_t duration_units) {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   if (!reading_ || closing_ || ctrl_pending_ || ffb_stop_pending_ || ffb_state_==3 || !transport_.connected() ||
       interface_.compat_mode) return false;
   ++idle_attempts_;
@@ -140,6 +172,9 @@ bool IdfHost::request_set_idle(std::uint8_t duration_units) {
 }
 
 bool IdfHost::request_get_report() {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   if (!reading_ || closing_ || ctrl_pending_ || !transport_.connected() ||
       interface_.compat_mode || interface_.number!=0) return false;
   ++get_report_attempts_;
@@ -158,69 +193,359 @@ bool IdfHost::request_get_report() {
   return true;
 }
 
+// Le profil de banc ne peut agir que sur le G29 6401 identifié et réclamé.
+bool IdfHost::ffb_target() const {
+  return ffb_out_ && device_ && claimed_ && !device_gone_ &&
+      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
+      interface_.number==0 && interface_.has_out && interface_.out_endpoint==1 &&
+      interface_.out_packet_bytes==64;
+}
 bool IdfHost::ffb_healthy() const {
   const auto& r=transport_.latest();
   return station_idle_ && reading_ && !closing_ && transport_.connected() &&
-      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
-      interface_.number==0 && interface_.has_out && interface_.out_endpoint==1 &&
-      interface_.out_packet_bytes==64 && transport_.hid_dropped()==0 &&
+      ffb_target() && transport_.hid_dropped()==0 &&
       r.valid && r.size==12 && r.epoch==transfer_epoch_ &&
+      (r.bytes[0]&15)<=8 && (r.bytes[3]&0xe0)==0 &&
       std::uint32_t(now_-r.local_ms)<200;
 }
-bool IdfHost::ffb_submit(const std::uint8_t* payload) {
-  if (!device_ || !claimed_ || closing_ || ctrl_pending_ || !interface_.has_out) return false;
-  std::memcpy(control_->data_buffer,payload,7);
-  control_->device_handle=device_; control_->bEndpointAddress=interface_.out_endpoint;
-  control_->num_bytes=7; control_->timeout_ms=100;
-  if (usb_host_transfer_submit(control_)!=ESP_OK) { ++ffb_errors_; return false; }
-  ctrl_pending_=ffb_pending_=true; ffb_tx_started_=now_;
+void IdfHost::ffb_buttons(const std::uint8_t* p) {
+#ifdef RC_G29_WD24
+  if (wd_trace.cycles && ffb_target() && !device_gone_) {
+    const int raw=int(p[4])|(int(p[5])<<8);
+    wd_trace.peak_delta=std::max(wd_trace.peak_delta,unsigned(std::abs(raw-int(wd_trace.baseline))));
+    ++wd_trace.samples;
+    if (transfer_epoch_!=wd_trace.epoch) wd_trace.return_epoch=transfer_epoch_;
+    if (wd_!=Wd::Idle && (p[6]<250 || p[7]<250 || p[8]<250)) ffb_stop(true);
+  }
+#endif
+  // Observe each report before EP0 masking or coalescing of input events.
+  ffb_button_held_=p[0]!=8 || p[1]!=0 || p[2]!=0 || p[3]!=0;
+#ifdef RC_G29_WATCHDOG
+  if (ffb_button_held_ && wd_!=Wd::Idle) ffb_stop(true);
+#endif
+  if (ffb_button_held_ && (ffb_prepare_pending_ || ffb_state_==2 || ffb_state_==3))
+    ffb_stop(false);
+}
+bool IdfHost::ffb_motion_safe() const {
+  if (ffb_button_held_ || !ffb_healthy()) return false;
+  const auto& r=transport_.latest();
+  const int raw=int(r.bytes[4])|(int(r.bytes[5])<<8);
+  // Fenêtre conservatrice autour du centre mesuré (31122).
+  // Toute pédale pressée ou sortie de fenêtre arrête l'essai.
+  return std::abs(raw-kG29BenchCenterRaw)<=6000 && std::abs(raw-spring_.center)<=6000 &&
+      r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
+}
+bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
+#ifndef RC_FFB_FAKE_MOTOR
+  // Last-line allowlist, independent of the console, queue and task watchdog.
+#ifdef RC_G29_WATCHDOG
+  if (!stop_sequence) {
+    const bool loop=payload[0]==0x0d &&
+        ((wd_==Wd::Fixed && payload[1]==1) || (wd_==Wd::Restore && !payload[1]));
+#ifdef RC_G29_LED_SILENCE
+    const bool led=wd_==Wd::Led && payload[0]==0xf8 && payload[1]==0x12 && payload[2]==31;
+    if (!led && !loop && !(wd_==Wd::Arm && payload[0]==0x0a &&
+        payload[1]==wd_trace.cycles && (payload[1]==0 || payload[1]==100 || payload[1]==250))) return false;
+    for (int i=led?3:2;i<7;++i) if (payload[i]) return false;
+#else
+#ifdef RC_G29_WD24
+    const bool allowed=payload[1]==100 || payload[1]==250;
+#else
+    const bool allowed=payload[1]==50 || payload[1]==100;
+#endif
+    const bool timer=payload[0]==0x0a &&
+        ((wd_==Wd::Arm && allowed && payload[1]==wd_trace.cycles) ||
+         (wd_==Wd::Disable && !payload[1]));
+    const bool refresh=wd_==Wd::Refresh && payload[0]==0x13 && payload[1]==0;
+    if (!loop && !timer && !refresh) return false;
+    for (int i=2;i<7;++i) if (payload[i]) return false;
+#endif
+  } else
+#endif
+  {
+  if (!stop_sequence || (payload[0]!=0x13 && payload[0]!=0xf5)) return false;
+  for (int i=1;i<7;++i) if (payload[i]) return false;
+  }
+#endif
+  if (!ffb_target() || ffb_pending_ || (!stop_sequence && closing_)) return false;
+  std::memcpy(ffb_out_->data_buffer,payload,7);
+  ffb_out_->device_handle=device_; ffb_out_->bEndpointAddress=interface_.out_endpoint;
+  ffb_out_->num_bytes=7; ffb_out_->timeout_ms=100;
+  if (usb_host_transfer_submit(ffb_out_)!=ESP_OK) return false;
+  ffb_pending_=true; ffb_tx_stop_=stop_sequence; ffb_tx_started_=now_;
+  ffb_cancelled_=false;
   return true;
 }
-bool IdfHost::ffb_request(int command) {
+void IdfHost::ffb_stop(bool fault) {
+#ifdef RC_G29_WATCHDOG
+  if (wd_!=Wd::Idle) {
+    wd_trace.result=fault?"usb_error":"aborted";
+    wd_=Wd::Idle;
+    fault=true; // unknown timer state, power cycle required
+  }
+#endif
+  ffb_prepare_pending_=false;
+  ffb_center_polarity_=0; ffb_level_=0;
+  if (fault || ffb_state_==4) ffb_state_=4;
+  else ffb_state_=1;
+  if (!ffb_stop_pending_) {
+    ffb_stage_=0; ffb_stop_failures_=0; ffb_retry_ms_=now_;
+  }
+  ffb_stop_pending_=ffb_target();
+}
+void IdfHost::ffb_fault() {
+  ++ffb_errors_;
+  ffb_stop(true);
+  ffb_stage_=0;
+  ffb_recover_=true;
+  ffb_retry_ms_=now_;
+}
+// API IDF de récupération : uniquement après faute, jamais pour la cadence normale.
+// Attendre le callback avant clear ; ne jamais réutiliser un transfert non drainé.
+bool IdfHost::ffb_out_recover() {
+#ifdef RC_FFB_PREFLIGHT
+  if (!ffb_target()) return false;
+  if (!ffb_cancelled_) {
+    // Une erreur de transfert peut avoir déjà arrêté l'endpoint.
+    if (usb_host_endpoint_flush(device_,interface_.out_endpoint)!=ESP_OK &&
+        (usb_host_endpoint_halt(device_,interface_.out_endpoint)!=ESP_OK ||
+         usb_host_endpoint_flush(device_,interface_.out_endpoint)!=ESP_OK)) return false;
+    ffb_cancelled_=true;
+  }
+  if (ffb_pending_) return false;
+  if (usb_host_endpoint_clear(device_,interface_.out_endpoint)!=ESP_OK) return false;
+  ffb_cancelled_=false;
+  ffb_recover_=false;
+  return true;
+#else
+  return false;
+#endif
+}
+
+bool IdfHost::ffb_request(int command, BenchSpring spring) {
+  if (command && !spring.valid()) return false;
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;
 #else
+#ifdef RC_G29_WATCHDOG
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used && (command!=0 || wd_==Wd::Observe || wd_==Wd::Idle)) return false;
+#endif
+  const auto reject=[this](const char* reason) {
+    if (!wd_trace.cycles) wd_trace.result=reason;
+    return false;
+  };
+  if (!ffb_bench_command_valid(command)) return reject("invalid_command");
+  if (!ffb_target()) return reject("target_unavailable");
+#else
+  if (!ffb_bench_command_valid(command) || !ffb_target()) return false;
+#endif
   if (command==0) {
-    ffb_prepare_pending_=false; ffb_stop_pending_=true; if (ffb_state_!=4) ffb_state_=1; ffb_stage_=0;
+    ffb_stop(false);
     return true;
   }
-  if (!ffb_healthy() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
-  if (command==2 && ffb_state_==0) {
-    ffb_prepare_pending_=true; ffb_stop_pending_=true; ffb_state_=1; ffb_stage_=0;
+#ifdef RC_G29_WATCHDOG
+  if (wd_trace.cycles) return false; // preserve the first trial
+  if (wd_!=Wd::Idle || ffb_state_ || ffb_pending_ || ffb_stop_pending_) return reject("usb_busy");
+  if (!stop_sequence_) return reject("stop_unconfirmed");
+  if (!ffb_healthy()) {
+    if (transport_.hid_dropped()) return reject("hid_dropped");
+    const auto& report=transport_.latest();
+    if (!report.valid || report.size!=12 || report.epoch!=transfer_epoch_) return reject("invalid_report");
+    if (std::uint32_t(now_-report.local_ms)>=200) return reject("stale_report");
+    return reject("usb_unhealthy");
+  }
+  if (ffb_button_held_) return reject("button_held");
+#ifdef RC_G29_WD24
+  if (!ffb_motion_safe()) {
+    const auto& bytes=transport_.latest().bytes;
+    if (bytes[6]<250 || bytes[7]<250 || bytes[8]<250) return reject("pedal_not_released");
+    return reject("wheel_off_center");
+  }
+#endif
+  wd_trace={"running",command==kWdShort?50u:100u,unsigned(transfer_epoch_),0,false,false,false};
+#ifdef RC_G29_WD24
+  const auto& sample=transport_.latest();
+  wd_trace.baseline=unsigned(sample.bytes[4])|(unsigned(sample.bytes[5])<<8);
+#endif
+  wd_trace.refresh=command==kWdRefresh;
+#ifdef RC_G29_WD24
+  if (command==kWdRefresh500) { wd_trace.cycles=250; wd_trace.refresh=true; }
+#endif
+#ifdef RC_G29_LED_SILENCE
+  wd_trace.used=true;
+  wd_trace.cycles=command==kLedControl?0u:(command==kLed200?100u:250u);
+  wd_=Wd::Drain;
+  wd_start_=now_;
+  if (input_pending_ && (usb_host_endpoint_halt(device_,interface_.endpoint)!=ESP_OK ||
+      usb_host_endpoint_flush(device_,interface_.endpoint)!=ESP_OK)) {
+    ffb_stop(true);
+    return false;
+  }
+#else
+  wd_=Wd::Fixed;
+#endif
+  ffb_state_=1;
+  return true;
+#endif
+  if (!stop_sequence_) return false;
+  if (ffb_state_==0 && command==kFfbBenchPrepare) spring_=spring;
+  if (!ffb_motion_safe() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
+  if (command==kFfbBenchPrepare && ffb_state_==0) {
+    ffb_stop(false); ffb_prepare_pending_=true;
     return true;
   }
-  if ((command!=1 && command!=-1) || ffb_state_!=2 || ctrl_pending_ ||
+  if (command==kFfbBenchPrepare || ffb_state_!=2 ||
       std::uint32_t(now_-ffb_ready_ms_)>=10000) return false;
-  // Single-use preparation; only one protocol unit, no repeat or force queue.
   const auto& r=transport_.latest();
   const unsigned raw=unsigned(r.bytes[4])|(unsigned(r.bytes[5])<<8);
-  if (raw<30000 || raw>36000 || r.bytes[6]<250 || r.bytes[7]<250 || r.bytes[8]<250) return false;
+  if (std::abs(int(raw)-kG29BenchCenterRaw)>3000 || std::abs(int(raw)-spring_.center)>3000 || spring.center!=spring_.center ||
+      spring.gain!=spring_.gain || spring.strength!=spring_.strength ||
+      spring.damping!=spring_.damping) return false;
+  last_error_=spring_.center-int(raw);
+  // Une seule autorisation, consommée par une impulsion ou une session de recentrage.
+  ffb_state_=3; ffb_started_=now_; ffb_last_update_=now_; ffb_level_=0;
+  if (command==kFfbBenchCenterPositive || command==kFfbBenchCenterNegative) {
+    // Sens validé explicitement par l'opérateur après les impulsions.
+    ffb_center_polarity_=command==kFfbBenchCenterPositive?1:-1;
+    return true;
+  }
+  ffb_center_polarity_=0;
   const std::uint8_t payload[]{0x11,8,static_cast<std::uint8_t>(128+command),128,0,0,0};
-  if (!ffb_submit(payload)) { ffb_state_=4; ffb_stop_pending_=true; return false; }
-  ffb_state_=3; ffb_started_=now_; return true;
+  if (!ffb_submit(payload)) { ffb_fault(); return false; }
+  ffb_level_=command;
+  return true;
 #endif
 }
-void IdfHost::ffb_tick() {
-  if (ffb_pending_ && ffb_state_!=4 && std::uint32_t(now_-ffb_tx_started_)>=100) {
-    ++ffb_errors_; ffb_state_=4; ffb_prepare_pending_=false; ffb_stop_pending_=true;
+#ifdef RC_G29_WATCHDOG
+void IdfHost::wd_tick() {
+  if (ffb_pending_) return;
+#ifdef RC_G29_WD24
+  if ((wd_==Wd::Fixed || wd_==Wd::Arm || wd_==Wd::Refresh) && !ffb_motion_safe()) {
+    ffb_stop(true);
+    return;
   }
-  if (ffb_state_==3 && (!ffb_healthy() || std::uint32_t(now_-ffb_started_)>=250)) {
-    ffb_state_=1; ffb_stop_pending_=true; ffb_stage_=0;
+#endif
+#ifdef RC_G29_LED_SILENCE
+  if (wd_==Wd::Arm && std::uint32_t(now_-wd_start_)<750) return;
+  if (wd_==Wd::Drain) {
+    if (now_-wd_start_>=500) { ffb_stop(true); return; }
+    if (ctrl_pending_ || input_pending_) return;
+    wd_=Wd::Fixed;
+  }
+  if (wd_==Wd::Observe) {
+    wd_trace.elapsed=now_-wd_start_;
+    wd_trace.suspended=rc_led_suspended();
+    if (wd_trace.suspended && wd_trace.elapsed<kWdObserveMs) return;
+    wd_trace.result=wd_trace.suspended?"window_complete":"suspend_lost";
+    wd_=Wd::Idle;
+    ffb_state_=4;
+    return;
+  }
+#endif
+  if (wd_==Wd::Refresh) {
+    const auto age=std::uint32_t(now_-wd_start_);
+    if (!ffb_healthy() || ffb_button_held_ || age>=100) {
+      ffb_stop(true);
+      wd_trace.result="refresh_aborted";
+      return;
+    }
+    if (age<50) return;
+  }
+  if (wd_==Wd::Observe) {
+    wd_trace.elapsed=now_-wd_start_;
+    if (wd_trace.elapsed<kWdObserveMs) return; // no OUT during observation
+    wd_=Wd::Disable;
+  }
+  std::uint8_t report[7]{};
+  switch (wd_) {
+#ifdef RC_G29_LED_SILENCE
+    case Wd::Led: report[0]=0xf8; report[1]=0x12; report[2]=31; break;
+#endif
+    case Wd::Fixed: report[0]=0x0d; report[1]=1; break;
+    case Wd::Arm: report[0]=0x0a; report[1]=wd_trace.cycles; break;
+    case Wd::Refresh: report[0]=0x13; break; // slot 1 STOP only
+    case Wd::Disable: report[0]=0x0a; break;
+    case Wd::Restore: report[0]=0x0d; break;
+    default: return;
+  }
+  if (!ffb_submit(report)) ffb_fault();
+}
+#endif
+void IdfHost::ffb_tick() {
+#ifdef RC_FFB_PREFLIGHT
+  // Stopping does not require fresh axes or a lossless HID history.
+  if (!session_stop_started_ && station_idle_ && reading_ && idle_auto_attempted_ &&
+      !closing_ && transport_.connected() && ffb_target()) {
+    session_stop_started_=true;
+    ffb_stop(ffb_state_==4); // keep fault latched even after successful F5
+  }
+  if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=100) ffb_fault();
+#ifdef RC_G29_WATCHDOG
+  if (wd_!=Wd::Idle) { wd_tick(); return; }
+#endif
+  if (ffb_state_==3 && (!ffb_motion_safe() ||
+      std::uint32_t(now_-ffb_started_) >= (ffb_center_polarity_?3000u:250u))) {
+    // Défaut de santé = verrouillage ; fin de lease ou pédale = arrêt sans réactivation.
+    ffb_stop(!ffb_healthy());
   }
   if (ffb_state_==2 && (!ffb_healthy() || std::uint32_t(now_-ffb_ready_ms_)>=10000)) ffb_state_=0;
-  if (ffb_prepare_pending_ && !ffb_healthy()) ffb_prepare_pending_=false;
-  if (ffb_stop_pending_ && !ctrl_pending_ && !closing_ && transport_.connected() &&
-      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
-      interface_.number==0 && interface_.out_endpoint==1) {
+  if (ffb_prepare_pending_ && !ffb_motion_safe()) ffb_prepare_pending_=false;
+
+  if (ffb_stop_pending_) {
+    if (!ffb_target()) { ffb_stop_pending_=false; return; }
+    if (ffb_recover_) {
+      if (ffb_pending_ && ffb_cancelled_) return; // callback encore en vol
+      if (std::uint32_t(now_-ffb_retry_ms_)<20) return;
+      ffb_retry_ms_=now_;
+      if (!ffb_out_recover()) {
+        if (!ffb_pending_ && ++ffb_stop_failures_>=3) ffb_stop_pending_=false;
+        return;
+      }
+    }
+    if (ffb_pending_) return;
+    if (ffb_stop_failures_>=3) { ffb_stop_pending_=false; return; }
     const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
     const std::uint8_t off[]{0xf5,0,0,0,0,0,0};
-    if (!ffb_submit(ffb_stage_==0?stop:off)) { ffb_state_=4; ffb_prepare_pending_=false; }
+    if (!ffb_submit(ffb_stage_==0?stop:off,true)) {
+      ++ffb_stop_failures_; ffb_fault();
+    }
+    return;
   }
+  // Aucun FIFO de forces : recalculer la dernière position au moment d'envoyer.
+  if (ffb_state_!=3 || !ffb_center_polarity_ || ffb_pending_ ||
+      std::uint32_t(now_-ffb_last_update_)<20) return;
+  ffb_last_update_=now_;
+  const auto& r=transport_.latest();
+  const int error=spring_.center-(int(r.bytes[4])|(int(r.bytes[5])<<8));
+  // Scale within the original bench envelope. Approach damping only reduces torque.
+  const int distance=std::max(0,std::abs(error)-400);
+  const int envelope=std::min(kFfbBenchMaxLevel,distance/800);
+  int magnitude=std::min(envelope,int(distance*spring_.gain*spring_.strength/600000));
+  if (std::abs(error)<std::abs(last_error_))
+    magnitude=(magnitude*int(100-spring_.damping)+50)/100;
+  last_error_=error;
+  const int target=(error<0?-1:1)*ffb_center_polarity_*magnitude;
+  // Baisse immédiate, inversion via zéro et montée d'une unité par tick.
+  int level=target;
+  if (ffb_level_*target<0) level=0;
+  else if (std::abs(target)>std::abs(ffb_level_))
+    level=ffb_level_+(target>0?1:-1);
+  if (level==ffb_level_) return;
+  const std::uint8_t force[]{0x11,8,static_cast<std::uint8_t>(128+level),128,0,0,0};
+  const std::uint8_t zero[]{0x13,0,0,0,0,0,0};
+  if (!ffb_submit(level?force:zero)) { ffb_fault(); return; }
+  ffb_level_=level;
+#endif
 }
 
 void IdfHost::open(std::uint8_t address) {
+  session_stop_started_=false;
+  stop_sequence_=0;
   if (ffb_state_!=4) ffb_state_=0;
-  ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false; ffb_stage_=0;
+  ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false;
+  ffb_recover_=ffb_cancelled_=ffb_tx_stop_=device_gone_=false;
+  ffb_stage_=ffb_stop_failures_=0; ffb_center_polarity_=ffb_level_=0;
   idle_auto_attempted_=false;
   get_attempted_=false; interrupt_generation_=0;
   idle_result_=get_report_result_=0;
@@ -328,27 +653,77 @@ void IdfHost::open(std::uint8_t address) {
 
 void IdfHost::completed(usb_transfer_t* t) {
   auto& h=*static_cast<IdfHost*>(t->context);
-  const bool control=(t==h.control_);
-  if (control) h.ctrl_pending_=false; else h.input_pending_=false;
-  if (control && h.ffb_pending_) {
+  if (t==h.ffb_out_) {
+    const bool late=h.ffb_recover_ || std::uint32_t(h.now_-h.ffb_tx_started_)>=100;
     h.ffb_pending_=false;
-    if (h.closing_ || t->status!=USB_TRANSFER_STATUS_COMPLETED || t->actual_num_bytes!=7) {
-      ++h.ffb_errors_; h.ffb_state_=4; h.ffb_prepare_pending_=false;
-      h.ffb_stop_pending_=true; h.ffb_stage_=0; return;
+    if (h.device_gone_) return;
+    if (late || t->status!=USB_TRANSFER_STATUS_COMPLETED || t->actual_num_bytes!=7) {
+      if (h.ffb_tx_stop_) ++h.ffb_stop_failures_;
+      if (!h.ffb_recover_) h.ffb_fault();
+      else h.ffb_stage_=0;
+      return;
     }
     ++h.ffb_completed_;
-    // Inspect completed payload: a force completion cannot acknowledge STOP.
-    if (h.ffb_stop_pending_ && t->data_buffer[0]==0x13) h.ffb_stage_=1;
-    else if (h.ffb_stop_pending_ && t->data_buffer[0]==0xf5) {
-      h.ffb_stop_pending_=false; h.ffb_stage_=0;
-      if (h.ffb_state_!=4) {
-        h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_healthy()?2:0;
-        h.ffb_ready_ms_=h.now_;
+#ifdef RC_G29_WATCHDOG
+    if (!h.ffb_tx_stop_ && h.wd_!=Wd::Idle) {
+      switch (h.wd_) {
+#ifdef RC_G29_LED_SILENCE
+        case Wd::Fixed: h.wd_trace.fixed_ack=true; h.wd_=Wd::Led; break;
+        case Wd::Led: h.wd_start_=h.now_; h.wd_trace.led_ack=true; h.wd_=Wd::Arm; break;
+#else
+        case Wd::Fixed: h.wd_trace.fixed_ack=true; h.wd_=Wd::Arm; break;
+#endif
+        case Wd::Arm:
+          h.wd_trace.watchdog_ack=true; h.wd_start_=h.now_;
+#ifdef RC_G29_LED_SILENCE
+          rc_led_suspend();
+#endif
+          h.wd_=h.wd_trace.refresh ? Wd::Refresh : Wd::Observe;
+          break;
+        case Wd::Refresh: {
+          const unsigned gap=std::uint32_t(h.now_-h.wd_start_);
+          h.wd_trace.max_gap_ms=std::max(h.wd_trace.max_gap_ms,gap);
+          if (gap>=100) {
+            h.ffb_stop(true);
+            h.wd_trace.result="refresh_late";
+            break;
+          }
+          h.wd_start_=h.now_;
+          if (++h.wd_trace.stop_acks==10) h.wd_=Wd::Observe;
+          break;
+        }
+        case Wd::Disable: h.wd_=Wd::Restore; break;
+        case Wd::Restore:
+          h.wd_trace.cleanup_ack=true; h.wd_trace.result="no_disconnect";
+          h.wd_=Wd::Idle; h.ffb_stop(false); break;
+        default: h.ffb_fault(); break;
       }
-      h.ffb_prepare_pending_=false;
+      return;
+    }
+#endif
+    if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
+      if (h.ffb_stage_==0 && t->data_buffer[0]==0x13) h.ffb_stage_=1;
+      else if (h.ffb_stage_==1 && t->data_buffer[0]==0xf5) {
+        h.ffb_stop_pending_=false; h.ffb_stage_=0;
+#ifdef RC_G29_WD24
+        if (h.wd_trace.cycles && h.transfer_epoch_!=h.wd_trace.epoch)
+          h.wd_trace.stop_epoch=h.transfer_epoch_;
+#endif
+        if (h.ffb_state_!=4) {
+          ++h.stop_sequence_;
+          h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_motion_safe()?2:0;
+          h.ffb_ready_ms_=h.now_;
+        }
+        h.ffb_prepare_pending_=false;
+      }
     }
     return;
   }
+  const bool control=(t==h.control_);
+  if (control) h.ctrl_pending_=false; else h.input_pending_=false;
+#ifdef RC_G29_LED_SILENCE
+  if (!control && h.wd_==Wd::Drain && t->status==USB_TRANSFER_STATUS_CANCELED) return;
+#endif
   if (control && h.hid_control_!=HidControl::None) {
     const auto kind=h.hid_control_;
     h.hid_control_=HidControl::None;
@@ -365,6 +740,7 @@ void IdfHost::completed(usb_transfer_t* t) {
         } else if (h.get_start_generation_!=h.interrupt_generation_) {
           ++h.get_superseded_;
         } else {
+          h.ffb_buttons(p);
           // EP0 level snapshot: preserve interrupt button levels to avoid false edges.
           std::uint8_t sample[12];
           std::memcpy(sample,p,12);
@@ -409,8 +785,10 @@ void IdfHost::completed(usb_transfer_t* t) {
     if (t->actual_num_bytes<0) { h.fail(Error::Length); return; }
     const auto error=h.transport_.input(h.transfer_epoch_,t->data_buffer,
                                          static_cast<std::size_t>(t->actual_num_bytes),h.now_);
+    if (error==Error::None && t->actual_num_bytes==12) h.ffb_buttons(t->data_buffer);
     if (error!=Error::None) {
       if (h.transport_.connected()) h.fail(error);
+      else if (h.ffb_state_!=0) h.ffb_stop(true);
       h.closing_=true; h.reading_=false;
     }
   }
@@ -422,7 +800,7 @@ void IdfHost::close_if_drained() {
     if (usb_host_endpoint_halt(device_,interface_.endpoint)==ESP_OK &&
         usb_host_endpoint_flush(device_,interface_.endpoint)==ESP_OK) flushed_=true;
   }
-  if (ctrl_pending_ || input_pending_) return;
+  if (ctrl_pending_ || input_pending_ || ffb_pending_ || ffb_stop_pending_) return;
   if (claimed_) {
     if (usb_host_interface_release(client_,device_,interface_.number)!=ESP_OK) return;
     claimed_=false;
@@ -434,7 +812,7 @@ void IdfHost::close_if_drained() {
 void IdfHost::step(std::uint32_t now) {
   now_=now;
   // Timeout GET_DESCRIPTOR natif (1 s).
-  if (ctrl_pending_ && !closing_ && !ffb_pending_ && hid_control_==HidControl::None &&
+  if (ctrl_pending_ && !closing_ && hid_control_==HidControl::None &&
       !interface_.compat_mode &&  // pas un SET_REPORT de bascule en cours
       switch_state_!=ModeSwitchState::Cmd1Pending &&
       switch_state_!=ModeSwitchState::Cmd2Pending &&
@@ -475,6 +853,9 @@ void IdfHost::step(std::uint32_t now) {
   transport_.tick(now);
   ffb_tick();
   close_if_drained();
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return;
+#endif
   if (!device_ && !closing_ && pending_address_) {
     auto address=pending_address_; pending_address_=0; open(address); close_if_drained();
   }
@@ -483,7 +864,7 @@ void IdfHost::step(std::uint32_t now) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
   }
-  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ && !ffb_stop_pending_ && ffb_state_!=3 &&
+  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
       transport_.latest().valid &&

@@ -3,8 +3,80 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string_view>
 
 namespace rc::usb {
+inline constexpr int kG29BenchCenterRaw=31122; // horizontal mesuré sur le banc
+// Qualification FFB isolée : unités protocole, jamais des Nm.
+struct BenchSpring {
+  int center=kG29BenchCenterRaw;
+  unsigned gain=30, strength=25, damping=0;
+  bool valid() const {
+    return center>=29768 && center<=35768 && gain<=100 && strength<=100 && damping<=100;
+  }
+};
+inline constexpr int kFfbBenchMaxLevel=6; // <= 5 % de la pleine échelle (127)
+inline constexpr int kFfbBenchPrepare=100;
+inline constexpr int kFfbBenchCenterPositive=101;
+inline constexpr int kFfbBenchCenterNegative=-101;
+inline constexpr int kFfbBenchNoRequest=99;
+// No independently qualified cutoff or spring polarity on the physical board.
+#if defined(RC_FFB_FAKE_MOTOR) && defined(ESP_PLATFORM)
+#error "Fake motor permissions are forbidden on hardware"
+#endif
+#ifdef RC_G29_WATCHDOG
+#if defined(RC_FFB_FAKE_MOTOR) || !defined(RC_FFB_PREFLIGHT)
+#error "Watchdog requires passive preflight"
+#endif
+inline constexpr int kWdShort=150, kWdLong=200, kWdRefresh=201;
+#ifdef RC_G29_LED_SILENCE
+inline constexpr int kLedControl=210,kLed200=211,kLed500=212;
+inline constexpr unsigned kWdObserveMs=3000;
+inline constexpr int led_command(std::string_view line) {
+  return line=="led_run 0 24V_OFF" ? kLedControl :
+         line=="led_run 200 24V_OFF" ? kLed200 :
+         line=="led_run 500 24V_OFF" ? kLed500 : kFfbBenchNoRequest;
+}
+#elif defined(RC_G29_WD24)
+inline constexpr int kWdRefresh500=202;
+inline constexpr unsigned kWdObserveMs=3000;
+inline constexpr int wd24_command(std::string_view line) {
+  return line=="wd24_run 200 CONFIRM" ? kWdRefresh :
+         line=="wd24_run 500 CONFIRM" ? kWdRefresh500 : kFfbBenchNoRequest;
+}
+#else
+inline constexpr unsigned kWdObserveMs=1000;
+#endif
+struct WatchdogTrace {
+  const char* result="idle";
+  unsigned cycles{}, epoch{}, elapsed{};
+  bool fixed_ack{}, watchdog_ack{}, cleanup_ack{};
+  bool refresh{};
+  unsigned stop_acks{}, max_gap_ms{};
+#ifdef RC_G29_LED_SILENCE
+  bool used{}, led_ack{}, suspended{};
+#endif
+#ifdef RC_G29_WD24
+  unsigned return_epoch{}, stop_epoch{}, baseline{}, peak_delta{}, samples{};
+#endif
+};
+#endif
+inline constexpr bool ffb_bench_command_valid(int c) {
+#ifdef RC_G29_LED_SILENCE
+  return c==0 || c==kLedControl || c==kLed200 || c==kLed500;
+#elif defined(RC_G29_WD24)
+  return c==0 || c==kWdRefresh || c==kWdRefresh500;
+#elif defined(RC_G29_WATCHDOG)
+  return c==0 || c==kWdShort || c==kWdLong || c==kWdRefresh;
+#endif
+#ifndef RC_FFB_FAKE_MOTOR
+  return c==0 || c==kFfbBenchPrepare;
+#else
+  return (c>=-kFfbBenchMaxLevel && c<=kFfbBenchMaxLevel) ||
+      c==kFfbBenchPrepare || c==kFfbBenchCenterPositive || c==kFfbBenchCenterNegative;
+#endif
+}
+
 inline constexpr std::size_t kReportBytes=64, kDescriptorBytes=1024, kQueueSize=8;
 enum class Error : std::uint8_t { None, Identity, Interface, Descriptor, Length, Io, Gone, Busy, Stale };
 

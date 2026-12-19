@@ -73,6 +73,39 @@ add_executable(usb_mode_switch_test usb_transport/mode_switch_test.cpp
 target_include_directories(usb_mode_switch_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
 target_compile_options(usb_mode_switch_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME usb_mode_switch COMMAND usb_mode_switch_test)
+add_executable(ffb_bench_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(ffb_bench_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(ffb_bench_test PRIVATE RC_FFB_PREFLIGHT=1)
+target_compile_options(ffb_bench_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME ffb_bench COMMAND ffb_bench_test)
+add_executable(ffb_sim_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(ffb_sim_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(ffb_sim_test PRIVATE RC_FFB_PREFLIGHT=1 RC_FFB_FAKE_MOTOR=1)
+target_compile_options(ffb_sim_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME ffb_sim COMMAND ffb_sim_test)
+
+add_executable(g29_watchdog_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_watchdog_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_watchdog_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1)
+target_compile_options(g29_watchdog_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_watchdog COMMAND g29_watchdog_test)
+add_executable(g29_led_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_led_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_led_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 RC_G29_LED_SILENCE=1)
+target_compile_options(g29_led_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_led COMMAND g29_led_test)
+
+add_executable(g29_wd24_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_wd24_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_wd24_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 RC_G29_WD24=1)
+target_compile_options(g29_wd24_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_wd24 COMMAND g29_wd24_test)
+
 add_test(NAME usb_diagnostic_json
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
 

@@ -136,7 +136,7 @@ bool valid(const Snapshot& s) {
   const auto flags=s.flags;
   if(static_cast<unsigned>(s.local_state)>4 || (static_cast<unsigned>(s.car_state)>3 && s.car_state!=State::Unknown) ||
      (s.local_fault&~kFaultMask) || (s.car_fault&~kFaultMask) || static_cast<unsigned>(s.reason)==2 || static_cast<unsigned>(s.reason)>22 ||
-     s.page<1 || s.page>5 || (s.selection!=255 && s.selection>(s.page==2?5:4)) || s.ui_mode>4 || s.subpage>9 ||
+     s.page<1 || s.page>5 || (s.selection!=255 && s.selection>((s.page==2 || s.page==3)?5:4)) || s.ui_mode>4 || s.subpage>9 ||
      (flags&~0x1f7fu) || (v&~0xfffu)) return false;
   if(s.ui_mode==1 ? !valid_parameter_value(s.edit_param,s.candidate) : s.edit_param!=0 || s.candidate!=0) return false;
   if(!valid_parameter_value(1,s.gain_pct)||!valid_parameter_value(3,s.accel_limit_pct)||!valid_parameter_value(4,s.brightness_pct)||

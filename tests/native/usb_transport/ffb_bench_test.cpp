@@ -1,0 +1,458 @@
+#include "usb_idf_host.hpp"
+#include <cstring>
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstring>
+#include <vector>
+
+using namespace rc::usb;
+using Payload=std::array<std::uint8_t,7>;
+namespace {
+usb_host_client_config_t client{};
+usb_device_desc_t descriptor{0x046d,0xc24f,64,0x6401};
+// Configuration du G29 6401 capturée au banc (interface 0 HID, IN 81, OUT 01).
+alignas(usb_config_desc_t) constexpr std::uint8_t config[]{
+  9,2,66,0,2,1,4,0x80,0x64,
+  9,4,0,0,2,3,0,0,0,
+  9,0x21,0x11,1,0,1,0x22,123,0,
+  7,5,0x81,3,16,0,2,7,5,1,3,64,0,2,
+  9,4,1,0,1,3,0,0,0,
+  9,0x21,0x11,1,0,1,0x22,54,0,
+  7,5,0x82,3,20,0,2};
+usb_transfer_t transfers[3]{};
+std::uint8_t buffers[3][1032]{};
+unsigned allocations{};
+usb_transfer_t *ctrl{}, *in{}, *out{};
+bool halted{}, flushed{}, closed{};
+unsigned clears{};
+std::vector<Payload> packets;
+
+void event(bool attach) {
+  usb_host_client_event_msg_t e{};
+  e.event=attach?USB_HOST_CLIENT_EVENT_NEW_DEV:USB_HOST_CLIENT_EVENT_DEV_GONE;
+  e.new_dev.address=1; e.dev_gone.dev_hdl=&descriptor;
+  client.async.client_event_callback(&e,client.async.callback_arg);
+}
+std::array<std::uint8_t,12> sample(int raw=31122, int pedal=255) {
+  return {8,0,0,0,std::uint8_t(raw&255),std::uint8_t(raw>>8),
+      std::uint8_t(pedal),255,255,128,128,16};
+}
+void finish_control(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int first=8) {
+  assert(ctrl);
+  auto* t=ctrl; ctrl=nullptr; t->status=status;
+  const auto cmd=t->data_buffer[1];
+  if (cmd==6) { t->actual_num_bytes=131; std::fill_n(t->data_buffer+8,123,0); }
+  else if (cmd==1) {
+    t->actual_num_bytes=20; auto s=sample(); s[0]=first;
+    std::copy(s.begin(),s.end(),t->data_buffer+8);
+  } else { assert(cmd==0x0a); t->actual_num_bytes=8; }
+  t->callback(t);
+}
+void finish_input(int raw=31122,int pedal=255,usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int first=8) {
+  assert(in);
+  auto* t=in; in=nullptr; t->status=status; t->actual_num_bytes=12;
+  auto s=sample(raw,pedal); s[0]=first; std::copy(s.begin(),s.end(),t->data_buffer);
+  t->callback(t);
+}
+void finish_out(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int len=7) {
+  assert(out);
+  auto* t=out; out=nullptr; t->status=status; t->actual_num_bytes=len;
+  t->callback(t);
+}
+void assert_packet(int cmd,int value=0) {
+  assert(!packets.empty());
+  Payload expected{std::uint8_t(cmd),0,0,0,0,0,0};
+  if (cmd==0x0d || cmd==0x0a) expected[1]=value;
+  if (cmd==0x11) expected={0x11,8,std::uint8_t(128+value),128,0,0,0};
+  assert(packets.back()==expected);
+}
+struct Fixture {
+  Transport transport;
+  IdfHost host{transport};
+  std::uint32_t t;
+  explicit Fixture(std::uint32_t initial=10):t(initial) {
+    allocations=0; ctrl=in=out=nullptr; halted=flushed=closed=false; clears=0; packets.clear();
+    host.enable_station_idle(); assert(host.start()==ESP_OK && allocations==3);
+    event(true); host.step(t); finish_control(); host.step(++t);
+    assert(ctrl && in); finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); host.step(++t);
+    assert(host.ffb_state()==1 && host.stop_sequence()==0);
+    assert_packet(0x13); finish_out(); advance(1);
+    assert_packet(0xf5); assert(!host.stop_sequence()); finish_out();
+    assert(host.stop_sequence()==1);
+    drain(); assert(host.ffb_state()==0 && transport.connected());
+  }
+  void drain() { Transport::HidEvent e{}; while(transport.hid_pop_event(e)) {} }
+  void advance(std::uint32_t dt) { t+=dt; host.step(t); drain(); }
+  void report(int raw=31122,int pedal=255) {
+    finish_input(raw,pedal); host.step(t); drain();
+  }
+  void ready(BenchSpring spring={}) {
+    assert(host.ffb_request(kFfbBenchPrepare,spring));
+    advance(1); assert_packet(0x13); finish_out();
+    advance(1); assert_packet(0xf5); finish_out();
+    assert(host.ffb_state()==2);
+  }
+  void stop_end(unsigned state=0) {
+    advance(1); assert_packet(0x13); finish_out();
+    advance(1); assert_packet(0xf5); finish_out();
+    assert(host.ffb_state()==state);
+  }
+};
+}
+esp_err_t usb_host_client_register(const usb_host_client_config_t* c,usb_host_client_handle_t* h) { client=*c; *h=&client; return ESP_OK; }
+esp_err_t usb_host_client_handle_events(usb_host_client_handle_t,int) { return ESP_OK; }
+esp_err_t usb_host_device_open(usb_host_client_handle_t,std::uint8_t,usb_device_handle_t* d) { *d=&descriptor; return ESP_OK; }
+esp_err_t usb_host_get_device_descriptor(usb_device_handle_t,const usb_device_desc_t** d) { *d=&descriptor; return ESP_OK; }
+esp_err_t usb_host_get_active_config_descriptor(usb_device_handle_t,const usb_config_desc_t** d) { *d=reinterpret_cast<const usb_config_desc_t*>(config); return ESP_OK; }
+esp_err_t usb_host_device_close(usb_host_client_handle_t,usb_device_handle_t) { assert(!ctrl && !in && !out); closed=true; return ESP_OK; }
+esp_err_t usb_host_interface_claim(usb_host_client_handle_t,usb_device_handle_t,std::uint8_t n,std::uint8_t a) { assert(n==0 && a==0); return ESP_OK; }
+esp_err_t usb_host_interface_release(usb_host_client_handle_t,usb_device_handle_t,std::uint8_t) { assert(!ctrl && !in && !out); return ESP_OK; }
+esp_err_t usb_host_transfer_alloc(std::size_t n,int,usb_transfer_t** t) {
+  assert(allocations<3); const auto i=allocations++; *t=&transfers[i]; **t={};
+  (*t)->data_buffer=buffers[i]; (*t)->data_buffer_size=n; return ESP_OK;
+}
+esp_err_t usb_host_transfer_submit_control(usb_host_client_handle_t,usb_transfer_t* t) {
+  assert(!ctrl && t==&transfers[0] && t->bEndpointAddress==0); ctrl=t; return ESP_OK;
+}
+esp_err_t usb_host_transfer_submit(usb_transfer_t* t) {
+  if (t->bEndpointAddress==0x81) { assert(!in && t==&transfers[1]); in=t; }
+  else {
+    assert(!out && !halted && t==&transfers[2] && t->bEndpointAddress==1 && t->num_bytes==7);
+    out=t; Payload p{}; std::copy_n(t->data_buffer,7,p.begin()); packets.push_back(p);
+  }
+  return ESP_OK;
+}
+esp_err_t usb_host_endpoint_halt(usb_device_handle_t,std::uint8_t e) { if(e==1) halted=true; return ESP_OK; }
+esp_err_t usb_host_endpoint_flush(usb_device_handle_t,std::uint8_t e) {
+  if(e==1) { if(!halted) return 1; flushed=true; }
+  return ESP_OK;
+}
+esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
+  assert(e==1 && halted && flushed && !out); halted=flushed=false; ++clears; return ESP_OK;
+}
+
+#ifdef RC_G29_LED_SILENCE
+static bool suspended=false;
+extern "C" void rc_led_suspend() {
+  assert(!ctrl && !in && !out);
+  suspended=true;
+}
+extern "C" bool rc_led_suspended() { return suspended; }
+#endif
+int main() {
+#ifdef RC_G29_LED_SILENCE
+  for (int cmd:{kLedControl,kLed200,kLed500}) {
+    Fixture f; suspended=false;
+    assert(!f.host.ffb_request(1) && !f.host.ffb_request(kWdRefresh));
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert(!out);
+    finish_input(31122,255,USB_TRANSFER_STATUS_CANCELED);
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); const Payload leds{0xf8,0x12,31,0,0,0,0};
+    assert(packets.back()==leds); finish_out();
+    f.advance(749); assert(!out && !ctrl && !in);
+    f.advance(1); assert_packet(0x0a,cmd==kLedControl?0:cmd==kLed200?100:250);
+    finish_out(); assert(suspended);
+    for(int i=0;i<30;++i) {
+      f.advance(100); assert(!in && !ctrl && !out && !f.host.request_get_report());
+    }
+    assert(std::strcmp(f.host.wd_trace.result,"window_complete")==0);
+    assert(!f.host.ffb_request(cmd));
+  }
+  {
+    Fixture f;
+    assert(f.host.ffb_request(kLed200));
+    f.advance(500);
+    assert(!f.host.wd_trace.watchdog_ack && f.host.ffb_state()==4);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kLedControl));
+    finish_input(31122,255,USB_TRANSFER_STATUS_CANCELED);
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    f.advance(750); finish_out(); suspended=false; f.advance(10);
+    assert(std::strcmp(f.host.wd_trace.result,"suspend_lost")==0);
+  }
+#elif defined(RC_G29_WATCHDOG)
+  {
+    Fixture f(UINT32_MAX-150);
+    assert(f.host.ffb_request(kWdRefresh));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert_packet(0x0a,100); finish_out();
+    for (unsigned i=1;i<=10;++i) {
+      f.report(); f.advance(49); assert(!out);
+      f.advance(1); assert(out); assert_packet(0x13); finish_out();
+      assert(f.host.wd_trace.stop_acks==i);
+    }
+    f.advance(200); assert(!out); event(false);
+    assert(f.host.wd_trace.elapsed==200 && f.host.wd_trace.max_gap_ms==50);
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kWdRefresh));
+  }
+  for (int scenario=0;scenario<3;++scenario) {
+    Fixture f; assert(f.host.ffb_request(kWdRefresh));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    if (scenario==0) f.advance(100);
+    if (scenario==1) { f.advance(50); f.advance(51); finish_out(); }
+    if (scenario==2) finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    assert(f.host.ffb_state()==4 && !f.host.wd_trace.stop_acks);
+    f.stop_end(4);
+  }
+#ifdef RC_G29_WD24
+  static_assert(wd24_command("wd24_run 200 CONFIRM")==kWdRefresh);
+  static_assert(wd24_command("wd24_run 500 CONFIRM")==kWdRefresh500);
+  static_assert(wd24_command("wd24_run CONFIRM")==kFfbBenchNoRequest);
+  static_assert(wd24_command("wd24_run 800 CONFIRM")==kFfbBenchNoRequest);
+  for (int cmd:{kWdRefresh,kWdRefresh500}) {
+    Fixture f(UINT32_MAX-900);
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert_packet(0x0a,cmd==kWdRefresh?100:250); finish_out();
+    for (int i=0;i<10;++i) {
+      f.report(); f.advance(50); assert(out); assert_packet(0x13); finish_out();
+    }
+    for (int i=0;i<29;++i) {
+      f.advance(100); if(ctrl) finish_control();
+      assert(!out);
+    }
+    f.advance(99); assert(!out && f.host.wd_trace.elapsed==2999);
+    f.advance(1); assert(out); assert_packet(0x0a); finish_out();
+    f.advance(1); assert_packet(0x0d); finish_out(); f.stop_end();
+    assert(f.host.wd_trace.elapsed==3000 && f.host.wd_trace.cleanup_ack);
+    assert(!f.host.ffb_request(kWdRefresh500));
+  }
+  {
+    Fixture f;
+    for (int cmd:{1,-1,kWdLong,kWdShort,kFfbBenchPrepare,kFfbBenchCenterPositive,kFfbBenchCenterNegative})
+      assert(!f.host.ffb_request(cmd));
+    f.report(31122,200); assert(!f.host.ffb_request(kWdRefresh));
+    assert(std::strcmp(f.host.wd_trace.result,"pedal_not_released")==0);
+    f.report(42000); assert(!f.host.ffb_request(kWdRefresh500));
+    assert(std::strcmp(f.host.wd_trace.result,"wheel_off_center")==0);
+    finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    f.advance(1); assert(!f.host.ffb_request(kWdRefresh));
+    assert(std::strcmp(f.host.wd_trace.result,"button_held")==0);
+    f.report(); f.advance(200); assert(!f.host.ffb_request(kWdRefresh500));
+    assert(std::strcmp(f.host.wd_trace.result,"stale_report")==0);
+    assert(!out && !f.host.wd_trace.cycles);
+    if(ctrl) finish_control();
+    f.report(); assert(f.host.ffb_request(kWdRefresh500));
+    f.advance(1); finish_out(); f.advance(1); assert_packet(0x0a,250); finish_out();
+    for (int i=0;i<10;++i) { f.report(); f.advance(50); assert_packet(0x13); finish_out(); }
+    f.advance(500); if (ctrl) finish_control(); event(false);
+    assert(f.host.wd_trace.elapsed==500 && !f.host.wd_trace.cleanup_ack);
+    finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
+    f.advance(1); event(true); f.advance(1); finish_control(); f.advance(1);
+    finish_control(USB_TRANSFER_STATUS_ERROR); f.advance(1);
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    f.report(32122);
+    const auto& trace=f.host.wd_trace;
+    assert(trace.stop_epoch && trace.stop_epoch==trace.return_epoch && trace.peak_delta==1000);
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kWdRefresh));
+    for (const auto& packet:packets) assert(packet[0]!=0x11);
+  }
+#else
+  for (int cmd:{kWdShort,kWdLong}) {
+    Fixture f;
+    assert(!f.host.ffb_request(1) && !f.host.ffb_request(kFfbBenchCenterPositive));
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert_packet(0x0a,cmd==kWdShort?50:100); finish_out();
+    assert(f.host.wd_trace.watchdog_ack);
+    for (int i=0;i<9;++i) {
+      f.advance(100); if(ctrl) finish_control();
+      assert(!out);
+    }
+    f.advance(100); assert_packet(0x0a); finish_out();
+    f.advance(1); assert_packet(0x0d); finish_out();
+    f.stop_end();
+    assert(f.host.wd_trace.cleanup_ack && f.host.wd_trace.elapsed==1000);
+    assert(!f.host.ffb_request(cmd));
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kWdShort));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    f.advance(99); event(false);
+    assert(std::strcmp(f.host.wd_trace.result,"usb_disconnect")==0);
+    assert(f.host.wd_trace.elapsed==99 && f.host.ffb_state()==4);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kWdLong));
+    f.advance(1); finish_out(USB_TRANSFER_STATUS_ERROR);
+    assert(!f.host.wd_trace.watchdog_ack && f.host.ffb_state()==4);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kWdShort));
+    f.advance(1); finish_out(); assert(f.host.ffb_request(0));
+    f.stop_end(4); assert(!f.host.wd_trace.watchdog_ack);
+  }
+#endif
+#elif !defined(RC_FFB_FAKE_MOTOR)
+  Fixture f; f.ready();
+  const auto count=packets.size();
+  for (int i=-101;i<=101;++i)
+    if (i && i!=kFfbBenchPrepare) assert(!f.host.ffb_request(i));
+  assert(packets.size()==count && !out);
+  assert(f.host.ffb_request(0)); f.stop_end();
+#else
+  // No callback after flush: never reuse the buffer or permit rearming.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1));
+    const auto count=packets.size();
+    f.advance(100); f.advance(20);
+    for(int i=0;i<100;i++) f.advance(20);
+    assert(f.host.ffb_state()==4 && halted && flushed && packets.size()==count);
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+    finish_out(USB_TRANSFER_STATUS_ERROR);
+    f.advance(20); assert_packet(0x13); finish_out();
+    f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==4);
+  }
+  {
+    Fixture f;
+    assert(!f.host.ffb_request(kFfbBenchPrepare,{32000,101,25,0}));
+    BenchSpring s{32000,0,100,0};
+    f.ready(s);
+    assert(!f.host.ffb_request(kFfbBenchCenterPositive));
+    assert(f.host.ffb_request(kFfbBenchCenterPositive,s));
+    f.report(28000); f.advance(20); assert(!out);
+    assert(f.host.ffb_request(0)); f.stop_end();
+  }
+  {
+    Fixture f;
+    BenchSpring s{32000,30,25,100};
+    f.ready(s); assert(f.host.ffb_request(kFfbBenchCenterPositive,s));
+    f.report(30700); f.advance(20); assert_packet(0x11,1); finish_out();
+    f.report(30800); f.advance(20); assert_packet(0x13); finish_out();
+    assert(f.host.ffb_request(0)); f.stop_end();
+  }
+  for (int sign : {-1,1}) {
+    Fixture f; f.ready();
+    f.report(kG29BenchCenterRaw+sign*3001); assert(!f.host.ffb_request(1));
+    f.report(kG29BenchCenterRaw+sign*3000); assert(f.host.ffb_request(1)); finish_out();
+    assert(f.host.ffb_request(0)); f.stop_end();
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kFfbBenchPrepare));
+    finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    f.stop_end(); f.report(); assert(!f.host.ffb_request(1));
+  }
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1)); finish_out();
+    finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    assert(f.host.ffb_state()==1); f.stop_end();
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+    f.report(); assert(!f.host.ffb_request(1));
+  }
+  {
+    Fixture f; f.ready(); assert(f.host.request_get_report());
+    finish_control(USB_TRANSFER_STATUS_COMPLETED,0);
+    assert(f.host.ffb_state()==1); f.stop_end();
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+  }
+  // STOP seul, verrouillage sans préparation, plafond, aucun conflit EP0/OUT.
+  {
+    Fixture f;
+    assert(!f.host.ffb_request(1)); assert(!f.host.ffb_request(7));
+    assert(f.host.ffb_request(0)); f.stop_end();
+    f.ready(); assert(f.host.request_get_report());
+    assert(f.host.ffb_request(6)); assert_packet(0x11,6);
+    assert(ctrl && out && ctrl!=out);
+    const auto force=packets.back(); finish_control(); assert(std::equal(force.begin(),force.end(),out->data_buffer));
+    finish_out(); assert(f.host.ffb_state()==3 && !f.host.ffb_request(1));
+    f.advance(100); assert(ctrl); finish_control(); f.report();
+    f.advance(100); assert(ctrl); finish_control(); f.report();
+    f.advance(49); assert(f.host.ffb_state()==3 && !out);
+    f.advance(1); assert(f.host.ffb_state()==1 && out); assert_packet(0x13);
+    finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==0 && !f.host.ffb_request(-1));
+    f.ready(); assert(!f.host.ffb_request(-7)); assert(f.host.ffb_request(-6)); assert_packet(0x11,-6);
+    // STOP pendant un transfert de force : son ACK ne valide pas STOP.
+    assert(f.host.ffb_request(0)); finish_out(); f.stop_end();
+  }
+  // Recentrage : ramping, inversion par zéro, arrêt pédale, pas de réactivation.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(kFfbBenchCenterPositive));
+    f.advance(20); assert(!out); // centre, aucun couple
+    f.report(26122); f.advance(20); assert_packet(0x11,1); finish_out();
+    f.advance(20); assert_packet(0x11,2); finish_out();
+    f.report(36122); f.advance(20); assert_packet(0x13); finish_out();
+    f.advance(20); assert_packet(0x11,-1); finish_out();
+    f.report(36122,200); assert_packet(0x13); finish_out();
+    f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==0);
+  }
+  // Polarité inverse et expiration de la lease fixe, même rapport toujours frais.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(kFfbBenchCenterNegative));
+    f.report(26122); f.advance(20); assert_packet(0x11,-1); finish_out();
+    for (unsigned i=1;i<150;++i) {
+      f.report(31122); f.advance(20);
+      if (out) finish_out();
+    }
+    assert(f.host.ffb_state()==1); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==0);
+  }
+  // Perte fraîcheur -> STOP et faute mémorisée, y compris compteur wrap.
+  {
+    Fixture f(UINT32_MAX-40); f.ready(); assert(f.host.ffb_request(1)); finish_out();
+    f.advance(100); assert(ctrl);
+    f.advance(100); assert_packet(0x13); finish_out(); f.advance(1); finish_out();
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kFfbBenchPrepare));
+  }
+  // Timeout OUT : annuler/drainer, récupérer endpoint puis STOP sans autoriser de force.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1));
+    f.advance(100); assert(f.host.ffb_state()==4 && out && !halted);
+    f.advance(20); assert(out && halted && flushed);
+    finish_out(USB_TRANSFER_STATUS_ERROR); f.advance(20); assert(clears==1);
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kFfbBenchPrepare));
+  }
+  // READY expire sans force; pédales et fenêtre de position bloquent un nouveau départ.
+  {
+    Fixture f; f.ready();
+    for (unsigned i=0;i<100;++i) { f.report(); f.advance(100); if(ctrl) finish_control(); }
+    assert(f.host.ffb_state()==0 && !f.host.ffb_request(1));
+    f.report(31122,249); assert(!f.host.ffb_request(kFfbBenchPrepare));
+    f.report(31122); f.ready(); f.report(35115);
+    assert(!f.host.ffb_request(1) && !out);
+    f.report(31122); assert(f.host.ffb_request(1)); finish_out();
+    f.report(38115); assert_packet(0x13); finish_out(); f.advance(1); finish_out();
+    assert(f.host.ffb_state()==0);
+  }
+  // Erreur IN en plein effet : tentative de STOP avant libération du device.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1)); finish_out();
+    finish_input(31122,255,USB_TRANSFER_STATUS_ERROR);
+    f.advance(1); assert(!closed && f.host.ffb_state()==4); assert_packet(0x13);
+    finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    f.advance(1); assert(closed && f.host.ffb_state()==4);
+  }
+  // Callback incomplet = défaut verrouillé, récupération et STOP.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1)); finish_out(USB_TRANSFER_STATUS_COMPLETED,6);
+    f.advance(20); assert(f.host.ffb_state()==4 && clears==1);
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==4);
+  }
+  // Retrait pendant OUT : aucun nouveau paquet, fermeture seulement après callbacks.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(-1)); const auto count=packets.size();
+    const auto data=sample();
+    for (unsigned i=0;i<40;++i)
+      assert(f.transport.input(f.transport.epoch(),data.data(),data.size(),f.t)==Error::None);
+    assert(f.transport.hid_dropped()>0);
+    event(false); f.advance(1); assert(!closed);
+    finish_out(USB_TRANSFER_STATUS_NO_DEVICE); finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
+    f.advance(1); assert(closed && packets.size()==count && f.host.ffb_state()==4);
+    closed=false; event(true); f.advance(1); finish_control(); f.advance(1);
+    finish_control(USB_TRANSFER_STATUS_ERROR); f.advance(1);
+    assert(f.transport.hid_dropped()>0); // no new input yet
+    assert(out); assert_packet(0x13); finish_out(); f.advance(1);
+    assert_packet(0xf5); finish_out(); f.advance(1);
+    assert(!out && packets.size()==count+2 && f.host.ffb_state()==4);
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+  }
+#endif
+}

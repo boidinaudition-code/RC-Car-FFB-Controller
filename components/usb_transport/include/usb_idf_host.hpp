@@ -4,7 +4,7 @@
 
 namespace rc::usb {
 
-// Un client/un périphérique, deux transferts réutilisés ; API IDF mockée en natif.
+// Un client/un périphérique ; IN, EP0 et OUT FFB distincts en profil banc.
 // Ne jamais libérer/fermer avant retour de tous les callbacks en vol.
 class IdfHost {
  public:
@@ -29,7 +29,11 @@ class IdfHost {
   bool request_set_idle(std::uint8_t duration_units);
   bool request_get_report();
   // Explicit bench-only request, serviced by USB task.
-  bool ffb_request(int command);
+  bool ffb_request(int command, BenchSpring spring={});
+#ifdef RC_G29_WATCHDOG
+  WatchdogTrace wd_trace{};
+#endif
+  unsigned stop_sequence() const { return stop_sequence_; }
   unsigned ffb_state() const { return ffb_state_; }
   unsigned ffb_completed() const { return ffb_completed_; }
   unsigned ffb_errors() const { return ffb_errors_; }
@@ -51,13 +55,38 @@ class IdfHost {
   // Envoi d'une commande de bascule via SET_REPORT (EP0) ou OUT endpoint.
   bool submit_switch_cmd(const std::uint8_t* payload, std::size_t len);
 
-  bool ffb_submit(const std::uint8_t* payload);
+  bool ffb_submit(const std::uint8_t* payload, bool stop_sequence=false);
+  bool ffb_target() const;
+  bool ffb_button_held_{};
+  void ffb_buttons(const std::uint8_t* report);
+  bool ffb_motion_safe() const;
+  void ffb_stop(bool fault);
+  void ffb_fault();
+  bool ffb_out_recover();
   bool ffb_healthy() const;
   void ffb_tick();
-  // 0 locked, 1 stopping, 2 ready, 3 pulse, 4 fault.
+  // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.
+#ifdef RC_G29_WATCHDOG
+  enum class Wd { Idle, Fixed, Arm, Refresh, Observe, Disable, Restore
+#ifdef RC_G29_LED_SILENCE
+    , Drain, Led
+#endif
+  };
+  Wd wd_=Wd::Idle;
+  std::uint32_t wd_start_{};
+  void wd_tick();
+#endif
+  bool session_stop_started_{};
+  unsigned stop_sequence_{};
   unsigned ffb_state_{}, ffb_completed_{}, ffb_errors_{};
   bool ffb_pending_{}, ffb_stop_pending_{}, ffb_prepare_pending_{};
-  unsigned ffb_stage_{};
+  unsigned ffb_stage_{}, ffb_stop_failures_{};
+  bool ffb_tx_stop_{}, ffb_recover_{}, ffb_cancelled_{}, device_gone_{};
+  BenchSpring spring_{};
+  int last_error_{};
+  int ffb_center_polarity_{}, ffb_level_{};
+  std::uint32_t ffb_last_update_{}, ffb_retry_ms_{};
+  usb_transfer_t* ffb_out_{};
   std::uint32_t ffb_started_{}, ffb_tx_started_{}, ffb_ready_ms_{};
   Transport& transport_;
   usb_host_client_handle_t client_{};

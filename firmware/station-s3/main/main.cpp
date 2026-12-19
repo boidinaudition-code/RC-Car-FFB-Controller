@@ -1,4 +1,5 @@
 #include "contracts/types.hpp"
+#include "ffb_model/preview.hpp"
 #include "station_core/station_core.hpp"
 #include "usb_runtime.hpp"
 #include "wire/codec.hpp"
@@ -6,6 +7,8 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "nvs.h"
+#include "nvs_flash.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -55,7 +58,48 @@ struct AppContext {
   StationApp app;
   explicit AppContext(std::uint64_t boot) : app(boot, 0) {}
   SemaphoreHandle_t mutex = nullptr;
+  bool writing=false, storage_ok=false;
+  std::uint32_t last_command_ms=0;
+  nvs_handle_t nvs{};
 };
+
+constexpr const char* kBenchKey="g29_6401_v1";
+bool read_record(nvs_handle_t handle, BenchRecord& data) {
+  size_t size=data.size();
+  return nvs_get_blob(handle,kBenchKey,data.data(),&size)==ESP_OK && size==data.size();
+}
+
+// Only this worker writes. Never hold the station lock across a flash operation.
+void storage_task(void* arg) {
+  auto& ctx=*static_cast<AppContext*>(arg);
+  std::uint32_t seen=0, changed=0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(100));
+    xSemaphoreTake(ctx.mutex,portMAX_DELAY);
+    const auto& params=ctx.app.params();
+    const auto rev=params.param_revision();
+    const auto now=now_ms();
+    if (seen!=rev) { seen=rev; changed=now; }
+    if (!params.is_dirty() || params.is_editing() || now-changed<750 ||
+        now-ctx.last_command_ms<1000 || ctx.usb.snapshot().ffb_state!=0) {
+      xSemaphoreGive(ctx.mutex);
+      continue;
+    }
+    const auto data=params.record();
+    ctx.writing=true;
+    xSemaphoreGive(ctx.mutex);
+    BenchRecord check{};
+    const bool ok=nvs_set_blob(ctx.nvs,kBenchKey,data.data(),data.size())==ESP_OK &&
+        nvs_commit(ctx.nvs)==ESP_OK && read_record(ctx.nvs,check) && check==data;
+    xSemaphoreTake(ctx.mutex,portMAX_DELAY);
+    ctx.writing=false;
+    ctx.storage_ok=ok;
+    if (ok) ctx.app.saved(rev);
+    else { ctx.app.save_failed(); ESP_LOGE(kTag,"NVS verification failed"); }
+    xSemaphoreGive(ctx.mutex);
+    if (!ok) vTaskDelay(pdMS_TO_TICKS(5000));
+  }
+}
 
 void console_task(void* arg) {
   auto* ctx = static_cast<AppContext*>(arg);
@@ -72,17 +116,91 @@ void console_task(void* arg) {
         line[pos] = '\0';
         bool req_switch = false;
         std::string reply;
+        if (std::strcmp(line.data(),"ffb_sim")==0) {
+          xSemaphoreTake(ctx->mutex,portMAX_DELAY);
+          const auto& params=ctx->app.params();
+          auto value=[&](ParamId id){ return static_cast<std::uint8_t>(params.get(id)); };
+          const unsigned profile=value(ParamId::ProfileId)+1;
+          const ProfileSettings settings{value(ParamId::GainPct),value(ParamId::CenterPct),
+              value(ParamId::DampingPct),value(ParamId::LateralPct),value(ParamId::YawPct),value(ParamId::RoadPct)};
+          xSemaphoreGive(ctx->mutex);
+          const auto sim=rc::ffb::preview(settings);
+          const auto& a=sim.peaks;
+          std::printf(R"({"simulation":true,"profile":%u,"valid":%d,"raw_peak_permille":{"center":%d,"damping":%d,"lateral":%d,"yaw":%d,"road":%d},"peak_permille":%d,"cap_permille":%d,"imu_stop":%d})" "\n",
+              profile,int(sim.valid),a[0],a[1],a[2],a[3],a[4],sim.peak,sim.cap,int(sim.stale_stop));
+          pos=0;
+          continue;
+        }
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
-        if (std::strcmp(line.data(),"ffb_prepare")==0 ||
-            std::strcmp(line.data(),"ffb_test 1")==0 ||
-            std::strcmp(line.data(),"ffb_test -1")==0 ||
-            std::strcmp(line.data(),"ffb_stop")==0) {
-          const int cmd=std::strcmp(line.data(),"ffb_prepare")==0?2:
-              std::strcmp(line.data(),"ffb_test 1")==0?1:
-              std::strcmp(line.data(),"ffb_test -1")==0?-1:0;
-          const bool ok=(cmd==0 || ctx->app.qualification().steering_qualified) &&
-              ctx->usb.request_ffb_bench(cmd);
+        int ffb_cmd=kFfbBenchNoRequest;
+        if (std::strcmp(line.data(),"ffb_prepare")==0) ffb_cmd=kFfbBenchPrepare;
+        else if (std::strcmp(line.data(),"ffb_stop")==0) ffb_cmd=0;
+        else if (std::strcmp(line.data(),"ffb_center +")==0) ffb_cmd=kFfbBenchCenterPositive;
+        else if (std::strcmp(line.data(),"ffb_center -")==0) ffb_cmd=kFfbBenchCenterNegative;
+        else if (std::strncmp(line.data(),"ffb_test ",9)==0) {
+          const char* p=line.data()+9;
+          const bool neg=*p=='-';
+          if (neg) ++p;
+          if (*p>='1' && *p<='0'+kFfbBenchMaxLevel && p[1]=='\0')
+            ffb_cmd=(neg?-1:1)*(*p-'0');
+        }
+#ifdef RC_G29_WATCHDOG
+        if (std::strcmp(line.data(),"wd_status")==0) {
+          const auto usb=ctx->usb.snapshot();
+          const auto& w=usb.wd_trace;
+#ifdef RC_G29_LED_SILENCE
+          char msg[320];
+          std::snprintf(msg,sizeof(msg),R"({"profile":"led_silence","result":"%s","target_ms":%u,"fixed_ack":%u,"led_ack":%u,"timer_ack":%u,"suspended":%u,"elapsed_ms":%u,"used":%u,"stops":%u})",
+              w.result,w.cycles*2u,unsigned(w.fixed_ack),unsigned(w.led_ack),unsigned(w.watchdog_ack),
+              unsigned(w.suspended),w.elapsed,unsigned(w.used),usb.stop_sequence);
+#elif defined(RC_G29_WD24)
+          char msg[448];
+          std::snprintf(msg,sizeof(msg),R"({"profile":"wd24","target_ms":%u,"window_ms":%u,"result":"%s","cycles":%u,"wd_ack":%u,"elapsed_ms":%u,"stop_acks":%u,"max_gap_ms":%u,"start_epoch":%u,"epoch":%u,"return_epoch":%u,"stop_epoch":%u,"samples":%u,"peak_delta_raw":%u,"state":%u,"stops":%u,"cleanup_ack":%u})",
+              w.cycles*2u,kWdObserveMs,w.result,w.cycles,unsigned(w.watchdog_ack),w.elapsed,w.stop_acks,w.max_gap_ms,
+              w.epoch,unsigned(usb.usb_epoch),w.return_epoch,w.stop_epoch,w.samples,w.peak_delta,
+              usb.ffb_state,usb.stop_sequence,unsigned(w.cleanup_ack));
+#else
+          char msg[320];
+          std::snprintf(msg,sizeof(msg),R"({"result":"%s","cycles":%u,"fixed_ack":%u,"wd_ack":%u,"elapsed_ms":%u,"cleanup_ack":%u,"start_epoch":%u,"epoch":%u,"state":%u,"stops":%u,"stop_acks":%u,"max_gap_ms":%u})",
+              w.result,w.cycles,unsigned(w.fixed_ack),unsigned(w.watchdog_ack),w.elapsed,
+              unsigned(w.cleanup_ack),w.epoch,unsigned(usb.usb_epoch),usb.ffb_state,usb.stop_sequence,w.stop_acks,w.max_gap_ms);
+#endif
+          reply=msg;
+#ifdef RC_G29_LED_SILENCE
+        } else if (led_command(line.data())!=kFfbBenchNoRequest) {
+          const auto usb=ctx->usb.snapshot();
+          const bool ok=!usb.wd_trace.used && usb.stop_sequence && !usb.ffb_state &&
+              !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
+              ctx->usb.request_ffb_bench(led_command(line.data()));
+#elif defined(RC_G29_WD24)
+        } else if (wd24_command(line.data())!=kFfbBenchNoRequest) {
+          const auto usb=ctx->usb.snapshot();
+          const bool ok=!usb.wd_trace.cycles && usb.stop_sequence && !usb.ffb_state &&
+              !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
+              ctx->app.qualification().report_fresh && ctx->usb.request_ffb_bench(wd24_command(line.data()));
+#else
+        } else if (std::strcmp(line.data(),"wd_refresh 100 24V_OFF")==0 ||
+                   std::strcmp(line.data(),"wd_probe 50 24V_OFF")==0 ||
+                   std::strcmp(line.data(),"wd_probe 100 24V_OFF")==0) {
+          const auto usb=ctx->usb.snapshot();
+          const bool ok=!usb.wd_trace.cycles && usb.stop_sequence && !usb.ffb_state &&
+              !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
+              ctx->usb.request_ffb_bench(line[3]=='r'?kWdRefresh:(line[9]=='5'?kWdShort:kWdLong));
+#endif
+          reply=ok?R"({"queued":true})":R"({"queued":false})";
+        } else
+#endif
+        if (ffb_cmd==kFfbBenchCenterPositive || ffb_cmd==kFfbBenchCenterNegative) {
+          reply=R"({"queued":false,"error":"polarity_unqualified"})";
+        } else if (ffb_cmd!=kFfbBenchNoRequest && !ffb_bench_command_valid(ffb_cmd)) {
+          reply=R"({"queued":false,"error":"independent_cutoff_unqualified"})";
+        } else if (ffb_cmd!=kFfbBenchNoRequest || std::strncmp(line.data(),"ffb_test ",9)==0) {
+          const bool ok=ffb_cmd!=kFfbBenchNoRequest &&
+              (ffb_cmd==0 || (!ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing && !ctx->app.params().is_dirty() &&
+               ctx->app.ui_mode()==0 && ctx->app.qualification().steering_qualified)) &&
+              ctx->usb.request_ffb_bench(ffb_cmd,ctx->app.spring());
+          if (ok) ctx->last_command_ms=now_ms();
           reply=ok?"{\"queued\":true}":"{\"queued\":false}";
         } else if (std::strcmp(line.data(),"ffb_status")==0) {
           const auto u=ctx->usb.snapshot();
@@ -96,7 +214,7 @@ void console_task(void* arg) {
           reply=b;
         } else if (std::strcmp(line.data(),"ffb_preview")==0) {
           // Existing encoder candidates only: never submitted to USB.
-          const auto stop=rc::g27::stop_all();
+          const auto stop=rc::g27::constant_force(0);
           const auto pos=rc::g27::constant_force(1);
           const auto neg=rc::g27::constant_force(-1);
           reply="{\"dry_run\":true";
@@ -108,7 +226,13 @@ void console_task(void* arg) {
           append("stop",stop); append("positive",pos); append("negative",neg); reply+="}";
         } else
 #endif
-        reply = ctx->app.handle_console_command(line.data(), ctx->usb, &req_switch);
+        {
+#ifdef RC_FFB_PREFLIGHT
+          if (std::strcmp(line.data(),"steer_display_off")==0)
+            ctx->usb.request_ffb_bench(0);
+#endif
+          reply = ctx->app.handle_console_command(line.data(), ctx->usb, &req_switch);
+        }
         if (ctx->mutex) xSemaphoreGive(ctx->mutex);
         if (req_switch) {
           const auto r = ctx->usb.request_manual_mode_switch();
@@ -136,8 +260,26 @@ extern "C" void app_main() {
   std::uint64_t epoch=0;
   std::uint32_t last_hello=0;
   ctx.mutex = xSemaphoreCreateMutex();
+  ESP_ERROR_CHECK(ctx.mutex ? ESP_OK : ESP_ERR_NO_MEM);
+  // Never erase a partition as an automatic recovery action.
+  const bool storage=nvs_flash_init()==ESP_OK &&
+      nvs_open("rc_station",NVS_READWRITE,&ctx.nvs)==ESP_OK;
+  if (storage) {
+    BenchRecord data{};
+    size_t size=0;
+    const auto found=nvs_get_blob(ctx.nvs,kBenchKey,nullptr,&size);
+    ctx.storage_ok=found==ESP_ERR_NVS_NOT_FOUND ||
+        (found==ESP_OK && read_record(ctx.nvs,data) && ctx.app.restore(data));
+    if (!ctx.storage_ok)
+      ESP_LOGW(kTag,"Invalid station settings, using defaults");
+  }
   ESP_ERROR_CHECK(ctx.usb.start() ? ESP_OK : ESP_FAIL);
-  xTaskCreate(console_task, "station_console", 4096, &ctx, 4, nullptr);
+  const bool worker=storage && xTaskCreate(storage_task,"station_store",4096,&ctx,2,nullptr)==pdPASS;
+  if (!worker) {
+    ctx.storage_ok=false;
+    ESP_LOGE(kTag,"Station storage unavailable");
+  }
+  xTaskCreate(console_task, "station_console", 6144, &ctx, 4, nullptr);
 
   Codec codec;
   UartReceiver rx;
@@ -154,6 +296,14 @@ extern "C" void app_main() {
 
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
+    if (ctx.app.take_calibration_stop()) ctx.usb.request_ffb_bench(0);
+    if (!worker) ctx.app.save_failed();
+    // Actual HID observations at rest, only during passive calibration.
+    static std::uint32_t poll=0;
+    if (ctx.app.ui_mode()==2 && ms-poll>=25) {
+      ctx.usb.request_get_report();
+      poll=ms;
+    }
 
     if (epoch && elapsed_ms(ms,last_hello)<1000 && ctx.app.should_emit_snapshot(ms)) {
       const auto snap = ctx.app.build_snapshot(ms);
