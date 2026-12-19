@@ -571,7 +571,7 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
 
   std::uint16_t flags = (1u << 6) | (1u << 11); // CONFIG_OK | FFB_LOCKED
   // Existing CYD convention: BENCH hides unqualified steering. No arm authority.
-  if (!qual_.steering_qualified) flags |= (1u << 10);
+  if (!(steering_identity_ok_ && qual_.report_fresh && qual_.pedals_qualified)) flags |= (1u << 10);
   if (qual_.usb_native_ready) flags |= (1u << 0);            // USB_OK
   if (cyd_ok(now_ms)) flags |= (1u << 5);                    // CYD_OK
   if (params_.is_dirty()) flags |= (1u << 8);                // DIRTY
@@ -595,11 +595,11 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   }
 
   // Physical full travel, signed permille (+left per contracts.md), no driving expo or range applied.
-  constexpr std::int32_t center=33007;
+  constexpr std::int32_t center=31122;
   const std::int32_t delta=static_cast<std::int32_t>(decoded_.raw_steering_le16)-center;
   const std::int32_t span=delta<0 ? center : 65535-center;
   const auto direction=std::abs(delta)<=400 ? 0 : -delta*1000/span;
-  s.steering = qual_.steering_qualified ? static_cast<std::int16_t>(direction) : 0;
+  s.steering = (steering_identity_ok_ && qual_.report_fresh && qual_.pedals_qualified) ? static_cast<std::int16_t>(direction) : 0;
   s.accel = qual_.pedals_qualified ? channel_permille(pedal_map_.accel_channel) : 0;
   s.brake = qual_.pedals_qualified ? channel_permille(pedal_map_.brake_channel) : 0;
 
