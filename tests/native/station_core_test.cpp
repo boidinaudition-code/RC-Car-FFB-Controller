@@ -357,12 +357,12 @@ void test_steering_display() {
   assert(!app.qualification().steering_qualified);
   assert(app.enable_steering_display());
   sample(2,0,110);
-  assert(app.build_snapshot(110).steering==-1000);
+  assert(app.build_snapshot(110).steering==1000);
   sample(3,33007,120);
   assert(app.build_snapshot(120).steering==0);
   sample(4,65535,130);
   auto out=app.build_snapshot(130);
-  assert(out.steering==1000 && is_wire_valid(out));
+  assert(out.steering==-1000 && is_wire_valid(out));
   assert((out.flags&(1u<<10))==0 && (out.flags&(1u<<11))!=0);
   assert(out.local_state==State::Disarmed && out.ffb_permille==0);
   sample(4,65535,630);
