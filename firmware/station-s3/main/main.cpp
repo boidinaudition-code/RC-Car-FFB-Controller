@@ -74,15 +74,22 @@ void console_task(void* arg) {
         std::string reply;
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
-        if (std::strcmp(line.data(),"ffb_prepare")==0 ||
-            std::strcmp(line.data(),"ffb_test 1")==0 ||
-            std::strcmp(line.data(),"ffb_test -1")==0 ||
-            std::strcmp(line.data(),"ffb_stop")==0) {
-          const int cmd=std::strcmp(line.data(),"ffb_prepare")==0?2:
-              std::strcmp(line.data(),"ffb_test 1")==0?1:
-              std::strcmp(line.data(),"ffb_test -1")==0?-1:0;
-          const bool ok=(cmd==0 || ctx->app.qualification().steering_qualified) &&
-              ctx->usb.request_ffb_bench(cmd);
+        int ffb_cmd=kFfbBenchNoRequest;
+        if (std::strcmp(line.data(),"ffb_prepare")==0) ffb_cmd=kFfbBenchPrepare;
+        else if (std::strcmp(line.data(),"ffb_stop")==0) ffb_cmd=0;
+        else if (std::strcmp(line.data(),"ffb_center +")==0) ffb_cmd=kFfbBenchCenterPositive;
+        else if (std::strcmp(line.data(),"ffb_center -")==0) ffb_cmd=kFfbBenchCenterNegative;
+        else if (std::strncmp(line.data(),"ffb_test ",9)==0) {
+          const char* p=line.data()+9;
+          const bool neg=*p=='-';
+          if (neg) ++p;
+          if (*p>='1' && *p<='0'+kFfbBenchMaxLevel && p[1]=='\0')
+            ffb_cmd=(neg?-1:1)*(*p-'0');
+        }
+        if (ffb_cmd!=kFfbBenchNoRequest || std::strncmp(line.data(),"ffb_test ",9)==0) {
+          const bool ok=ffb_cmd!=kFfbBenchNoRequest &&
+              (ffb_cmd==0 || ctx->app.qualification().steering_qualified) &&
+              ctx->usb.request_ffb_bench(ffb_cmd);
           reply=ok?"{\"queued\":true}":"{\"queued\":false}";
         } else if (std::strcmp(line.data(),"ffb_status")==0) {
           const auto u=ctx->usb.snapshot();
@@ -96,7 +103,7 @@ void console_task(void* arg) {
           reply=b;
         } else if (std::strcmp(line.data(),"ffb_preview")==0) {
           // Existing encoder candidates only: never submitted to USB.
-          const auto stop=rc::g27::stop_all();
+          const auto stop=rc::g27::constant_force(0);
           const auto pos=rc::g27::constant_force(1);
           const auto neg=rc::g27::constant_force(-1);
           reply="{\"dry_run\":true";
@@ -108,7 +115,13 @@ void console_task(void* arg) {
           append("stop",stop); append("positive",pos); append("negative",neg); reply+="}";
         } else
 #endif
-        reply = ctx->app.handle_console_command(line.data(), ctx->usb, &req_switch);
+        {
+#ifdef RC_FFB_PREFLIGHT
+          if (std::strcmp(line.data(),"steer_display_off")==0)
+            ctx->usb.request_ffb_bench(0);
+#endif
+          reply = ctx->app.handle_console_command(line.data(), ctx->usb, &req_switch);
+        }
         if (ctx->mutex) xSemaphoreGive(ctx->mutex);
         if (req_switch) {
           const auto r = ctx->usb.request_manual_mode_switch();

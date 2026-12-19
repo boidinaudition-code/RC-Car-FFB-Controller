@@ -5,6 +5,17 @@
 #include <mutex>
 
 namespace rc::usb {
+// Qualification FFB isolée : unités protocole, jamais des Nm.
+inline constexpr int kFfbBenchMaxLevel=6; // <= 5 % de la pleine échelle (127)
+inline constexpr int kFfbBenchPrepare=100;
+inline constexpr int kFfbBenchCenterPositive=101;
+inline constexpr int kFfbBenchCenterNegative=-101;
+inline constexpr int kFfbBenchNoRequest=99;
+inline constexpr bool ffb_bench_command_valid(int c) {
+  return (c>=-kFfbBenchMaxLevel && c<=kFfbBenchMaxLevel) ||
+      c==kFfbBenchPrepare || c==kFfbBenchCenterPositive || c==kFfbBenchCenterNegative;
+}
+
 inline constexpr std::size_t kReportBytes=64, kDescriptorBytes=1024, kQueueSize=8;
 enum class Error : std::uint8_t { None, Identity, Interface, Descriptor, Length, Io, Gone, Busy, Stale };
 

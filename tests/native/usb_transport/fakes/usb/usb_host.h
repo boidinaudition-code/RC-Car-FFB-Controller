@@ -37,3 +37,4 @@ esp_err_t usb_host_transfer_submit_control(usb_host_client_handle_t,usb_transfer
 esp_err_t usb_host_transfer_submit(usb_transfer_t*);
 esp_err_t usb_host_endpoint_halt(usb_device_handle_t,std::uint8_t);
 esp_err_t usb_host_endpoint_flush(usb_device_handle_t,std::uint8_t);
+esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t);

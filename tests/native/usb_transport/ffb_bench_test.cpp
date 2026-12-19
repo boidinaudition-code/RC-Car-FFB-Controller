@@ -1,0 +1,223 @@
+#include "usb_idf_host.hpp"
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstring>
+#include <vector>
+
+using namespace rc::usb;
+using Payload=std::array<std::uint8_t,7>;
+namespace {
+usb_host_client_config_t client{};
+usb_device_desc_t descriptor{0x046d,0xc24f,64,0x6401};
+// Configuration du G29 6401 capturée au banc (interface 0 HID, IN 81, OUT 01).
+alignas(usb_config_desc_t) constexpr std::uint8_t config[]{
+  9,2,66,0,2,1,4,0x80,0x64,
+  9,4,0,0,2,3,0,0,0,
+  9,0x21,0x11,1,0,1,0x22,123,0,
+  7,5,0x81,3,16,0,2,7,5,1,3,64,0,2,
+  9,4,1,0,1,3,0,0,0,
+  9,0x21,0x11,1,0,1,0x22,54,0,
+  7,5,0x82,3,20,0,2};
+usb_transfer_t transfers[3]{};
+std::uint8_t buffers[3][1032]{};
+unsigned allocations{};
+usb_transfer_t *ctrl{}, *in{}, *out{};
+bool halted{}, flushed{}, closed{};
+unsigned clears{};
+std::vector<Payload> packets;
+
+void event(bool attach) {
+  usb_host_client_event_msg_t e{};
+  e.event=attach?USB_HOST_CLIENT_EVENT_NEW_DEV:USB_HOST_CLIENT_EVENT_DEV_GONE;
+  e.new_dev.address=1; e.dev_gone.dev_hdl=&descriptor;
+  client.async.client_event_callback(&e,client.async.callback_arg);
+}
+std::array<std::uint8_t,12> sample(int raw=33007, int pedal=255) {
+  return {8,0,0,0,std::uint8_t(raw&255),std::uint8_t(raw>>8),
+      std::uint8_t(pedal),255,255,128,128,16};
+}
+void finish_control(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED) {
+  assert(ctrl);
+  auto* t=ctrl; ctrl=nullptr; t->status=status;
+  const auto cmd=t->data_buffer[1];
+  if (cmd==6) { t->actual_num_bytes=131; std::fill_n(t->data_buffer+8,123,0); }
+  else if (cmd==1) {
+    t->actual_num_bytes=20; const auto s=sample();
+    std::copy(s.begin(),s.end(),t->data_buffer+8);
+  } else { assert(cmd==0x0a); t->actual_num_bytes=8; }
+  t->callback(t);
+}
+void finish_input(int raw=33007,int pedal=255,usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED) {
+  assert(in);
+  auto* t=in; in=nullptr; t->status=status; t->actual_num_bytes=12;
+  const auto s=sample(raw,pedal); std::copy(s.begin(),s.end(),t->data_buffer);
+  t->callback(t);
+}
+void finish_out(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int len=7) {
+  assert(out);
+  auto* t=out; out=nullptr; t->status=status; t->actual_num_bytes=len;
+  t->callback(t);
+}
+void assert_packet(int cmd,int value=0) {
+  assert(!packets.empty());
+  Payload expected{std::uint8_t(cmd),0,0,0,0,0,0};
+  if (cmd==0x11) expected={0x11,8,std::uint8_t(128+value),128,0,0,0};
+  assert(packets.back()==expected);
+}
+struct Fixture {
+  Transport transport;
+  IdfHost host{transport};
+  std::uint32_t t;
+  explicit Fixture(std::uint32_t initial=10):t(initial) {
+    allocations=0; ctrl=in=out=nullptr; halted=flushed=closed=false; clears=0; packets.clear();
+    host.enable_station_idle(); assert(host.start()==ESP_OK && allocations==3);
+    event(true); host.step(t); finish_control(); host.step(++t);
+    assert(ctrl && in); finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); host.step(++t);
+    drain(); assert(host.ffb_state()==0 && transport.connected());
+  }
+  void drain() { Transport::HidEvent e{}; while(transport.hid_pop_event(e)) {} }
+  void advance(std::uint32_t dt) { t+=dt; host.step(t); drain(); }
+  void report(int raw=33007,int pedal=255) {
+    finish_input(raw,pedal); host.step(t); drain();
+  }
+  void ready() {
+    assert(host.ffb_request(kFfbBenchPrepare));
+    advance(1); assert_packet(0x13); finish_out();
+    advance(1); assert_packet(0xf5); finish_out();
+    assert(host.ffb_state()==2);
+  }
+  void stop_end(unsigned state=0) {
+    advance(1); assert_packet(0x13); finish_out();
+    advance(1); assert_packet(0xf5); finish_out();
+    assert(host.ffb_state()==state);
+  }
+};
+}
+esp_err_t usb_host_client_register(const usb_host_client_config_t* c,usb_host_client_handle_t* h) { client=*c; *h=&client; return ESP_OK; }
+esp_err_t usb_host_client_handle_events(usb_host_client_handle_t,int) { return ESP_OK; }
+esp_err_t usb_host_device_open(usb_host_client_handle_t,std::uint8_t,usb_device_handle_t* d) { *d=&descriptor; return ESP_OK; }
+esp_err_t usb_host_get_device_descriptor(usb_device_handle_t,const usb_device_desc_t** d) { *d=&descriptor; return ESP_OK; }
+esp_err_t usb_host_get_active_config_descriptor(usb_device_handle_t,const usb_config_desc_t** d) { *d=reinterpret_cast<const usb_config_desc_t*>(config); return ESP_OK; }
+esp_err_t usb_host_device_close(usb_host_client_handle_t,usb_device_handle_t) { assert(!ctrl && !in && !out); closed=true; return ESP_OK; }
+esp_err_t usb_host_interface_claim(usb_host_client_handle_t,usb_device_handle_t,std::uint8_t n,std::uint8_t a) { assert(n==0 && a==0); return ESP_OK; }
+esp_err_t usb_host_interface_release(usb_host_client_handle_t,usb_device_handle_t,std::uint8_t) { assert(!ctrl && !in && !out); return ESP_OK; }
+esp_err_t usb_host_transfer_alloc(std::size_t n,int,usb_transfer_t** t) {
+  assert(allocations<3); const auto i=allocations++; *t=&transfers[i]; **t={};
+  (*t)->data_buffer=buffers[i]; (*t)->data_buffer_size=n; return ESP_OK;
+}
+esp_err_t usb_host_transfer_submit_control(usb_host_client_handle_t,usb_transfer_t* t) {
+  assert(!ctrl && t==&transfers[0] && t->bEndpointAddress==0); ctrl=t; return ESP_OK;
+}
+esp_err_t usb_host_transfer_submit(usb_transfer_t* t) {
+  if (t->bEndpointAddress==0x81) { assert(!in && t==&transfers[1]); in=t; }
+  else {
+    assert(!out && !halted && t==&transfers[2] && t->bEndpointAddress==1 && t->num_bytes==7);
+    out=t; Payload p{}; std::copy_n(t->data_buffer,7,p.begin()); packets.push_back(p);
+  }
+  return ESP_OK;
+}
+esp_err_t usb_host_endpoint_halt(usb_device_handle_t,std::uint8_t e) { if(e==1) halted=true; return ESP_OK; }
+esp_err_t usb_host_endpoint_flush(usb_device_handle_t,std::uint8_t e) {
+  if(e==1) { if(!halted) return 1; flushed=true; }
+  return ESP_OK;
+}
+esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
+  assert(e==1 && halted && flushed && !out); halted=flushed=false; ++clears; return ESP_OK;
+}
+
+int main() {
+  // STOP seul, verrouillage sans préparation, plafond, aucun conflit EP0/OUT.
+  {
+    Fixture f;
+    assert(!f.host.ffb_request(1)); assert(!f.host.ffb_request(7));
+    assert(f.host.ffb_request(0)); f.stop_end();
+    f.ready(); assert(f.host.request_get_report());
+    assert(f.host.ffb_request(6)); assert_packet(0x11,6);
+    assert(ctrl && out && ctrl!=out);
+    const auto force=packets.back(); finish_control(); assert(std::equal(force.begin(),force.end(),out->data_buffer));
+    finish_out(); assert(f.host.ffb_state()==3 && !f.host.ffb_request(1));
+    f.advance(100); assert(ctrl); finish_control(); f.report();
+    f.advance(100); assert(ctrl); finish_control(); f.report();
+    f.advance(49); assert(f.host.ffb_state()==3 && !out);
+    f.advance(1); assert(f.host.ffb_state()==1 && out); assert_packet(0x13);
+    finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==0 && !f.host.ffb_request(-1));
+    f.ready(); assert(!f.host.ffb_request(-7)); assert(f.host.ffb_request(-6)); assert_packet(0x11,-6);
+    // STOP pendant un transfert de force : son ACK ne valide pas STOP.
+    assert(f.host.ffb_request(0)); finish_out(); f.stop_end();
+  }
+  // Recentrage : ramping, inversion par zéro, arrêt pédale, pas de réactivation.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(kFfbBenchCenterPositive));
+    f.advance(20); assert(!out); // centre, aucun couple
+    f.report(28007); f.advance(20); assert_packet(0x11,1); finish_out();
+    f.advance(20); assert_packet(0x11,2); finish_out();
+    f.report(38007); f.advance(20); assert_packet(0x13); finish_out();
+    f.advance(20); assert_packet(0x11,-1); finish_out();
+    f.report(38007,200); assert_packet(0x13); finish_out();
+    f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==0);
+  }
+  // Polarité inverse et expiration de la lease fixe, même rapport toujours frais.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(kFfbBenchCenterNegative));
+    f.report(28007); f.advance(20); assert_packet(0x11,-1); finish_out();
+    for (unsigned i=1;i<150;++i) {
+      f.report(33007); f.advance(20);
+      if (out) finish_out();
+    }
+    assert(f.host.ffb_state()==1); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==0);
+  }
+  // Perte fraîcheur -> STOP et faute mémorisée, y compris compteur wrap.
+  {
+    Fixture f(UINT32_MAX-40); f.ready(); assert(f.host.ffb_request(1)); finish_out();
+    f.advance(100); assert(ctrl);
+    f.advance(100); assert_packet(0x13); finish_out(); f.advance(1); finish_out();
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kFfbBenchPrepare));
+  }
+  // Timeout OUT : annuler/drainer, récupérer endpoint puis STOP sans autoriser de force.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1));
+    f.advance(100); assert(f.host.ffb_state()==4 && out && !halted);
+    f.advance(20); assert(out && halted && flushed);
+    finish_out(USB_TRANSFER_STATUS_ERROR); f.advance(20); assert(clears==1);
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kFfbBenchPrepare));
+  }
+  // READY expire sans force; pédales et fenêtre de position bloquent un nouveau départ.
+  {
+    Fixture f; f.ready();
+    for (unsigned i=0;i<100;++i) { f.report(); f.advance(100); if(ctrl) finish_control(); }
+    assert(f.host.ffb_state()==0 && !f.host.ffb_request(1));
+    f.report(33007,249); assert(!f.host.ffb_request(kFfbBenchPrepare));
+    f.report(33007); f.ready(); f.report(37000);
+    assert(!f.host.ffb_request(1) && !out);
+    f.report(33007); assert(f.host.ffb_request(1)); finish_out();
+    f.report(40000); assert_packet(0x13); finish_out(); f.advance(1); finish_out();
+    assert(f.host.ffb_state()==0);
+  }
+  // Erreur IN en plein effet : tentative de STOP avant libération du device.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1)); finish_out();
+    finish_input(33007,255,USB_TRANSFER_STATUS_ERROR);
+    f.advance(1); assert(!closed && f.host.ffb_state()==4); assert_packet(0x13);
+    finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    f.advance(1); assert(closed && f.host.ffb_state()==4);
+  }
+  // Callback incomplet = défaut verrouillé, récupération et STOP.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1)); finish_out(USB_TRANSFER_STATUS_COMPLETED,6);
+    f.advance(20); assert(f.host.ffb_state()==4 && clears==1);
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==4);
+  }
+  // Retrait pendant OUT : aucun nouveau paquet, fermeture seulement après callbacks.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(-1)); const auto count=packets.size();
+    event(false); f.advance(1); assert(!closed);
+    finish_out(USB_TRANSFER_STATUS_NO_DEVICE); finish_input(33007,255,USB_TRANSFER_STATUS_NO_DEVICE);
+    f.advance(1); assert(closed && packets.size()==count && f.host.ffb_state()==4);
+  }
+}

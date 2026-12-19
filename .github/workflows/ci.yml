@@ -14,6 +14,9 @@ jobs:
         include:
           - firmware: station-s3
             target: esp32s3
+          - firmware: station-s3-ffb
+            project: station-s3
+            target: esp32s3
           - firmware: diag-g29
             target: esp32s3
           - firmware: car
@@ -39,7 +42,9 @@ jobs:
           set -o pipefail
           . /opt/esp/idf/export.sh
           out="$GITHUB_WORKSPACE/build/${{ matrix.firmware }}"
-          idf.py -C firmware/${{ matrix.project || matrix.firmware }} -B "$out" -D IDF_TARGET=${{ matrix.target }} build 2>&1 | tee firmware-build.log
+          args=()
+          if [[ "${{ matrix.firmware }}" == "station-s3-ffb" ]]; then args+=(-D RC_FFB_PREFLIGHT=ON); fi
+          idf.py -C firmware/${{ matrix.project || matrix.firmware }} -B "$out" -D IDF_TARGET=${{ matrix.target }} "${args[@]}" build 2>&1 | tee firmware-build.log
           case '${{ matrix.firmware }}' in
             car|car-imu-bench) python tests/native/imu/check_car_elf.py '${{ matrix.firmware }}' "$out"/*.elf | tee -a firmware-build.log ;;
           esac

@@ -1,6 +1,8 @@
 #include "usb_idf_host.hpp"
 #include <cstring>
 #include <cstdio>
+#include <algorithm>
+#include <cstdlib>
 
 namespace rc::usb {
 
@@ -16,6 +18,11 @@ esp_err_t IdfHost::start() {
   if (e!=ESP_OK) return e;
   e=usb_host_transfer_alloc(kReportBytes,0,&input_);
   if (e!=ESP_OK) return e;
+#ifdef RC_FFB_PREFLIGHT
+  e=usb_host_transfer_alloc(64,0,&ffb_out_);
+  if (e!=ESP_OK) return e;
+  ffb_out_->context=this; ffb_out_->callback=completed;
+#endif
   control_->context=input_->context=this;
   control_->callback=input_->callback=completed;
   usb_host_client_config_t config{};
@@ -32,8 +39,11 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
   } else if (e->event==USB_HOST_CLIENT_EVENT_DEV_GONE && e->dev_gone.dev_hdl==h.device_) {
     // Marquer si on attendait une réénumération (bascule en cours)
     const bool was_waiting_reconnect = (h.switch_state_==ModeSwitchState::WaitReconnect);
+    h.device_gone_=true;
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
-    if (h.ffb_state_!=0) { h.ffb_state_=4; h.ffb_prepare_pending_=false; }
+    if (h.ffb_state_!=0) h.ffb_stop(true);
+    h.ffb_stop_pending_=false; // aucun OUT possible après retrait physique
+    h.ffb_recover_=false;
     // Si on attendait la réénumération C24F, ne pas annuler ; pending_address_ sera re-rempli.
     // IMPORTANT: On ne remet PAS switch_attempts_ à zéro ici — la reconnexion physique
     // sera détectée par un nouvel événement NEW_DEV avec un epoch USB incrémenté.
@@ -44,7 +54,7 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
 
 void IdfHost::fail(Error e) {
   transport_.fail(e); closing_=true; reading_=false;
-  if (ffb_state_!=0) { ffb_state_=4; ffb_prepare_pending_=false; }
+  if (ffb_state_!=0) ffb_stop(true); // tenter STOP avant drainage si le device existe encore
   if (switch_state_==ModeSwitchState::Cmd1Pending ||
       switch_state_==ModeSwitchState::Cmd2Pending ||
       switch_state_==ModeSwitchState::Delay)
@@ -158,69 +168,169 @@ bool IdfHost::request_get_report() {
   return true;
 }
 
+// Le profil de banc ne peut agir que sur le G29 6401 identifié et réclamé.
+bool IdfHost::ffb_target() const {
+  return ffb_out_ && device_ && claimed_ && !device_gone_ &&
+      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
+      interface_.number==0 && interface_.has_out && interface_.out_endpoint==1 &&
+      interface_.out_packet_bytes==64;
+}
 bool IdfHost::ffb_healthy() const {
   const auto& r=transport_.latest();
   return station_idle_ && reading_ && !closing_ && transport_.connected() &&
-      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
-      interface_.number==0 && interface_.has_out && interface_.out_endpoint==1 &&
-      interface_.out_packet_bytes==64 && transport_.hid_dropped()==0 &&
+      ffb_target() && transport_.hid_dropped()==0 &&
       r.valid && r.size==12 && r.epoch==transfer_epoch_ &&
+      (r.bytes[0]&15)<=8 && (r.bytes[3]&0xe0)==0 &&
       std::uint32_t(now_-r.local_ms)<200;
 }
-bool IdfHost::ffb_submit(const std::uint8_t* payload) {
-  if (!device_ || !claimed_ || closing_ || ctrl_pending_ || !interface_.has_out) return false;
-  std::memcpy(control_->data_buffer,payload,7);
-  control_->device_handle=device_; control_->bEndpointAddress=interface_.out_endpoint;
-  control_->num_bytes=7; control_->timeout_ms=100;
-  if (usb_host_transfer_submit(control_)!=ESP_OK) { ++ffb_errors_; return false; }
-  ctrl_pending_=ffb_pending_=true; ffb_tx_started_=now_;
+bool IdfHost::ffb_motion_safe() const {
+  if (!ffb_healthy()) return false;
+  const auto& r=transport_.latest();
+  const int raw=int(r.bytes[4])|(int(r.bytes[5])<<8);
+  // Fenêtre conservatrice autour du centre mesuré (33007).
+  // Toute pédale pressée ou sortie de fenêtre arrête l'essai.
+  return raw>=27007 && raw<=39007 &&
+      r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
+}
+bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
+  if (!ffb_target() || ffb_pending_ || (!stop_sequence && closing_)) return false;
+  std::memcpy(ffb_out_->data_buffer,payload,7);
+  ffb_out_->device_handle=device_; ffb_out_->bEndpointAddress=interface_.out_endpoint;
+  ffb_out_->num_bytes=7; ffb_out_->timeout_ms=100;
+  if (usb_host_transfer_submit(ffb_out_)!=ESP_OK) return false;
+  ffb_pending_=true; ffb_tx_stop_=stop_sequence; ffb_tx_started_=now_;
+  ffb_cancelled_=false;
   return true;
 }
+void IdfHost::ffb_stop(bool fault) {
+  ffb_prepare_pending_=false;
+  ffb_center_polarity_=0; ffb_level_=0;
+  if (fault || ffb_state_==4) ffb_state_=4;
+  else ffb_state_=1;
+  if (!ffb_stop_pending_) {
+    ffb_stage_=0; ffb_stop_failures_=0; ffb_retry_ms_=now_;
+  }
+  ffb_stop_pending_=ffb_target();
+}
+void IdfHost::ffb_fault() {
+  ++ffb_errors_;
+  ffb_stop(true);
+  ffb_stage_=0;
+  ffb_recover_=true;
+  ffb_retry_ms_=now_;
+}
+// API IDF de récupération : uniquement après faute, jamais pour la cadence normale.
+// Attendre le callback avant clear ; ne jamais réutiliser un transfert non drainé.
+bool IdfHost::ffb_out_recover() {
+#ifdef RC_FFB_PREFLIGHT
+  if (!ffb_target()) return false;
+  if (!ffb_cancelled_) {
+    // Une erreur de transfert peut avoir déjà arrêté l'endpoint.
+    if (usb_host_endpoint_flush(device_,interface_.out_endpoint)!=ESP_OK &&
+        (usb_host_endpoint_halt(device_,interface_.out_endpoint)!=ESP_OK ||
+         usb_host_endpoint_flush(device_,interface_.out_endpoint)!=ESP_OK)) return false;
+    ffb_cancelled_=true;
+  }
+  if (ffb_pending_) return false;
+  if (usb_host_endpoint_clear(device_,interface_.out_endpoint)!=ESP_OK) return false;
+  ffb_cancelled_=false;
+  ffb_recover_=false;
+  return true;
+#else
+  return false;
+#endif
+}
+
 bool IdfHost::ffb_request(int command) {
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;
 #else
+  if (!ffb_bench_command_valid(command) || !ffb_target()) return false;
   if (command==0) {
-    ffb_prepare_pending_=false; ffb_stop_pending_=true; if (ffb_state_!=4) ffb_state_=1; ffb_stage_=0;
+    ffb_stop(false);
     return true;
   }
-  if (!ffb_healthy() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
-  if (command==2 && ffb_state_==0) {
-    ffb_prepare_pending_=true; ffb_stop_pending_=true; ffb_state_=1; ffb_stage_=0;
+  if (!ffb_motion_safe() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
+  if (command==kFfbBenchPrepare && ffb_state_==0) {
+    ffb_stop(false); ffb_prepare_pending_=true;
     return true;
   }
-  if ((command!=1 && command!=-1) || ffb_state_!=2 || ctrl_pending_ ||
+  if (command==kFfbBenchPrepare || ffb_state_!=2 ||
       std::uint32_t(now_-ffb_ready_ms_)>=10000) return false;
-  // Single-use preparation; only one protocol unit, no repeat or force queue.
   const auto& r=transport_.latest();
   const unsigned raw=unsigned(r.bytes[4])|(unsigned(r.bytes[5])<<8);
-  if (raw<30000 || raw>36000 || r.bytes[6]<250 || r.bytes[7]<250 || r.bytes[8]<250) return false;
+  if (raw<30000 || raw>36000) return false;
+  // Une seule autorisation, consommée par une impulsion ou une session de recentrage.
+  ffb_state_=3; ffb_started_=now_; ffb_last_update_=now_; ffb_level_=0;
+  if (command==kFfbBenchCenterPositive || command==kFfbBenchCenterNegative) {
+    // Sens validé explicitement par l'opérateur après les impulsions.
+    ffb_center_polarity_=command==kFfbBenchCenterPositive?1:-1;
+    return true;
+  }
+  ffb_center_polarity_=0;
   const std::uint8_t payload[]{0x11,8,static_cast<std::uint8_t>(128+command),128,0,0,0};
-  if (!ffb_submit(payload)) { ffb_state_=4; ffb_stop_pending_=true; return false; }
-  ffb_state_=3; ffb_started_=now_; return true;
+  if (!ffb_submit(payload)) { ffb_fault(); return false; }
+  ffb_level_=command;
+  return true;
 #endif
 }
 void IdfHost::ffb_tick() {
-  if (ffb_pending_ && ffb_state_!=4 && std::uint32_t(now_-ffb_tx_started_)>=100) {
-    ++ffb_errors_; ffb_state_=4; ffb_prepare_pending_=false; ffb_stop_pending_=true;
-  }
-  if (ffb_state_==3 && (!ffb_healthy() || std::uint32_t(now_-ffb_started_)>=250)) {
-    ffb_state_=1; ffb_stop_pending_=true; ffb_stage_=0;
+#ifdef RC_FFB_PREFLIGHT
+  if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=100) ffb_fault();
+  if (ffb_state_==3 && (!ffb_motion_safe() ||
+      std::uint32_t(now_-ffb_started_) >= (ffb_center_polarity_?3000u:250u))) {
+    // Défaut de santé = verrouillage ; fin de lease ou pédale = arrêt sans réactivation.
+    ffb_stop(!ffb_healthy());
   }
   if (ffb_state_==2 && (!ffb_healthy() || std::uint32_t(now_-ffb_ready_ms_)>=10000)) ffb_state_=0;
-  if (ffb_prepare_pending_ && !ffb_healthy()) ffb_prepare_pending_=false;
-  if (ffb_stop_pending_ && !ctrl_pending_ && !closing_ && transport_.connected() &&
-      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
-      interface_.number==0 && interface_.out_endpoint==1) {
+  if (ffb_prepare_pending_ && !ffb_motion_safe()) ffb_prepare_pending_=false;
+
+  if (ffb_stop_pending_) {
+    if (!ffb_target()) { ffb_stop_pending_=false; return; }
+    if (ffb_recover_) {
+      if (ffb_pending_ && ffb_cancelled_) return; // callback encore en vol
+      if (std::uint32_t(now_-ffb_retry_ms_)<20) return;
+      ffb_retry_ms_=now_;
+      if (!ffb_out_recover()) {
+        if (!ffb_pending_ && ++ffb_stop_failures_>=3) ffb_stop_pending_=false;
+        return;
+      }
+    }
+    if (ffb_pending_) return;
+    if (ffb_stop_failures_>=3) { ffb_stop_pending_=false; return; }
     const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
     const std::uint8_t off[]{0xf5,0,0,0,0,0,0};
-    if (!ffb_submit(ffb_stage_==0?stop:off)) { ffb_state_=4; ffb_prepare_pending_=false; }
+    if (!ffb_submit(ffb_stage_==0?stop:off,true)) {
+      ++ffb_stop_failures_; ffb_fault();
+    }
+    return;
   }
+  // Aucun FIFO de forces : recalculer la dernière position au moment d'envoyer.
+  if (ffb_state_!=3 || !ffb_center_polarity_ || ffb_pending_ ||
+      std::uint32_t(now_-ffb_last_update_)<20) return;
+  ffb_last_update_=now_;
+  const auto& r=transport_.latest();
+  const int error=33007-(int(r.bytes[4])|(int(r.bytes[5])<<8));
+  const int magnitude=std::min(kFfbBenchMaxLevel,std::max(0,(std::abs(error)-400)/800));
+  const int target=(error<0?-1:1)*ffb_center_polarity_*magnitude;
+  // Baisse immédiate, inversion via zéro et montée d'une unité par tick.
+  int level=target;
+  if (ffb_level_*target<0) level=0;
+  else if (std::abs(target)>std::abs(ffb_level_))
+    level=ffb_level_+(target>0?1:-1);
+  if (level==ffb_level_) return;
+  const std::uint8_t force[]{0x11,8,static_cast<std::uint8_t>(128+level),128,0,0,0};
+  const std::uint8_t zero[]{0x13,0,0,0,0,0,0};
+  if (!ffb_submit(level?force:zero)) { ffb_fault(); return; }
+  ffb_level_=level;
+#endif
 }
 
 void IdfHost::open(std::uint8_t address) {
   if (ffb_state_!=4) ffb_state_=0;
-  ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false; ffb_stage_=0;
+  ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false;
+  ffb_recover_=ffb_cancelled_=ffb_tx_stop_=device_gone_=false;
+  ffb_stage_=ffb_stop_failures_=0; ffb_center_polarity_=ffb_level_=0;
   idle_auto_attempted_=false;
   get_attempted_=false; interrupt_generation_=0;
   idle_result_=get_report_result_=0;
@@ -328,27 +438,32 @@ void IdfHost::open(std::uint8_t address) {
 
 void IdfHost::completed(usb_transfer_t* t) {
   auto& h=*static_cast<IdfHost*>(t->context);
-  const bool control=(t==h.control_);
-  if (control) h.ctrl_pending_=false; else h.input_pending_=false;
-  if (control && h.ffb_pending_) {
+  if (t==h.ffb_out_) {
+    const bool late=h.ffb_recover_ || std::uint32_t(h.now_-h.ffb_tx_started_)>=100;
     h.ffb_pending_=false;
-    if (h.closing_ || t->status!=USB_TRANSFER_STATUS_COMPLETED || t->actual_num_bytes!=7) {
-      ++h.ffb_errors_; h.ffb_state_=4; h.ffb_prepare_pending_=false;
-      h.ffb_stop_pending_=true; h.ffb_stage_=0; return;
+    if (h.device_gone_) return;
+    if (late || t->status!=USB_TRANSFER_STATUS_COMPLETED || t->actual_num_bytes!=7) {
+      if (h.ffb_tx_stop_) ++h.ffb_stop_failures_;
+      if (!h.ffb_recover_) h.ffb_fault();
+      else h.ffb_stage_=0;
+      return;
     }
     ++h.ffb_completed_;
-    // Inspect completed payload: a force completion cannot acknowledge STOP.
-    if (h.ffb_stop_pending_ && t->data_buffer[0]==0x13) h.ffb_stage_=1;
-    else if (h.ffb_stop_pending_ && t->data_buffer[0]==0xf5) {
-      h.ffb_stop_pending_=false; h.ffb_stage_=0;
-      if (h.ffb_state_!=4) {
-        h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_healthy()?2:0;
-        h.ffb_ready_ms_=h.now_;
+    if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
+      if (h.ffb_stage_==0 && t->data_buffer[0]==0x13) h.ffb_stage_=1;
+      else if (h.ffb_stage_==1 && t->data_buffer[0]==0xf5) {
+        h.ffb_stop_pending_=false; h.ffb_stage_=0;
+        if (h.ffb_state_!=4) {
+          h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_motion_safe()?2:0;
+          h.ffb_ready_ms_=h.now_;
+        }
+        h.ffb_prepare_pending_=false;
       }
-      h.ffb_prepare_pending_=false;
     }
     return;
   }
+  const bool control=(t==h.control_);
+  if (control) h.ctrl_pending_=false; else h.input_pending_=false;
   if (control && h.hid_control_!=HidControl::None) {
     const auto kind=h.hid_control_;
     h.hid_control_=HidControl::None;
@@ -411,6 +526,7 @@ void IdfHost::completed(usb_transfer_t* t) {
                                          static_cast<std::size_t>(t->actual_num_bytes),h.now_);
     if (error!=Error::None) {
       if (h.transport_.connected()) h.fail(error);
+      else if (h.ffb_state_!=0) h.ffb_stop(true);
       h.closing_=true; h.reading_=false;
     }
   }
@@ -422,7 +538,7 @@ void IdfHost::close_if_drained() {
     if (usb_host_endpoint_halt(device_,interface_.endpoint)==ESP_OK &&
         usb_host_endpoint_flush(device_,interface_.endpoint)==ESP_OK) flushed_=true;
   }
-  if (ctrl_pending_ || input_pending_) return;
+  if (ctrl_pending_ || input_pending_ || ffb_pending_ || ffb_stop_pending_) return;
   if (claimed_) {
     if (usb_host_interface_release(client_,device_,interface_.number)!=ESP_OK) return;
     claimed_=false;
@@ -434,7 +550,7 @@ void IdfHost::close_if_drained() {
 void IdfHost::step(std::uint32_t now) {
   now_=now;
   // Timeout GET_DESCRIPTOR natif (1 s).
-  if (ctrl_pending_ && !closing_ && !ffb_pending_ && hid_control_==HidControl::None &&
+  if (ctrl_pending_ && !closing_ && hid_control_==HidControl::None &&
       !interface_.compat_mode &&  // pas un SET_REPORT de bascule en cours
       switch_state_!=ModeSwitchState::Cmd1Pending &&
       switch_state_!=ModeSwitchState::Cmd2Pending &&
@@ -483,7 +599,7 @@ void IdfHost::step(std::uint32_t now) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
   }
-  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ && !ffb_stop_pending_ && ffb_state_!=3 &&
+  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
       transport_.latest().valid &&

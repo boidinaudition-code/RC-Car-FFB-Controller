@@ -7,7 +7,7 @@ set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../components/board_profi
                          "${CMAKE_CURRENT_LIST_DIR}/../../components/station_core")
 
 set(EXCLUDE_COMPONENTS usb_ffb_writer)
-option(RC_FFB_PREFLIGHT "Build isolated FFB protocol preflight (no USB output)" OFF)
+option(RC_FFB_PREFLIGHT "Build isolated FFB bench qualification (bounded USB output)" OFF)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(station-s3)
