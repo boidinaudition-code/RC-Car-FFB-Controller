@@ -28,6 +28,11 @@ class IdfHost {
   bool try_auto_mode_switch();
   bool request_set_idle(std::uint8_t duration_units);
   bool request_get_report();
+  // Explicit bench-only request, serviced by USB task.
+  bool ffb_request(int command);
+  unsigned ffb_state() const { return ffb_state_; }
+  unsigned ffb_completed() const { return ffb_completed_; }
+  unsigned ffb_errors() const { return ffb_errors_; }
   void enable_station_idle() { station_idle_=true; }
   unsigned get_accepted() const { return get_accepted_; }
   unsigned get_superseded() const { return get_superseded_; }
@@ -46,6 +51,14 @@ class IdfHost {
   // Envoi d'une commande de bascule via SET_REPORT (EP0) ou OUT endpoint.
   bool submit_switch_cmd(const std::uint8_t* payload, std::size_t len);
 
+  bool ffb_submit(const std::uint8_t* payload);
+  bool ffb_healthy() const;
+  void ffb_tick();
+  // 0 locked, 1 stopping, 2 ready, 3 pulse, 4 fault.
+  unsigned ffb_state_{}, ffb_completed_{}, ffb_errors_{};
+  bool ffb_pending_{}, ffb_stop_pending_{}, ffb_prepare_pending_{};
+  unsigned ffb_stage_{};
+  std::uint32_t ffb_started_{}, ffb_tx_started_{}, ffb_ready_ms_{};
   Transport& transport_;
   usb_host_client_handle_t client_{};
   usb_device_handle_t device_{};
