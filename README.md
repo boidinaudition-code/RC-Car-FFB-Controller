@@ -4,6 +4,13 @@ Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un L
 
 **Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.6 GM3 (prototype sur platine V0.4) + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
 
+## Firmware intégré `station-s3` V1 (banc isolé) — 19/12/2026
+
+- **Intégration banc** : `firmware/station-s3` réunit le pilote USB Host partagé (`components/usb_transport`, mutualisé avec `firmware/diag-g29` qui reste indépendant), le décodeur HID (`components/g29_input`), le cœur métier/sécurité (`components/station_core`), la navigation CYD par D-pad, les paramètres en RAM et la liaison UART v5 (`GPIO17 TX / GPIO18 RX`, 115200 bauds) vers `firmware/dashboard-cyd`.
+- **Sécurité de banc** : `ARM`/`ARM_PENDING`, FFB actif, ESP-NOW, commandes ESC/servo/actionneurs et persistance NVS des paramètres non qualifiés sont strictement interdits par le code et vérifiés par tests natifs (`station_core_test`).
+- **Correctif esthétique CYD** : `components/cyd_ui/src/render.cpp` remplace les indicateurs réduits des pages restreintes par des carrés creux 6×6 (`stroke_rect`).
+- **Procédures, commandes PowerShell et protocole d'essais** : voir [docs/station-s3-v1.md](docs/station-s3-v1.md).
+
 ## Migration G29 — décision du 18/12/2026
 
 Le G29 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, les anciens mappings et la CAO V0.7 sont historiques et non qualifiés pour le G29. Aucun ARM ni FFB actif avant qualification G29. Architecture radio et CYD inchangée.
