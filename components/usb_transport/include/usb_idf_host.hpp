@@ -26,6 +26,13 @@ class IdfHost {
   // Retourne false si les pré-conditions ne sont pas satisfaites.
   bool start_mode_switch();
   bool try_auto_mode_switch();
+  bool request_set_idle(std::uint8_t duration_units);
+  bool request_get_report();
+  void enable_station_idle() { station_idle_=true; }
+  unsigned idle_result() const { return idle_result_; }
+  unsigned get_report_result() const { return get_report_result_; }
+  unsigned idle_attempts() const { return idle_attempts_; }
+  unsigned get_report_attempts() const { return get_report_attempts_; }
 
  private:
   static void event(const usb_host_client_event_msg_t*,void*);
@@ -46,6 +53,12 @@ class IdfHost {
   std::uint16_t observed_vid_{}, observed_pid_{}, observed_bcd_device_{};
   bool claimed_{}, ctrl_pending_{}, input_pending_{}, reading_{}, closing_{}, flushed_{};
   bool retired_{};
+  bool station_idle_{}, idle_auto_attempted_{};
+  enum class HidControl { None, SetIdle, GetReport };
+  HidControl hid_control_{HidControl::None};
+  std::uint32_t hid_control_started_{};
+  unsigned idle_result_{}, get_report_result_{}, idle_attempts_{}, get_report_attempts_{};
+  unsigned ep0_mps_{64};
   bool expected_reconnect_{};  // true si on attend une réénumération C24F après bascule
 
   // État de la bascule de mode.
