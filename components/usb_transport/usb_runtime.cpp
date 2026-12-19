@@ -210,6 +210,10 @@ void service_client_task(void*) {
     // STOP déjà reçu : révoquer avant de pomper les événements/actualiser l'effet.
     if (svc_ffb_request==0) {
       svc_ffb_request=kFfbBenchNoRequest;
+#ifdef RC_G29_WATCHDOG
+      if (!host.wd_trace.cycles && std::strcmp(svc_snapshot.wd_trace.result,"queued")==0)
+        host.wd_trace.result="cancelled";
+#endif
       host.ffb_request(0);
     }
     if (library_failed.exchange(false)) host.abort();
@@ -241,8 +245,14 @@ void service_client_task(void*) {
 
     if (svc_ffb_request!=kFfbBenchNoRequest) {
       const int cmd=svc_ffb_request; svc_ffb_request=kFfbBenchNoRequest;
-      if (cmd==0 || (svc_ffb_epoch==transport.epoch() && std::uint32_t(now-svc_ffb_ms)<100))
+      if (cmd==0 || (svc_ffb_epoch==transport.epoch() && std::uint32_t(now-svc_ffb_ms)<100)) {
         host.ffb_request(cmd,svc_spring);
+      }
+#ifdef RC_G29_WATCHDOG
+      else if (!host.wd_trace.cycles) {
+        host.wd_trace.result=svc_ffb_epoch!=transport.epoch()?"epoch_changed":"queue_timeout";
+      }
+#endif
     }
     const int idle=svc_idle_req.exchange(-1);
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
@@ -361,6 +371,9 @@ bool UsbRuntimeService::request_ffb_bench(int command, BenchSpring spring) {
   if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
   const bool ok=ffb_bench_command_valid(command) &&
       (svc_ffb_request==kFfbBenchNoRequest || command==0);
+#ifdef RC_G29_WATCHDOG
+  if (ok && command && !svc_snapshot.wd_trace.cycles) svc_snapshot.wd_trace.result="queued";
+#endif
   if (ok) { svc_spring=spring; svc_ffb_request=command; svc_ffb_epoch=svc_snapshot.usb_epoch; svc_ffb_ms=now_ms(); }
   xSemaphoreGive(svc_mutex);
   return ok;

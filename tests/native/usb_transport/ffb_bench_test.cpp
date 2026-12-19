@@ -185,6 +185,16 @@ int main() {
     for (int cmd:{1,-1,kWdLong,kWdShort,kFfbBenchPrepare,kFfbBenchCenterPositive,kFfbBenchCenterNegative})
       assert(!f.host.ffb_request(cmd));
     f.report(31122,200); assert(!f.host.ffb_request(kWdRefresh));
+    assert(std::strcmp(f.host.wd_trace.result,"pedal_not_released")==0);
+    f.report(42000); assert(!f.host.ffb_request(kWdRefresh500));
+    assert(std::strcmp(f.host.wd_trace.result,"wheel_off_center")==0);
+    finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    f.advance(1); assert(!f.host.ffb_request(kWdRefresh));
+    assert(std::strcmp(f.host.wd_trace.result,"button_held")==0);
+    f.report(); f.advance(200); assert(!f.host.ffb_request(kWdRefresh500));
+    assert(std::strcmp(f.host.wd_trace.result,"stale_report")==0);
+    assert(!out && !f.host.wd_trace.cycles);
+    if(ctrl) finish_control();
     f.report(); assert(f.host.ffb_request(kWdRefresh500));
     f.advance(1); finish_out(); f.advance(1); assert_packet(0x0a,250); finish_out();
     for (int i=0;i<10;++i) { f.report(); f.advance(50); assert_packet(0x13); finish_out(); }

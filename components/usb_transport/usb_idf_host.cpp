@@ -304,17 +304,38 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;
 #else
+#ifdef RC_G29_WATCHDOG
+  const auto reject=[this](const char* reason) {
+    if (!wd_trace.cycles) wd_trace.result=reason;
+    return false;
+  };
+  if (!ffb_bench_command_valid(command)) return reject("invalid_command");
+  if (!ffb_target()) return reject("target_unavailable");
+#else
   if (!ffb_bench_command_valid(command) || !ffb_target()) return false;
+#endif
   if (command==0) {
     ffb_stop(false);
     return true;
   }
 #ifdef RC_G29_WATCHDOG
-  if (wd_!=Wd::Idle || ffb_state_ || !stop_sequence_ || !ffb_healthy() ||
-      ffb_pending_ || ffb_stop_pending_ || wd_trace.cycles) return false;
-  if (ffb_button_held_) return false;
+  if (wd_trace.cycles) return false; // preserve the first trial
+  if (wd_!=Wd::Idle || ffb_state_ || ffb_pending_ || ffb_stop_pending_) return reject("usb_busy");
+  if (!stop_sequence_) return reject("stop_unconfirmed");
+  if (!ffb_healthy()) {
+    if (transport_.hid_dropped()) return reject("hid_dropped");
+    const auto& report=transport_.latest();
+    if (!report.valid || report.size!=12 || report.epoch!=transfer_epoch_) return reject("invalid_report");
+    if (std::uint32_t(now_-report.local_ms)>=200) return reject("stale_report");
+    return reject("usb_unhealthy");
+  }
+  if (ffb_button_held_) return reject("button_held");
 #ifdef RC_G29_WD24
-  if (!ffb_motion_safe()) return false;
+  if (!ffb_motion_safe()) {
+    const auto& bytes=transport_.latest().bytes;
+    if (bytes[6]<250 || bytes[7]<250 || bytes[8]<250) return reject("pedal_not_released");
+    return reject("wheel_off_center");
+  }
 #endif
   wd_trace={"running",command==kWdShort?50u:100u,unsigned(transfer_epoch_),0,false,false,false};
 #ifdef RC_G29_WD24
