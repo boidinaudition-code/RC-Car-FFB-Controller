@@ -377,6 +377,12 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
   }
 }
 
+bool StationApp::enable_steering_display() {
+  if (!steering_identity_ok_ || !qual_.report_fresh) return false;
+  steering_display_enabled_=true;
+  return true;
+}
+
 void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap) {
   const bool native_ready =
       (usb_snap.state == rc::usb::UsbHostState::NativeReady) && usb_snap.interface_claimed;
@@ -387,6 +393,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
   if (usb_snap.usb_epoch != last_usb_epoch_) {
     const bool is_epoch_change = (last_usb_epoch_ != 0);
     if (is_epoch_change) ++stats_.usb_epoch_changes;
+    disable_steering_display();
     last_usb_epoch_ = usb_snap.usb_epoch;
     last_report_seq_ = 0;
     last_report_local_ms_ = 0;
@@ -452,8 +459,13 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
 
   // Validité des pédales : mapping confirmé ET rapport frais
   qual_.pedals_qualified = native_ready && decoded_.valid && pedal_map_.confirmed && qual_.report_fresh;
-  // Direction explicitement non qualifiée sans 24V
-  qual_.steering_qualified = false;
+  // Display only, explicit operator confirmation of powered/calibrated wheel.
+  steering_identity_ok_ = native_ready && usb_snap.device.vid==0x046d &&
+      usb_snap.device.pid==0xc24f && usb_snap.device.bcd_device==0x6401 &&
+      usb_snap.device.has_interface_0;
+  if (!steering_identity_ok_ || hid_loss) disable_steering_display();
+  qual_.steering_qualified = steering_display_enabled_ && qual_.report_fresh &&
+      qual_.pedals_qualified;
   // Boutons qualifiés : mapping configuré ET rapport frais
   qual_.buttons_qualified =
       (button_map_.validate_bit < 25) && (button_map_.cancel_bit < 25) &&
@@ -470,6 +482,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     if (!valid) {
       qual_.usb_native_ready = false;
       qual_.report_fresh = qual_.pedals_qualified = qual_.buttons_qualified = false;
+      disable_steering_display();
       decoded_ = DecodedInput{};
       last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, false, 8, 0);
       handle_navigation(last_btn_events_);
@@ -556,7 +569,9 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   s.accel_progress_pct = static_cast<std::uint8_t>(params_.get(ParamId::AccelProgressPct));
   s.ffb_preference = static_cast<std::uint8_t>(params_.get(ParamId::FfbPreference));
 
-  std::uint16_t flags = (1u << 6) | (1u << 10) | (1u << 11); // CONFIG_OK | BENCH | FFB_LOCKED
+  std::uint16_t flags = (1u << 6) | (1u << 11); // CONFIG_OK | FFB_LOCKED
+  // Existing CYD convention: BENCH hides unqualified steering. No arm authority.
+  if (!qual_.steering_qualified) flags |= (1u << 10);
   if (qual_.usb_native_ready) flags |= (1u << 0);            // USB_OK
   if (cyd_ok(now_ms)) flags |= (1u << 5);                    // CYD_OK
   if (params_.is_dirty()) flags |= (1u << 8);                // DIRTY
@@ -579,7 +594,12 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
     s.validity |= (1u << 1);  // INPUT_AXES
   }
 
-  s.steering = qual_.steering_qualified ? decoded_.raw_steering_le16 : 0;
+  // Physical full travel, signed permille, no driving expo or range applied.
+  constexpr std::int32_t center=33007;
+  const std::int32_t delta=static_cast<std::int32_t>(decoded_.raw_steering_le16)-center;
+  const std::int32_t span=delta<0 ? center : 65535-center;
+  const auto direction=std::abs(delta)<=400 ? 0 : delta*1000/span;
+  s.steering = qual_.steering_qualified ? static_cast<std::int16_t>(direction) : 0;
   s.accel = qual_.pedals_qualified ? channel_permille(pedal_map_.accel_channel) : 0;
   s.brake = qual_.pedals_qualified ? channel_permille(pedal_map_.brake_channel) : 0;
 
@@ -665,7 +685,7 @@ std::string StationApp::handle_console_command(const char* line,
   rc::usb::UsbRuntimeSnapshot usb_snap = usb_svc.snapshot();
 
   if (std::strcmp(line, "help") == 0) {
-    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>, hid_events, hid_pop, auto_switch, mapping, set_idle [ms], get_report, idle_status";
+    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>, hid_events, hid_pop, auto_switch, mapping, set_idle [ms], get_report, idle_status, steer_display_on, steer_display_off";
   }
   if (std::strcmp(line, "status") == 0 || std::strcmp(line, "diag") == 0 ||
       std::strcmp(line, "usb") == 0 || std::strcmp(line, "g29") == 0) {
@@ -760,6 +780,11 @@ std::string StationApp::handle_console_command(const char* line,
   }
   if (std::strcmp(line, "hid_pop") == 0) {
     return "{\"ok\":false,\"reason\":\"station_owns_fifo\"}";
+  }
+  if (std::strcmp(line,"steer_display_on")==0)
+    return enable_steering_display() ? "{\"ok\":true}" : "{\"ok\":false}";
+  if (std::strcmp(line,"steer_display_off")==0) {
+    disable_steering_display(); return "{\"ok\":true}";
   }
   if (std::strcmp(line,"idle_status")==0) {
     char buf[256];
