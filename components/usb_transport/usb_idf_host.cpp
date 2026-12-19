@@ -122,7 +122,7 @@ bool IdfHost::try_auto_mode_switch() {
 }
 
 bool IdfHost::request_set_idle(std::uint8_t duration_units) {
-  if (!reading_ || closing_ || ctrl_pending_ || !transport_.connected() ||
+  if (!reading_ || closing_ || ctrl_pending_ || ffb_stop_pending_ || ffb_state_==3 || !transport_.connected() ||
       interface_.compat_mode) return false;
   ++idle_attempts_;
   const std::uint8_t setup[]{0x21,0x0a,0,duration_units,interface_.number,0,0,0};
@@ -156,7 +156,68 @@ bool IdfHost::request_get_report() {
   return true;
 }
 
+bool IdfHost::ffb_healthy() const {
+  const auto& r=transport_.latest();
+  return station_idle_ && reading_ && !closing_ && transport_.connected() &&
+      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
+      interface_.number==0 && interface_.has_out && interface_.out_endpoint==1 &&
+      interface_.out_packet_bytes==64 && transport_.hid_dropped()==0 &&
+      r.valid && r.size==12 && r.epoch==transfer_epoch_ &&
+      std::uint32_t(now_-r.local_ms)<200;
+}
+bool IdfHost::ffb_submit(const std::uint8_t* payload) {
+  if (!device_ || !claimed_ || closing_ || ctrl_pending_ || !interface_.has_out) return false;
+  std::memcpy(control_->data_buffer,payload,7);
+  control_->device_handle=device_; control_->bEndpointAddress=interface_.out_endpoint;
+  control_->num_bytes=7; control_->timeout_ms=100;
+  if (usb_host_transfer_submit(control_)!=ESP_OK) { ++ffb_errors_; return false; }
+  ctrl_pending_=ffb_pending_=true; ffb_tx_started_=now_;
+  return true;
+}
+bool IdfHost::ffb_request(int command) {
+#ifndef RC_FFB_PREFLIGHT
+  (void)command; return false;
+#else
+  if (command==0) {
+    ffb_prepare_pending_=false; ffb_stop_pending_=true; ffb_state_=1; ffb_stage_=0;
+    return true;
+  }
+  if (!ffb_healthy() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
+  if (command==2 && ffb_state_==0) {
+    ffb_prepare_pending_=true; ffb_stop_pending_=true; ffb_state_=1; ffb_stage_=0;
+    return true;
+  }
+  if ((command!=1 && command!=-1) || ffb_state_!=2 || ctrl_pending_ ||
+      std::uint32_t(now_-ffb_ready_ms_)>=10000) return false;
+  // Single-use preparation; only one protocol unit, no repeat or force queue.
+  const auto& r=transport_.latest();
+  const unsigned raw=unsigned(r.bytes[4])|(unsigned(r.bytes[5])<<8);
+  if (raw<30000 || raw>36000 || r.bytes[6]<250 || r.bytes[7]<250 || r.bytes[8]<250) return false;
+  const std::uint8_t payload[]{0x11,8,static_cast<std::uint8_t>(128+command),128,0,0,0};
+  if (!ffb_submit(payload)) { ffb_state_=4; ffb_stop_pending_=true; return false; }
+  ffb_state_=3; ffb_started_=now_; return true;
+#endif
+}
+void IdfHost::ffb_tick() {
+  if (ffb_pending_ && std::uint32_t(now_-ffb_tx_started_)>=100) {
+    ++ffb_errors_; ffb_state_=4; ffb_prepare_pending_=false; ffb_stop_pending_=true;
+  }
+  if (ffb_state_==3 && (!ffb_healthy() || std::uint32_t(now_-ffb_started_)>=250)) {
+    ffb_state_=1; ffb_stop_pending_=true; ffb_stage_=0;
+  }
+  if (ffb_state_==2 && (!ffb_healthy() || std::uint32_t(now_-ffb_ready_ms_)>=10000)) ffb_state_=0;
+  if (ffb_prepare_pending_ && !ffb_healthy()) ffb_prepare_pending_=false;
+  if (ffb_stop_pending_ && !ctrl_pending_ && !closing_ && transport_.connected() &&
+      observed_vid_==0x046d && observed_pid_==0xc24f && observed_bcd_device_==0x6401 &&
+      interface_.number==0 && interface_.out_endpoint==1) {
+    const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
+    const std::uint8_t off[]{0xf5,0,0,0,0,0,0};
+    if (!ffb_submit(ffb_stage_==0?stop:off)) { ffb_state_=4; ffb_prepare_pending_=false; }
+  }
+}
+
 void IdfHost::open(std::uint8_t address) {
+  ffb_state_=0; ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false; ffb_stage_=0;
   idle_auto_attempted_=false;
   get_attempted_=false; interrupt_generation_=0;
   idle_result_=get_report_result_=0;
@@ -266,6 +327,25 @@ void IdfHost::completed(usb_transfer_t* t) {
   auto& h=*static_cast<IdfHost*>(t->context);
   const bool control=(t==h.control_);
   if (control) h.ctrl_pending_=false; else h.input_pending_=false;
+  if (control && h.ffb_pending_) {
+    h.ffb_pending_=false;
+    if (h.closing_ || t->status!=USB_TRANSFER_STATUS_COMPLETED || t->actual_num_bytes!=7) {
+      ++h.ffb_errors_; h.ffb_state_=4; h.ffb_prepare_pending_=false;
+      h.ffb_stop_pending_=true; h.ffb_stage_=0; return;
+    }
+    ++h.ffb_completed_;
+    // Inspect completed payload: a force completion cannot acknowledge STOP.
+    if (h.ffb_stop_pending_ && t->data_buffer[0]==0x13) h.ffb_stage_=1;
+    else if (h.ffb_stop_pending_ && t->data_buffer[0]==0xf5) {
+      h.ffb_stop_pending_=false; h.ffb_stage_=0;
+      if (h.ffb_state_!=4) {
+        h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_healthy()?2:0;
+        h.ffb_ready_ms_=h.now_;
+      }
+      h.ffb_prepare_pending_=false;
+    }
+    return;
+  }
   if (control && h.hid_control_!=HidControl::None) {
     const auto kind=h.hid_control_;
     h.hid_control_=HidControl::None;
@@ -351,7 +431,7 @@ void IdfHost::close_if_drained() {
 void IdfHost::step(std::uint32_t now) {
   now_=now;
   // Timeout GET_DESCRIPTOR natif (1 s).
-  if (ctrl_pending_ && !closing_ && hid_control_==HidControl::None &&
+  if (ctrl_pending_ && !closing_ && !ffb_pending_ && hid_control_==HidControl::None &&
       !interface_.compat_mode &&  // pas un SET_REPORT de bascule en cours
       switch_state_!=ModeSwitchState::Cmd1Pending &&
       switch_state_!=ModeSwitchState::Cmd2Pending &&
@@ -390,6 +470,7 @@ void IdfHost::step(std::uint32_t now) {
   auto e=usb_host_client_handle_events(client_,0);
   if (e!=ESP_OK && e!=ESP_ERR_TIMEOUT && !retired_) abort();
   transport_.tick(now);
+  ffb_tick();
   close_if_drained();
   if (!device_ && !closing_ && pending_address_) {
     auto address=pending_address_; pending_address_=0; open(address); close_if_drained();
@@ -399,7 +480,7 @@ void IdfHost::step(std::uint32_t now) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
   }
-  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
+  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ && !ffb_stop_pending_ && ffb_state_!=3 &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
       transport_.latest().valid &&
