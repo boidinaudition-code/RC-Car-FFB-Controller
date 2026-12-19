@@ -1,0 +1,2 @@
+/usr/bin/ar qc libimu_under_test.a "CMakeFiles/imu_under_test.dir/opt/data/cache/scratch/rc-car-ffb/firmware/car/components/imu/imu.cpp.o" "CMakeFiles/imu_under_test.dir/opt/data/cache/scratch/rc-car-ffb/firmware/car/components/imu/calibration.cpp.o" "CMakeFiles/imu_under_test.dir/opt/data/cache/scratch/rc-car-ffb/firmware/car/components/imu/service.cpp.o"
+/usr/bin/ranlib libimu_under_test.a

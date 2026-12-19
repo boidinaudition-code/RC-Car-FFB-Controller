@@ -1,0 +1,36 @@
+# CMake generated Testfile for 
+# Source directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration
+# Build directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+# 
+# This file includes the relevant testing commands required for 
+# testing this directory and lists subdirectories to be tested as well.
+add_test(car_calibration_correlation "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_correlation_test")
+set_tests_properties(car_calibration_correlation PROPERTIES  TIMEOUT "15" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;12;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(diagnostic_volant_e2e "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/notice_e2e")
+set_tests_properties(diagnostic_volant_e2e PROPERTIES  _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;21;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(diagnostic_pixels_reason "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/notice_e2e" "reason")
+set_tests_properties(diagnostic_pixels_reason PROPERTIES  _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;23;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(diagnostic_pixels_remote "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/notice_e2e" "remote")
+set_tests_properties(diagnostic_pixels_remote PROPERTIES  _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;23;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S1 "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "1")
+set_tests_properties(qualified_S1 PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;37;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S2 "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "2")
+set_tests_properties(qualified_S2 PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;37;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S3 "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "3")
+set_tests_properties(qualified_S3 PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;37;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S4 "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "4")
+set_tests_properties(qualified_S4 PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;37;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S5 "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "5")
+set_tests_properties(qualified_S5 PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;37;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S6 "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "6")
+set_tests_properties(qualified_S6 PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;37;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S6_incarnation_observed "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "6" "observed")
+set_tests_properties(qualified_S6_incarnation_observed PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;42;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(qualified_S6_incarnation_silent "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "6" "silent")
+set_tests_properties(qualified_S6_incarnation_silent PROPERTIES  TIMEOUT "10" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;42;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(car_calibration_store "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_store_test")
+set_tests_properties(car_calibration_store PROPERTIES  TIMEOUT "15" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;45;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(car_calibration_proof "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_proof_test")
+set_tests_properties(car_calibration_proof PROPERTIES  TIMEOUT "15" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;46;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")
+add_test(car_calibration_files "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/run_probe.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_probe" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration")
+set_tests_properties(car_calibration_files PROPERTIES  TIMEOUT "15" _BACKTRACE_TRIPLES "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;47;add_test;/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/CMakeLists.txt;0;")

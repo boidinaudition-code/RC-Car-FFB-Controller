@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/installed_test.dir/link.d CMakeFiles/installed_test.dir/installed_test.cpp.o -o installed_test  libimu_under_test.a

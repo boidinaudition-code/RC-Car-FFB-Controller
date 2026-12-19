@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/wire_adversarial_test.dir/link.d CMakeFiles/wire_adversarial_test.dir/adversarial_test.cpp.o -o wire_adversarial_test  libwire_codec.a

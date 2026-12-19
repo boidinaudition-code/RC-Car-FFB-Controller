@@ -487,16 +487,23 @@ static void test_hid_wheel_tick_counters() {
   fire_ctrl_ok(host, 8+desc_bytes);
   assert(!t.compat_mode());
 
-  // Rapport avec bit 21 (horaire) = byte 3 bit 5 = 0x20
-  // bit 22 (antihoraire) = byte 3 bit 6 = 0x40
-  std::array<std::uint8_t, 12> r_cw = {0x08, 0x00, 0x00, 0x20, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
-  std::array<std::uint8_t, 12> r_ccw = {0x08, 0x00, 0x00, 0x40, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
-  std::array<std::uint8_t, 12> r_both = {0x08, 0x00, 0x00, 0x60, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  // Rapport avec bit 21 (horaire) = word0 bit 25 = bytes[3] bit 1 = 0x02
+  // bit 22 (antihoraire) = word0 bit 26 = bytes[3] bit 2 = 0x04
+  std::array<std::uint8_t, 12> r_idle = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  std::array<std::uint8_t, 12> r_cw = {0x08, 0x00, 0x00, 0x02, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  std::array<std::uint8_t, 12> r_ccw = {0x08, 0x00, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  std::array<std::uint8_t, 12> r_both = {0x08, 0x00, 0x00, 0x06, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
 
   t.input(t.epoch(), r_cw.data(), r_cw.size(), 100);
   assert(t.hid_cw_ticks() == 1);
   assert(t.hid_ccw_ticks() == 0);
 
+  // Maintien du meme bit sans front descendant -> pas de double comptage
+  t.input(t.epoch(), r_cw.data(), r_cw.size(), 102);
+  assert(t.hid_cw_ticks() == 1);
+
+  // Retour neutre puis nouveau front montant -> +1
+  t.input(t.epoch(), r_idle.data(), r_idle.size(), 104);
   t.input(t.epoch(), r_cw.data(), r_cw.size(), 105);
   assert(t.hid_cw_ticks() == 2);
 
@@ -504,9 +511,14 @@ static void test_hid_wheel_tick_counters() {
   assert(t.hid_cw_ticks() == 2);
   assert(t.hid_ccw_ticks() == 1);
 
+  t.input(t.epoch(), r_idle.data(), r_idle.size(), 112);
   t.input(t.epoch(), r_both.data(), r_both.size(), 115);
   assert(t.hid_cw_ticks() == 3);
   assert(t.hid_ccw_ticks() == 2);
+
+  // Deconnexion purge la file HID
+  t.disconnect();
+  assert(t.hid_queue_empty());
 }
 
 // ── Test 18 : nouvelle connexion physique reset tentatives ──────────────────

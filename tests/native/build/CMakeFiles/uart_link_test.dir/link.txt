@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/uart_link_test.dir/link.d CMakeFiles/uart_link_test.dir/uart_link_test.cpp.o "CMakeFiles/uart_link_test.dir/opt/data/cache/scratch/rc-car-ffb/firmware/dashboard-cyd/main/uart_link.cpp.o" "CMakeFiles/uart_link_test.dir/opt/data/cache/scratch/rc-car-ffb/components/wire/codec.cpp.o" -o uart_link_test

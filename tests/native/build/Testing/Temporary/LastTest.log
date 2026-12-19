@@ -1,0 +1,949 @@
+Start testing: Dec 19 16:00 CET
+----------------------------------------------------------
+1/52 Testing: board_profile
+1/52 Test: board_profile
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/board_profile_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"board_profile" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"board_profile" end time: Dec 19 16:00 CET
+"board_profile" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/52 Testing: contracts
+2/52 Test: contracts
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/contracts_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"contracts" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+P 1 gain_pct integer percent 0 100 5 30 profile disarmed_edit_or_armed_decrease_or_qualified_armed_increase profile_nvs
+P 2 profile_id enum id 0 2 1 0 global disarmed_edit_or_qualified_armed_switch station_nvs
+P 3 accel_limit_pct integer percent 0 20 5 20 global disarmed_edit station_nvs
+P 4 brightness_pct integer percent 0 100 10 80 global disarmed_edit_or_qualified_armed_edit station_nvs
+P 5 center_pct integer percent 0 100 5 25 profile disarmed_edit profile_nvs
+P 6 damping_pct integer percent 0 100 5 20 profile disarmed_edit profile_nvs
+P 7 lateral_pct integer percent 0 100 5 15 profile disarmed_edit profile_nvs
+P 8 yaw_pct integer percent 0 100 5 10 profile disarmed_edit profile_nvs
+P 9 road_pct integer percent 0 100 5 30 profile disarmed_edit profile_nvs
+P 10 wheel_range_deg integer degree 180 900 30 270 global disarmed_calibration station_calibration
+P 11 ffb_preference boolean bool 0 1 1 0 global off_anytime_on_explicit_disarmed station_nvs
+P 12 ffb_cap_permille integer permille 0 150 5 50 safety_calibration local_service_only station_safety_nvs
+P 13 steering_expo_pct integer percent 0 70 5 35 global disarmed_edit station_nvs
+P 14 accel_progress_pct integer percent 0 100 5 50 global disarmed_edit station_nvs
+S command_timeout_ms 120
+S telemetry_timeout_ms 150
+S ack_timeout_ms 150
+S arm_pending_timeout_ms 150
+S first_run_timeout_ms 150
+S cyd_snapshot_timeout_ms 500
+S cyd_render_timeout_ms 1000
+S handshake_timeout_ms 500
+S start_hold_ms 1000
+S neutral_hold_ms 500
+S accel_hard_max_pct 20
+S ffb_initial_cap_permille 50
+S ffb_absolute_max_permille 150
+S reverse_allowed 0
+S auto_rearm 0
+D 30 25 20 15 10 30
+D 50 40 35 30 15 15
+D 40 25 30 20 20 70
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"contracts" end time: Dec 19 16:00 CET
+"contracts" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/52 Testing: contracts_tables_and_status
+3/52 Test: contracts_tables_and_status
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/check_contracts.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/contracts_test" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/contracts_domain_probe"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"contracts_tables_and_status" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+PASS tables compilées 14 IDs/15 constantes/3 profils ; domaine STATUS 196 cas (sans codec/session)
+<end of output>
+Test time =   0.17 sec
+----------------------------------------------------------
+Test Passed.
+"contracts_tables_and_status" end time: Dec 19 16:00 CET
+"contracts_tables_and_status" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/52 Testing: contracts_generated_table
+4/52 Test: contracts_generated_table
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/../../tools/reference/contracts_tables.py" "--check"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"contracts_generated_table" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+PASS 14 paramètres, 15 constantes, 3 profils : table exacte
+<end of output>
+Test time =   0.24 sec
+----------------------------------------------------------
+Test Passed.
+"contracts_generated_table" end time: Dec 19 16:00 CET
+"contracts_generated_table" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/52 Testing: settings_codec_validation
+5/52 Test: settings_codec_validation
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/codec_validation_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_codec_validation" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"settings_codec_validation" end time: Dec 19 16:00 CET
+"settings_codec_validation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/52 Testing: settings_codec_context
+6/52 Test: settings_codec_context
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/codec_context_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_codec_context" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+five kinds: context, format, CRC, reserved, sizes and exact roundtrip PASS
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"settings_codec_context" end time: Dec 19 16:00 CET
+"settings_codec_context" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/52 Testing: settings_codec_fixtures
+7/52 Test: settings_codec_fixtures
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/settings/check_codecs.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/codec_probe"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_codec_fixtures" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+10 calibration fixtures: decode + exact re-encode PASS
+ordinary V2 independent golden fixture: exact decode/encode PASS
+<end of output>
+Test time =   0.18 sec
+----------------------------------------------------------
+Test Passed.
+"settings_codec_fixtures" end time: Dec 19 16:00 CET
+"settings_codec_fixtures" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/52 Testing: settings_storage
+8/52 Test: settings_storage
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/storage_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_storage" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"settings_storage" end time: Dec 19 16:00 CET
+"settings_storage" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/52 Testing: settings_invalidation
+9/52 Test: settings_invalidation
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/invalidation_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_invalidation" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+kind1/kind4: rollback witness, Clear cuts/errors, corruption and wrap PASS
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"settings_invalidation" end time: Dec 19 16:00 CET
+"settings_invalidation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/52 Testing: settings_blocked_worker
+10/52 Test: settings_blocked_worker
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/blocked_worker_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_blocked_worker" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"settings_blocked_worker" end time: Dec 19 16:00 CET
+"settings_blocked_worker" time elapsed: 00:00:00
+----------------------------------------------------------
+
+11/52 Testing: settings_journal_proof
+11/52 Test: settings_journal_proof
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/journal_proof_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_journal_proof" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+IMU proof refusal, no early success, exact readback, corruption/ambiguity/I/O and marker locks PASS
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"settings_journal_proof" end time: Dec 19 16:00 CET
+"settings_journal_proof" time elapsed: 00:00:00
+----------------------------------------------------------
+
+12/52 Testing: settings_journal_fixtures
+12/52 Test: settings_journal_fixtures
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/settings/check_codecs.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/codec_probe" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/calibration_storage_probe"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"settings_journal_fixtures" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+10 calibration fixtures: decode + exact re-encode PASS
+ordinary V2 independent golden fixture: exact decode/encode PASS
+kind 1: cuts/errors/invalidation/identity/revisions PASS
+kind 2: cuts/errors/invalidation/identity/revisions PASS
+kind 3: cuts/errors/invalidation/identity/revisions PASS
+kind 4: cuts/errors/invalidation/identity/revisions PASS
+kind 5: cuts/errors/invalidation/identity/revisions PASS
+<end of output>
+Test time =   0.18 sec
+----------------------------------------------------------
+Test Passed.
+"settings_journal_fixtures" end time: Dec 19 16:00 CET
+"settings_journal_fixtures" time elapsed: 00:00:00
+----------------------------------------------------------
+
+13/52 Testing: usb_transport
+13/52 Test: usb_transport
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/usb_transport_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"usb_transport" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+{"kind":"response","req_id":14,"status":"OK","code":"OK","data":{"vid":1133,"pid":49743,"bcd_device":"0x0000","compat_mode":false,"has_out":false,"out_endpoint":"0x00","interface":3,"endpoint_in":129,"packet_bytes":8,"epoch":16,"report_descriptor_hex":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}
+
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"usb_transport" end time: Dec 19 16:00 CET
+"usb_transport" time elapsed: 00:00:00
+----------------------------------------------------------
+
+14/52 Testing: usb_idf_host
+14/52 Test: usb_idf_host
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/usb_idf_host_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"usb_idf_host" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"usb_idf_host" end time: Dec 19 16:00 CET
+"usb_idf_host" time elapsed: 00:00:00
+----------------------------------------------------------
+
+15/52 Testing: usb_mode_switch
+15/52 Test: usb_mode_switch
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/usb_mode_switch_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"usb_mode_switch" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+usb_mode_switch_test: /opt/data/cache/scratch/rc-car-ffb/tests/native/usb_transport/mode_switch_test.cpp:498: void test_hid_wheel_tick_counters(): Assertion `t.hid_cw_ticks() == 1' failed.
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Failed.
+"usb_mode_switch" end time: Dec 19 16:00 CET
+"usb_mode_switch" time elapsed: 00:00:00
+----------------------------------------------------------
+
+16/52 Testing: usb_diagnostic_json
+16/52 Test: usb_diagnostic_json
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/usb_transport/check_json.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/usb_transport_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"usb_diagnostic_json" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+USB passive maximum-descriptor JSONL: OK (synthetic)
+<end of output>
+Test time =   0.13 sec
+----------------------------------------------------------
+Test Passed.
+"usb_diagnostic_json" end time: Dec 19 16:00 CET
+"usb_diagnostic_json" time elapsed: 00:00:00
+----------------------------------------------------------
+
+17/52 Testing: g27_raw
+17/52 Test: g27_raw
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/g27_raw_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"g27_raw" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"g27_raw" end time: Dec 19 16:00 CET
+"g27_raw" time elapsed: 00:00:00
+----------------------------------------------------------
+
+18/52 Testing: g27_ffb
+18/52 Test: g27_ffb
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/g27_ffb_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"g27_ffb" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"g27_ffb" end time: Dec 19 16:00 CET
+"g27_ffb" time elapsed: 00:00:00
+----------------------------------------------------------
+
+19/52 Testing: g29_input
+19/52 Test: g29_input
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/g29_input_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"g29_input" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"g29_input" end time: Dec 19 16:00 CET
+"g29_input" time elapsed: 00:00:00
+----------------------------------------------------------
+
+20/52 Testing: cyd_ui
+20/52 Test: cyd_ui
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/cyd_ui_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"cyd_ui" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"cyd_ui" end time: Dec 19 16:00 CET
+"cyd_ui" time elapsed: 00:00:00
+----------------------------------------------------------
+
+21/52 Testing: uart_link
+21/52 Test: uart_link
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/uart_link_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"uart_link" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"uart_link" end time: Dec 19 16:00 CET
+"uart_link" time elapsed: 00:00:00
+----------------------------------------------------------
+
+22/52 Testing: station_core
+22/52 Test: station_core
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/station_core_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build
+"station_core" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"station_core" end time: Dec 19 16:00 CET
+"station_core" time elapsed: 00:00:00
+----------------------------------------------------------
+
+23/52 Testing: wire_adversarial
+23/52 Test: wire_adversarial
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/wire/wire_adversarial_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/wire
+"wire_adversarial" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+CRC=0x29b1 ; COBS 516 motifs ; 20000 buffers et mutations CRC-valide ; wrap, erreurs atomiques et reprise UART OK
+<end of output>
+Test time =   0.16 sec
+----------------------------------------------------------
+Test Passed.
+"wire_adversarial" end time: Dec 19 16:00 CET
+"wire_adversarial" time elapsed: 00:00:00
+----------------------------------------------------------
+
+24/52 Testing: wire_fixtures
+24/52 Test: wire_fixtures
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/wire/check_fixtures.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/wire/wire_fixture_probe"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/wire
+"wire_fixtures" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+fixture UART intacte : attente 00, SNAPSHOT exact, 125 prefixes rejetes, COBS invalide, overflow et reprises OK
+v5=416 (260 positifs), v4=41 rejetés ; quatre sens et réencodage exact : 1360 verdicts
+151480 corruptions bit-à-bit et troncatures des positifs rejetées
+<end of output>
+Test time =   2.30 sec
+----------------------------------------------------------
+Test Passed.
+"wire_fixtures" end time: Dec 19 16:00 CET
+"wire_fixtures" time elapsed: 00:00:02
+----------------------------------------------------------
+
+25/52 Testing: ffb_model_edges_and_v4
+25/52 Test: ffb_model_edges_and_v4
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/ffb_model/ffb_model_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/ffb_model
+"ffb_model_edges_and_v4" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+v4 ramp/blend/transition, invalidité, bornes, garde, hystérésis, adaptateur passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"ffb_model_edges_and_v4" end time: Dec 19 16:00 CET
+"ffb_model_edges_and_v4" time elapsed: 00:00:00
+----------------------------------------------------------
+
+26/52 Testing: ffb_fixture_replay
+26/52 Test: ffb_fixture_replay
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/ffb_model/check_replay.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/ffb_model/ffb_probe"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/ffb_model
+"ffb_fixture_replay" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+FFB: 14 traces / 2754 ticks, contributions et sorties vérifiées
+Profils: 42 replays / 8262 ticks
+Modèle v1 : 18 assertions réparties (16 modèle natif, 2 math filtre véhicule)
+Gain identique 30 % : pics et saturation natifs vérifiés
+Profils: 34 assertions (32 natives, 2 invariants fixtures courbes offline), stress 9000 ticks exact
+<end of output>
+Test time =   0.61 sec
+----------------------------------------------------------
+Test Passed.
+"ffb_fixture_replay" end time: Dec 19 16:00 CET
+"ffb_fixture_replay" time elapsed: 00:00:00
+----------------------------------------------------------
+
+27/52 Testing: imu_installed
+27/52 Test: imu_installed
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/installed_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu_installed" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"imu_installed" end time: Dec 19 16:00 CET
+"imu_installed" time elapsed: 00:00:00
+----------------------------------------------------------
+
+28/52 Testing: imu_installed_exhaustion
+28/52 Test: imu_installed_exhaustion
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/installed_last_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu_installed_exhaustion" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"imu_installed_exhaustion" end time: Dec 19 16:00 CET
+"imu_installed_exhaustion" time elapsed: 00:00:00
+----------------------------------------------------------
+
+29/52 Testing: imu
+29/52 Test: imu
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/imu_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+stationary_axis_0_-1 PASS
+stationary_axis_0_1 PASS
+stationary_axis_1_-1 PASS
+stationary_axis_1_1 PASS
+stationary_axis_2_-1 PASS
+stationary_axis_2_1 PASS
+11 gravity oracles PASS, roll residual=3.26403e-05
+24 signed mountings, raw biases, residual/boundary/negative tests PASS
+FIFO -> pipeline -> status/capture/IMU gate, five faults and fresh recovery PASS
+Mock FIFO -> CYD six-face/gyro/yaw: explicit restart, review-only DTO, no implicit SAVE PASS
+B3 tick: 14999/15000 us and fresh FIFO checked
+B3 acquire: 14999/15000 us and fresh FIFO checked
+B3 imu_status: 14999/15000 us and fresh FIFO checked
+B3 imu_ready: 14999/15000 us and fresh FIFO checked
+B3 capture_sample: 14999/15000 us and fresh FIFO checked
+B3 tick: 14999/15000 us and fresh FIFO checked
+B3 acquire: 14999/15000 us and fresh FIFO checked
+B3 imu_status: 14999/15000 us and fresh FIFO checked
+B3 imu_ready: 14999/15000 us and fresh FIFO checked
+B3 capture_sample: 14999/15000 us and fresh FIFO checked
+IMU driver/filter/pipeline/calibration PASS (synthetic only)
+<end of output>
+Test time =   0.59 sec
+----------------------------------------------------------
+Test Passed.
+"imu" end time: Dec 19 16:00 CET
+"imu" time elapsed: 00:00:00
+----------------------------------------------------------
+
+30/52 Testing: imu_calibration_cyd
+30/52 Test: imu_calibration_cyd
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/imu_calibration_cyd_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu_calibration_cyd" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+CYD calibration: synthetic record, freshness, orientation rejection and manual yaw guidance PASS
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"imu_calibration_cyd" end time: Dec 19 16:00 CET
+"imu_calibration_cyd" time elapsed: 00:00:00
+----------------------------------------------------------
+
+31/52 Testing: imu_pipeline
+31/52 Test: imu_pipeline
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/imu_pipeline_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu_pipeline" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+yaw=2 r=(0,0) expected ax/ay=-0/-0 at 50 Hz PASS
+yaw=2 r=(0.18,-0.07) expected ax/ay=-0.72/0.28 at 50 Hz PASS
+yaw=-2 r=(0.18,-0.07) expected ax/ay=-0.72/0.28 at 50 Hz PASS
+40 Hz gyro at 50 Hz TX: residual -45.9851 dB PASS
+gap, saturation and stale invalidate until flat reinitialization and warm-up PASS
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"imu_pipeline" end time: Dec 19 16:00 CET
+"imu_pipeline" time elapsed: 00:00:00
+----------------------------------------------------------
+
+32/52 Testing: imu_bench_console
+32/52 Test: imu_bench_console
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/imu/bench_console_test.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/bench_probe"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu_bench_console" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+absent
+  bench probe addr=0x6a who_am_i=unknown result=io sample=none
+wrong
+  bench probe addr=0x6a who_am_i=0x69 result=identity sample=none
+present
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=1.22173,-1.22173,0.00122
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=1.22173,-1.22173,0.00122
+loss
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=1.22173,-1.22173,0.00122
+  bench stopped error=timeout sample=none
+stalled
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench error=stale sample=none
+  bench error=stale sample=none
+late
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench error=stale sample=none
+  bench error=stale sample=none
+gyro_pos
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=34.20723,-1.22173,0.00122
+  bench error=saturation sample=none
+gyro_neg
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=-34.20723,-1.22173,0.00122
+  bench error=saturation sample=none
+gyro_2100
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=1.22173,-1.22173,0.00122
+  bench error=saturation sample=none
+accel_rail
+  bench probe addr=0x6a who_am_i=0x6c result=ok sample=none
+  bench accel_m_s2=4.78565,-4.78565,0.00957 gyro_rad_s=1.22173,-1.22173,0.00122
+  bench error=saturation sample=none
+<end of output>
+Test time =   0.13 sec
+----------------------------------------------------------
+Test Passed.
+"imu_bench_console" end time: Dec 19 16:00 CET
+"imu_bench_console" time elapsed: 00:00:00
+----------------------------------------------------------
+
+33/52 Testing: imu_radio_bench
+33/52 Test: imu_radio_bench
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu/bench_radio_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/imu
+"imu_radio_bench" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"imu_radio_bench" end time: Dec 19 16:00 CET
+"imu_radio_bench" time elapsed: 00:00:00
+----------------------------------------------------------
+
+34/52 Testing: radio_session
+34/52 Test: radio_session
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/radio/radio_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/radio
+"radio_session" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+radio handshake: PASS
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"radio_session" end time: Dec 19 16:00 CET
+"radio_session" time elapsed: 00:00:00
+----------------------------------------------------------
+
+35/52 Testing: radio_adapter
+35/52 Test: radio_adapter
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/radio/radio_adapter_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/radio
+"radio_adapter" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+ESP-NOW adapter mocks: PASS (no RF evidence)
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"radio_adapter" end time: Dec 19 16:00 CET
+"radio_adapter" time elapsed: 00:00:00
+----------------------------------------------------------
+
+36/52 Testing: car_calibration_correlation
+36/52 Test: car_calibration_correlation
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_correlation_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"car_calibration_correlation" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+A: a=(2.210000 1.580000 0.723350) gyro=(0.000000 0.000000 0.638900)
+B: a=(2.210000 1.580000 0.843350) gyro=(0.000000 0.000000 0.646700)
+A: a=(2.210000 1.580000 0.723350) gyro=(0.000000 0.000000 0.638900)
+B: a=(2.210000 1.580000 0.843350) gyro=(0.000000 0.000000 0.646700)
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"car_calibration_correlation" end time: Dec 19 16:00 CET
+"car_calibration_correlation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+37/52 Testing: diagnostic_volant_e2e
+37/52 Test: diagnostic_volant_e2e
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/notice_e2e"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"diagnostic_volant_e2e" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"diagnostic_volant_e2e" end time: Dec 19 16:00 CET
+"diagnostic_volant_e2e" time elapsed: 00:00:00
+----------------------------------------------------------
+
+38/52 Testing: diagnostic_pixels_reason
+38/52 Test: diagnostic_pixels_reason
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/notice_e2e" "reason"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"diagnostic_pixels_reason" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"diagnostic_pixels_reason" end time: Dec 19 16:00 CET
+"diagnostic_pixels_reason" time elapsed: 00:00:00
+----------------------------------------------------------
+
+39/52 Testing: diagnostic_pixels_remote
+39/52 Test: diagnostic_pixels_remote
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/notice_e2e" "remote"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"diagnostic_pixels_remote" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"diagnostic_pixels_remote" end time: Dec 19 16:00 CET
+"diagnostic_pixels_remote" time elapsed: 00:00:00
+----------------------------------------------------------
+
+40/52 Testing: qualified_S1
+40/52 Test: qualified_S1
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "1"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S1" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S1" end time: Dec 19 16:00 CET
+"qualified_S1" time elapsed: 00:00:00
+----------------------------------------------------------
+
+41/52 Testing: qualified_S2
+41/52 Test: qualified_S2
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "2"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S2" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S2" end time: Dec 19 16:00 CET
+"qualified_S2" time elapsed: 00:00:00
+----------------------------------------------------------
+
+42/52 Testing: qualified_S3
+42/52 Test: qualified_S3
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "3"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S3" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S3" end time: Dec 19 16:00 CET
+"qualified_S3" time elapsed: 00:00:00
+----------------------------------------------------------
+
+43/52 Testing: qualified_S4
+43/52 Test: qualified_S4
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "4"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S4" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S4" end time: Dec 19 16:00 CET
+"qualified_S4" time elapsed: 00:00:00
+----------------------------------------------------------
+
+44/52 Testing: qualified_S5
+44/52 Test: qualified_S5
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "5"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S5" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S5" end time: Dec 19 16:00 CET
+"qualified_S5" time elapsed: 00:00:00
+----------------------------------------------------------
+
+45/52 Testing: qualified_S6
+45/52 Test: qualified_S6
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "6"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S6" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S6" end time: Dec 19 16:00 CET
+"qualified_S6" time elapsed: 00:00:00
+----------------------------------------------------------
+
+46/52 Testing: qualified_S6_incarnation_observed
+46/52 Test: qualified_S6_incarnation_observed
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "6" "observed"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S6_incarnation_observed" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S6_incarnation_observed" end time: Dec 19 16:00 CET
+"qualified_S6_incarnation_observed" time elapsed: 00:00:00
+----------------------------------------------------------
+
+47/52 Testing: qualified_S6_incarnation_silent
+47/52 Test: qualified_S6_incarnation_silent
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_qualified_copy_test" "6" "silent"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"qualified_S6_incarnation_silent" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"qualified_S6_incarnation_silent" end time: Dec 19 16:00 CET
+"qualified_S6_incarnation_silent" time elapsed: 00:00:00
+----------------------------------------------------------
+
+48/52 Testing: car_calibration_store
+48/52 Test: car_calibration_store
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_store_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"car_calibration_store" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"car_calibration_store" end time: Dec 19 16:00 CET
+"car_calibration_store" time elapsed: 00:00:00
+----------------------------------------------------------
+
+49/52 Testing: car_calibration_proof
+49/52 Test: car_calibration_proof
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_proof_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"car_calibration_proof" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+PASS: six I/O failure boundaries; cross-kind refusal; durable baseline; no early Verified; A/B ambiguity; unavailable backend
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"car_calibration_proof" end time: Dec 19 16:00 CET
+"car_calibration_proof" time elapsed: 00:00:00
+----------------------------------------------------------
+
+50/52 Testing: car_calibration_files
+50/52 Test: car_calibration_files
+Command: "/opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3" "/opt/data/cache/scratch/rc-car-ffb/tests/native/car_calibration/run_probe.py" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration/car_calibration_probe" "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/car_calibration
+"car_calibration_files" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+READ_EFFECTIVE: load=6 file reads; rev1 Valid; write/commit/read verified
+CACHE_ONLY: config_check rev1 Valid, zero reads after file corruption; fresh load Invalid
+CUT_MODEL: fsync then injected commit failure => live Uncertain, retry refused; reconstructed owner reads rev2 Valid; old handle stays Uncertain
+NVS_NATIVE: open=false, real CarBlobIo => Uncertain, not Absent; no NVS or physical cut claimed
+<end of output>
+Test time =   0.21 sec
+----------------------------------------------------------
+Test Passed.
+"car_calibration_files" end time: Dec 19 16:00 CET
+"car_calibration_files" time elapsed: 00:00:00
+----------------------------------------------------------
+
+51/52 Testing: g27_input
+51/52 Test: g27_input
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/g27_input/g27_input_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/g27_input
+"g27_input" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+PASS test_steering_max
+PASS test_steering_min
+PASS test_steering_centre
+PASS test_pedals_released
+PASS test_pedals_pressed
+PASS test_hat_centre
+PASS test_hat_north
+PASS test_reject_truncated
+PASS test_reject_null
+PASS test_reject_epoch_zero
+PASS test_reject_bad_report_id
+PASS test_explicit_invalidate
+PASS test_fresh_within_window
+PASS test_stale_after_window
+PASS test_not_fresh_when_invalid
+PASS test_not_fresh_after_invalidate
+PASS test_clutch_not_traction
+PASS test_gear_not_traction
+PASS test_gear_decoding_1_to_6
+PASS test_gear_reverse
+PASS test_gear_neutral
+PASS test_gear_no_shifter_layout
+PASS test_paddle_left
+PASS test_paddle_right
+PASS test_paddles_disabled
+PASS test_steering_near_min
+PASS test_steering_near_max
+PASS test_documented_layout_valid
+PASS test_invalid_layout_rejected
+PASS test_wheel_buttons_passthrough
+ALL g27_input tests passed.
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"g27_input" end time: Dec 19 16:00 CET
+"g27_input" time elapsed: 00:00:00
+----------------------------------------------------------
+
+52/52 Testing: usb_ffb_writer
+52/52 Test: usb_ffb_writer
+Command: "/opt/data/cache/scratch/rc-car-ffb/tests/native/build/usb_ffb_writer/usb_ffb_writer_test"
+Directory: /opt/data/cache/scratch/rc-car-ffb/tests/native/build/usb_ffb_writer
+"usb_ffb_writer" start time: Dec 19 16:00 CET
+Output:
+----------------------------------------------------------
+usb_ffb_writer: 36 passed, 0 failed
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"usb_ffb_writer" end time: Dec 19 16:00 CET
+"usb_ffb_writer" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 19 16:00 CET

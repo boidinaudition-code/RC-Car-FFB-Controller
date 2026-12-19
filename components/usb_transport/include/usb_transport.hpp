@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -102,6 +103,7 @@ class Transport {
   void hid_increment_cw() { ++hid_cw_ticks_; }
   void hid_increment_ccw() { ++hid_ccw_ticks_; }
   bool hid_pop_event(HidEvent& out) { return pop_hid_event(out); }
+  void hid_clear();
   bool hid_queue_empty() const { return hid_count_ == 0; }
   std::size_t hid_queue_size() const { return hid_count_; }
 
@@ -127,6 +129,7 @@ class Transport {
   std::uint32_t hid_max_occupancy_{};
   std::uint32_t hid_cw_ticks_{};   // compteur crans horaire
   std::uint32_t hid_ccw_ticks_{};  // compteur crans antihoraire
+  std::uint32_t prev_hid_buttons_{}; // etat precedent boutons pour fronts molette
 
   void push_hid_event(const std::uint8_t* bytes, std::size_t n, std::uint32_t now, std::uint32_t ep);
   bool pop_hid_event(HidEvent& out);

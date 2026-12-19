@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/g27_ffb_test.dir/link.d CMakeFiles/g27_ffb_test.dir/g27_ffb_test.cpp.o -o g27_ffb_test

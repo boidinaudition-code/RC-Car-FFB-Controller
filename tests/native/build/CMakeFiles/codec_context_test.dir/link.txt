@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/codec_context_test.dir/link.d CMakeFiles/codec_context_test.dir/settings/codec_context_test.cpp.o -o codec_context_test
