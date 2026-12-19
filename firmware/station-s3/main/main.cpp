@@ -96,6 +96,7 @@ extern "C" void app_main() {
   xTaskCreate(console_task, "station_console", 4096, &ctx, 4, nullptr);
 
   Codec codec;
+  UartReceiver rx;
   std::uint32_t seq = 1;
   std::array<std::uint8_t, kMaxCobsBytes + 1> tx_buf{};
   std::array<std::uint8_t, 128> rx_buf{};
@@ -141,13 +142,15 @@ extern "C" void app_main() {
     if (len > 0) {
       if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
       for (int i = 0; i < len; ++i) {
-        const auto dec = codec.decode_uart_byte(rx_buf[static_cast<std::size_t>(i)], Direction::CydToStation);
-        if (dec.value.has_value() && dec.value->header.type == UartType::UiStatus) {
-          if (const auto* ui = std::get_if<UiStatus>(&dec.value->payload)) {
-            ctx.app.on_ui_status(*ui, dec.value->header.station_boot, dec.value->header.cyd_epoch, ms);
+        const auto maybe_dec = rx.feed(rx_buf[static_cast<std::size_t>(i)], Direction::CydToStation);
+        if (maybe_dec.has_value()) {
+          if (maybe_dec->value.has_value() && maybe_dec->value->header.type == UartType::UiStatus) {
+            if (const auto* ui = std::get_if<UiStatus>(&maybe_dec->value->payload)) {
+              ctx.app.on_ui_status(*ui, maybe_dec->value->header.station_boot, maybe_dec->value->header.cyd_epoch, ms);
+            }
+          } else if (maybe_dec->error != Reject::None) {
+            ++ctx.app.stats().uart_rx_errors;
           }
-        } else if (dec.error != Error::None && dec.error != Error::InvalidCobs) {
-          ++ctx.app.stats().uart_rx_errors;
         }
       }
       if (ctx.mutex) xSemaphoreGive(ctx.mutex);
