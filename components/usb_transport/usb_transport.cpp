@@ -92,10 +92,13 @@ Error Transport::attach(const Interface& i) {
     // Mode compat : seule contrainte minimale — au moins le vid/pid.
     if (i.vid!=kVendorLogitech || i.pid!=kPidCompatLogitech) return error_=Error::Identity;
   }
-  interface_=i; connected_=true; error_=Error::None; return Error::None;
+  interface_=i; connected_=true; error_=Error::None;
+  hid_clear();
+  return Error::None;
 }
 void Transport::disconnect() {
   stop_capture();
+  hid_clear();
   connected_=false; latest_={}; descriptor_={}; descriptor_size_=0; interface_={};
   ++epoch_; if (!epoch_) ++epoch_;
   error_=Error::Gone;
@@ -146,12 +149,41 @@ bool Transport::take_capture(Report& out) {
   out=queue_[head_]; queue_[head_]={}; head_=(head_+1)%kQueueSize; --count_; return true;
 }
 
+void Transport::hid_clear() {
+  std::lock_guard<std::mutex> lk(hid_mutex_);
+  hid_head_ = 0;
+  hid_count_ = 0;
+  prev_hid_buttons_ = 0;
+  hid_events_.fill(HidEvent{});
+}
+
 void Transport::push_hid_event(const std::uint8_t* bytes, std::size_t n, std::uint32_t now, std::uint32_t ep) {
   if (n > 16) n = 16;  // borne pour G29 natif
+  std::lock_guard<std::mutex> lk(hid_mutex_);
   ++hid_received_;
+
+  // Détecter fronts montants crans molette (bits 21=horaire, 22=antihoraire dans word0 >> 4)
+  if (n >= 4) {
+    const std::uint32_t word0 =
+        static_cast<std::uint32_t>(bytes[0]) |
+        (static_cast<std::uint32_t>(bytes[1]) << 8) |
+        (static_cast<std::uint32_t>(bytes[2]) << 16) |
+        (static_cast<std::uint32_t>(bytes[3]) << 24);
+    const std::uint32_t buttons_mask = (word0 >> 4) & 0x01FFFFFFu;
+    constexpr std::uint32_t kCwBit = (1u << 21);
+    constexpr std::uint32_t kCcwBit = (1u << 22);
+    if ((buttons_mask & kCwBit) != 0 && (prev_hid_buttons_ & kCwBit) == 0) {
+      ++hid_cw_ticks_;
+    }
+    if ((buttons_mask & kCcwBit) != 0 && (prev_hid_buttons_ & kCcwBit) == 0) {
+      ++hid_ccw_ticks_;
+    }
+    prev_hid_buttons_ = buttons_mask;
+  }
+
   if (hid_count_ == kHidEventQueueSize) {
     ++hid_dropped_;
-    return;  // débordement (compteur incémenté)
+    return;  // débordement (compteur incrémenté)
   }
   auto& ev = hid_events_[(hid_head_ + hid_count_) % kHidEventQueueSize];
   std::copy_n(bytes, n, ev.data.begin());
@@ -160,21 +192,10 @@ void Transport::push_hid_event(const std::uint8_t* bytes, std::size_t n, std::ui
   ev.epoch = ep;
   ++hid_count_;
   if (hid_count_ > hid_max_occupancy_) hid_max_occupancy_ = hid_count_;
-
-  // Détecter crans molette (bits 21=horaire, 22=antihoraire) dans le rapport HID natif G29
-  // buttons_mask est sur 25 bits : bytes 1-3 (LE) -> bits 0-24
-  if (n >= 4) {
-    const std::uint32_t buttons_mask =
-        (static_cast<std::uint32_t>(bytes[1]) |
-         (static_cast<std::uint32_t>(bytes[2]) << 8) |
-         (static_cast<std::uint32_t>(bytes[3]) << 16)) &
-        0x1FFFFFFu;  // 25 bits
-    if (buttons_mask & (1u << 21)) hid_increment_cw();   // Molette horaire
-    if (buttons_mask & (1u << 22)) hid_increment_ccw();  // Molette antihoraire
-  }
 }
 
 bool Transport::pop_hid_event(HidEvent& out) {
+  std::lock_guard<std::mutex> lk(hid_mutex_);
   if (hid_count_ == 0) return false;
   out = hid_events_[hid_head_];
   hid_events_[hid_head_] = {};

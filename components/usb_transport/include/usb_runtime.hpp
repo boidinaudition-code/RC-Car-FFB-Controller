@@ -66,6 +66,7 @@ public:
   ModeSwitchResult request_manual_mode_switch();
   // Accesseurs file d'événements HID
   bool hid_pop_event(Transport::HidEvent& out);
+  void hid_clear();
   bool hid_queue_empty() const;
   std::size_t hid_queue_size() const;
   void hid_increment_cw();

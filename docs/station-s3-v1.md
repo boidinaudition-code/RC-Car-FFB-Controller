@@ -169,3 +169,18 @@ python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=1); s.write
 - Outil `tools/g29_qualification_v2.py` (698 lignes).
 - Documentation : `README.md`, `docs/station-s3-v1.md`, `docs/ROADMAP.md` actualisés.
 - Commit `4fe3a7c` sur `main`.
+
+## 11. Correctifs V2.1 (2026-12-19)
+- **File HID FIFO réelle** : `UsbRuntimeService::hid_pop` protégé par `std::mutex`, consommé en lot borné (`kMaxHidEventsPerStep = 16`) dans `StationApp::step`, purge sur déconnexion/changement d'epoch, détection et signalement de débordement.
+- **Centre molette bit 23 vs PS bit 24** : `StationApp::action_pressed` valide sur bit 23 (centre molette) et jamais sur bit 24 (PS).
+- **Silence HID en position constante (`SET_IDLE` / `GET_REPORT`)** :
+  - `IdfHostSession` envoie `SET_IDLE` (20 ms, `wValue=0x0500`) à l'attachement natif `046D:C24F` et expose `send_set_idle(ms)` / `request_get_report(0, 12)` (commandes console `set_idle [ms]` et `get_report`).
+  - Compteurs séparés : `identical_reports`, `changed_reports`, `last_report_gap_ms`, `max_report_gap_ms`, `set_idle_*`, `get_report_*`.
+  - Séparation stricte : `usb_ok` (présence USB), `pedals_mapping_qual` (mapping qualifié sur la session), `report_fresh` (fraîcheur Interrupt IN), `pedals_qual` (validité opérationnelle). Un ACK contrôle ou `GET_REPORT` ne rafraîchit jamais `last_report_ms`.
+  - **Affichage banc CYD (`dashboard-cyd`, reflash requis sur `COM5`)** : en mode banc (`bench_only`) uniquement, affiche `%d%% STALE` (jaune) pour la dernière valeur connue si `!report_fresh`, tout en conservant `kValidPedals=0` et `arm_blocked=1`.
+- **Console & qualification** : alias `map` et `hid`, export JSON partiel `--allow-partial` (direction et FFB jamais déclarés qualifiés sans 24 V).
+- **Critères `sw_attempts` et `station_boot`** : `sw_attempts` est compté par connexion physique (sans remise à zéro lors de la réénumération interne C294→C24F) ; `station_boot_id` reste constant tant que la station ne redémarre pas.
+- **Protocole d'essais physiques V2.1 (PowerShell `COM6` / `COM5`)** :
+  1. Flash `station-s3` (`COM6`) et `dashboard-cyd` (`COM5`) : `idf.py -p COM6 flash` et `idf.py -p COM5 flash`.
+  2. `python tools/g29_qualification_v2.py --port COM6 --cyd-port COM5 --allow-partial --out qual_v2_1.json`.
+  3. Maintien pédales à 0 %, 25 %, 50 %, 75 %, 100 % pendant 60 s chacun, relevé `hid` (`identical_reports`, `set_idle_*`, `get_report`), déconnexion USB physique et blocage simulé.

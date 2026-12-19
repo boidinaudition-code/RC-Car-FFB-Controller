@@ -1,8 +1,8 @@
 #pragma once
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 
 namespace rc::usb {
 inline constexpr std::size_t kReportBytes=64, kDescriptorBytes=1024, kQueueSize=8;
@@ -92,20 +92,20 @@ class Transport {
   const auto& descriptor() const { return descriptor_; }
   std::size_t descriptor_size() const { return descriptor_size_; }
 
-  // Accesseurs pour la file d'événements HID
-  std::uint32_t hid_dropped() const { return hid_dropped_; }
-  std::uint32_t hid_received() const { return hid_received_; }
-  std::uint32_t hid_consumed() const { return hid_consumed_; }
-  std::uint32_t hid_max_occupancy() const { return hid_max_occupancy_; }
-  std::uint32_t hid_current_occupancy() const { return static_cast<std::uint32_t>(hid_count_); }
-  std::uint32_t hid_cw_ticks() const { return hid_cw_ticks_; }
-  std::uint32_t hid_ccw_ticks() const { return hid_ccw_ticks_; }
-  void hid_increment_cw() { ++hid_cw_ticks_; }
-  void hid_increment_ccw() { ++hid_ccw_ticks_; }
+  // Accesseurs pour la file d'événements HID (thread-safe producteur/consommateur)
+  std::uint32_t hid_dropped() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_dropped_; }
+  std::uint32_t hid_received() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_received_; }
+  std::uint32_t hid_consumed() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_consumed_; }
+  std::uint32_t hid_max_occupancy() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_max_occupancy_; }
+  std::uint32_t hid_current_occupancy() const { std::lock_guard<std::mutex> lk(hid_mutex_); return static_cast<std::uint32_t>(hid_count_); }
+  std::uint32_t hid_cw_ticks() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_cw_ticks_; }
+  std::uint32_t hid_ccw_ticks() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_ccw_ticks_; }
+  void hid_increment_cw() { std::lock_guard<std::mutex> lk(hid_mutex_); ++hid_cw_ticks_; }
+  void hid_increment_ccw() { std::lock_guard<std::mutex> lk(hid_mutex_); ++hid_ccw_ticks_; }
   bool hid_pop_event(HidEvent& out) { return pop_hid_event(out); }
   void hid_clear();
-  bool hid_queue_empty() const { return hid_count_ == 0; }
-  std::size_t hid_queue_size() const { return hid_count_; }
+  bool hid_queue_empty() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_count_ == 0; }
+  std::size_t hid_queue_size() const { std::lock_guard<std::mutex> lk(hid_mutex_); return hid_count_; }
 
  private:
   Interface interface_{};
@@ -121,6 +121,7 @@ class Transport {
   std::uint16_t captured_{};
   bool capturing_{};
 
+  mutable std::mutex hid_mutex_{};
   std::array<HidEvent, kHidEventQueueSize> hid_events_{};
   std::size_t hid_head_{}, hid_count_{};
   std::uint32_t hid_dropped_{};

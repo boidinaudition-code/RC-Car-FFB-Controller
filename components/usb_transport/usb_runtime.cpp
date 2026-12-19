@@ -323,6 +323,10 @@ bool UsbRuntimeService::hid_pop_event(Transport::HidEvent& out) {
   return transport.hid_pop_event(out);
 }
 
+void UsbRuntimeService::hid_clear() {
+  transport.hid_clear();
+}
+
 bool UsbRuntimeService::hid_queue_empty() const {
   return transport.hid_queue_empty();
 }
