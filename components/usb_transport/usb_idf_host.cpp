@@ -121,7 +121,43 @@ bool IdfHost::try_auto_mode_switch() {
   return start_mode_switch();
 }
 
+bool IdfHost::request_set_idle(std::uint8_t duration_units) {
+  if (!reading_ || closing_ || ctrl_pending_ || !transport_.connected() ||
+      interface_.compat_mode) return false;
+  ++idle_attempts_;
+  const std::uint8_t setup[]{0x21,0x0a,0,duration_units,interface_.number,0,0,0};
+  std::memcpy(control_->data_buffer,setup,8);
+  control_->device_handle=device_; control_->bEndpointAddress=0;
+  control_->num_bytes=8; control_->timeout_ms=500;
+  idle_result_=1;
+  if (usb_host_transfer_submit_control(client_,control_)!=ESP_OK) {
+    idle_result_=3; return false;
+  }
+  hid_control_=HidControl::SetIdle; hid_control_started_=now_; ctrl_pending_=true;
+  return true;
+}
+
+bool IdfHost::request_get_report() {
+  if (!reading_ || closing_ || ctrl_pending_ || !transport_.connected() ||
+      interface_.compat_mode || interface_.number!=0) return false;
+  ++get_report_attempts_;
+  const std::uint8_t setup[]{0xa1,0x01,0,1,interface_.number,0,12,0};
+  std::memcpy(control_->data_buffer,setup,8);
+  control_->device_handle=device_; control_->bEndpointAddress=0;
+  control_->num_bytes=8+((12+ep0_mps_-1)/ep0_mps_)*ep0_mps_;
+  control_->timeout_ms=500;
+  get_report_result_=1;
+  if (usb_host_transfer_submit_control(client_,control_)!=ESP_OK) {
+    get_report_result_=3; return false;
+  }
+  hid_control_=HidControl::GetReport; hid_control_started_=now_; ctrl_pending_=true;
+  return true;
+}
+
 void IdfHost::open(std::uint8_t address) {
+  idle_auto_attempted_=false;
+  idle_result_=get_report_result_=0;
+  hid_control_=HidControl::None;
   observed_vid_=observed_pid_=observed_bcd_device_=0;
   if (usb_host_device_open(client_,address,&device_)!=ESP_OK) { fail(Error::Io); return; }
   const usb_device_desc_t* d=nullptr;
@@ -215,6 +251,7 @@ void IdfHost::open(std::uint8_t address) {
   control_->device_handle=device_; control_->bEndpointAddress=0;
   const unsigned mps=d->bMaxPacketSize0;
   if (mps!=8 && mps!=16 && mps!=32 && mps!=64) { fail(Error::Descriptor); return; }
+  ep0_mps_=mps;
   control_->num_bytes=8+((interface_.descriptor_bytes+mps-1)/mps)*mps;
   control_->timeout_ms=1000;
   descriptor_started_=now_;
@@ -226,6 +263,18 @@ void IdfHost::completed(usb_transfer_t* t) {
   auto& h=*static_cast<IdfHost*>(t->context);
   const bool control=(t==h.control_);
   if (control) h.ctrl_pending_=false; else h.input_pending_=false;
+  if (control && h.hid_control_!=HidControl::None) {
+    const auto kind=h.hid_control_;
+    h.hid_control_=HidControl::None;
+    const bool ok=!h.closing_ && t->status==USB_TRANSFER_STATUS_COMPLETED &&
+        (kind==HidControl::SetIdle ? t->actual_num_bytes==8 : t->actual_num_bytes==20);
+    if (kind==HidControl::SetIdle) h.idle_result_=ok?2:3;
+    else {
+      h.get_report_result_=ok?2:3;
+      // Diagnostic only: do not inject EP0 samples into interrupt FIFO.
+    }
+    return;
+  }
   if (h.closing_) return;
   if (t->status!=USB_TRANSFER_STATUS_COMPLETED) { h.fail(Error::Io); return; }
 
@@ -279,11 +328,18 @@ void IdfHost::close_if_drained() {
 void IdfHost::step(std::uint32_t now) {
   now_=now;
   // Timeout GET_DESCRIPTOR natif (1 s).
-  if (ctrl_pending_ && !closing_ &&
+  if (ctrl_pending_ && !closing_ && hid_control_==HidControl::None &&
       !interface_.compat_mode &&  // pas un SET_REPORT de bascule en cours
       switch_state_!=ModeSwitchState::Cmd1Pending &&
       switch_state_!=ModeSwitchState::Cmd2Pending &&
       std::uint32_t(now-descriptor_started_)>=1000) fail(Error::Io);
+
+  if (ctrl_pending_ && !closing_ && hid_control_!=HidControl::None &&
+      std::uint32_t(now-hid_control_started_)>=500) {
+    if (hid_control_==HidControl::SetIdle) idle_result_=3;
+    else get_report_result_=3;
+    fail(Error::Io);
+  }
 
   // Timeout SET_REPORT / CMD en attente de bascule (500 ms par commande).
   if (ctrl_pending_ && !closing_ &&
@@ -314,6 +370,11 @@ void IdfHost::step(std::uint32_t now) {
   close_if_drained();
   if (!device_ && !closing_ && pending_address_) {
     auto address=pending_address_; pending_address_=0; open(address); close_if_drained();
+  }
+  if (station_idle_ && reading_ && !closing_ && !idle_auto_attempted_ &&
+      interface_.number==0 && observed_pid_==kPidG29Native) {
+    idle_auto_attempted_=true;
+    request_set_idle(5); // HID duration in 4 ms units
   }
   if (reading_ && !closing_ && !input_pending_) {
     input_->device_handle=device_; input_->bEndpointAddress=interface_.endpoint;
