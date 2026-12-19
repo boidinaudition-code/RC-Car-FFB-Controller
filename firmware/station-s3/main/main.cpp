@@ -129,7 +129,11 @@ void console_task(void* arg) {
           if (*p>='1' && *p<='0'+kFfbBenchMaxLevel && p[1]=='\0')
             ffb_cmd=(neg?-1:1)*(*p-'0');
         }
-        if (ffb_cmd!=kFfbBenchNoRequest || std::strncmp(line.data(),"ffb_test ",9)==0) {
+        if (ffb_cmd==kFfbBenchCenterPositive || ffb_cmd==kFfbBenchCenterNegative) {
+          reply=R"({"queued":false,"error":"polarity_unqualified"})";
+        } else if (ffb_cmd!=kFfbBenchNoRequest && !ffb_bench_command_valid(ffb_cmd)) {
+          reply=R"({"queued":false,"error":"independent_cutoff_unqualified"})";
+        } else if (ffb_cmd!=kFfbBenchNoRequest || std::strncmp(line.data(),"ffb_test ",9)==0) {
           const bool ok=ffb_cmd!=kFfbBenchNoRequest &&
               (ffb_cmd==0 || (!ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing && !ctx->app.params().is_dirty() &&
                ctx->app.ui_mode()==0 && ctx->app.qualification().steering_qualified)) &&

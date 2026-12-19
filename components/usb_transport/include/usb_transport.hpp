@@ -19,9 +19,17 @@ inline constexpr int kFfbBenchPrepare=100;
 inline constexpr int kFfbBenchCenterPositive=101;
 inline constexpr int kFfbBenchCenterNegative=-101;
 inline constexpr int kFfbBenchNoRequest=99;
+// No independently qualified cutoff or spring polarity on the physical board.
+#if defined(RC_FFB_FAKE_MOTOR) && defined(ESP_PLATFORM)
+#error "Fake motor permissions are forbidden on hardware"
+#endif
 inline constexpr bool ffb_bench_command_valid(int c) {
+#ifndef RC_FFB_FAKE_MOTOR
+  return c==0 || c==kFfbBenchPrepare;
+#else
   return (c>=-kFfbBenchMaxLevel && c<=kFfbBenchMaxLevel) ||
       c==kFfbBenchPrepare || c==kFfbBenchCenterPositive || c==kFfbBenchCenterNegative;
+#endif
 }
 
 inline constexpr std::size_t kReportBytes=64, kDescriptorBytes=1024, kQueueSize=8;

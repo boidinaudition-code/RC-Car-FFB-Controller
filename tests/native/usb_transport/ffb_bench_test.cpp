@@ -131,6 +131,27 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 }
 
 int main() {
+#ifndef RC_FFB_FAKE_MOTOR
+  Fixture f; f.ready();
+  const auto count=packets.size();
+  for (int i=-101;i<=101;++i)
+    if (i && i!=kFfbBenchPrepare) assert(!f.host.ffb_request(i));
+  assert(packets.size()==count && !out);
+  assert(f.host.ffb_request(0)); f.stop_end();
+#else
+  // No callback after flush: never reuse the buffer or permit rearming.
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1));
+    const auto count=packets.size();
+    f.advance(100); f.advance(20);
+    for(int i=0;i<100;i++) f.advance(20);
+    assert(f.host.ffb_state()==4 && halted && flushed && packets.size()==count);
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+    finish_out(USB_TRANSFER_STATUS_ERROR);
+    f.advance(20); assert_packet(0x13); finish_out();
+    f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.ffb_state()==4);
+  }
   {
     Fixture f;
     assert(!f.host.ffb_request(kFfbBenchPrepare,{32000,101,25,0}));
@@ -265,5 +286,12 @@ int main() {
     event(false); f.advance(1); assert(!closed);
     finish_out(USB_TRANSFER_STATUS_NO_DEVICE); finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
     f.advance(1); assert(closed && packets.size()==count && f.host.ffb_state()==4);
+    closed=false; event(true); f.advance(1); finish_control(); f.advance(1);
+    finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); f.advance(1);
+    assert(out); assert_packet(0x13); finish_out(); f.advance(1);
+    assert_packet(0xf5); finish_out(); f.advance(1);
+    assert(!out && packets.size()==count+2 && f.host.ffb_state()==4);
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
   }
+#endif
 }

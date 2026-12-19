@@ -63,6 +63,7 @@ class IdfHost {
   bool ffb_healthy() const;
   void ffb_tick();
   // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.
+  bool session_stop_started_{};
   unsigned stop_sequence_{};
   unsigned ffb_state_{}, ffb_completed_{}, ffb_errors_{};
   bool ffb_pending_{}, ffb_stop_pending_{}, ffb_prepare_pending_{};

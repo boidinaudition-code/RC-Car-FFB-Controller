@@ -199,6 +199,11 @@ bool IdfHost::ffb_motion_safe() const {
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 }
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
+#ifndef RC_FFB_FAKE_MOTOR
+  // Last-line allowlist, independent of the console, queue and task watchdog.
+  if (!stop_sequence || (payload[0]!=0x13 && payload[0]!=0xf5)) return false;
+  for (int i=1;i<7;++i) if (payload[i]) return false;
+#endif
   if (!ffb_target() || ffb_pending_ || (!stop_sequence && closing_)) return false;
   std::memcpy(ffb_out_->data_buffer,payload,7);
   ffb_out_->device_handle=device_; ffb_out_->bEndpointAddress=interface_.out_endpoint;
@@ -289,7 +294,10 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 void IdfHost::ffb_tick() {
 #ifdef RC_FFB_PREFLIGHT
   // Once per native session, after the first healthy G29 report.
-  if (!stop_sequence_ && ffb_state_==0 && ffb_healthy()) ffb_stop(false);
+  if (!session_stop_started_ && ffb_healthy()) {
+    session_stop_started_=true;
+    ffb_stop(ffb_state_==4); // keep fault latched even after successful F5
+  }
   if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=100) ffb_fault();
   if (ffb_state_==3 && (!ffb_motion_safe() ||
       std::uint32_t(now_-ffb_started_) >= (ffb_center_polarity_?3000u:250u))) {
@@ -347,6 +355,7 @@ void IdfHost::ffb_tick() {
 }
 
 void IdfHost::open(std::uint8_t address) {
+  session_stop_started_=false;
   stop_sequence_=0;
   if (ffb_state_!=4) ffb_state_=0;
   ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false;

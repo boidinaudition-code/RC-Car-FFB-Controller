@@ -79,6 +79,12 @@ target_include_directories(ffb_bench_test PRIVATE usb_transport/fakes ${USB_TRAN
 target_compile_definitions(ffb_bench_test PRIVATE RC_FFB_PREFLIGHT=1)
 target_compile_options(ffb_bench_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME ffb_bench COMMAND ffb_bench_test)
+add_executable(ffb_sim_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(ffb_sim_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(ffb_sim_test PRIVATE RC_FFB_PREFLIGHT=1 RC_FFB_FAKE_MOTOR=1)
+target_compile_options(ffb_sim_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME ffb_sim COMMAND ffb_sim_test)
 
 add_test(NAME usb_diagnostic_json
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
