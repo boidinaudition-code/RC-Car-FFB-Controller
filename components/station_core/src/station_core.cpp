@@ -757,7 +757,7 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   const std::int32_t delta=static_cast<std::int32_t>(decoded_.raw_steering_le16)-center;
   const auto& cal=params_.calibration();
   const std::int32_t span=delta<0 ? center-int(cal.left) : int(cal.right)-center;
-  const auto direction=std::abs(delta)<=400 ? 0 : std::clamp(-delta*1000/span,-1000,1000);
+  const auto direction=std::abs(delta)<=400 ? 0 : std::clamp<std::int32_t>(-delta*1000/span,-1000,1000);
   s.steering = (steering_identity_ok_ && qual_.report_fresh && qual_.pedals_qualified) ? static_cast<std::int16_t>(direction) : 0;
   s.accel = qual_.pedals_qualified ? channel_permille(pedal_map_.accel_channel) : 0;
   s.brake = qual_.pedals_qualified ? channel_permille(pedal_map_.brake_channel) : 0;
