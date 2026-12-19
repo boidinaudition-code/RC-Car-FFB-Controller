@@ -180,6 +180,8 @@ SemaphoreHandle_t svc_mutex = nullptr;
 UsbRuntimeSnapshot svc_snapshot{};
 std::atomic<bool> svc_started{false};
 std::atomic<bool> svc_mode_switch_req{false};
+std::atomic<int> svc_idle_req{-1};
+std::atomic<bool> svc_get_req{false};
 
 UsbHostState compute_host_state(const Transport& t, const IdfHost& h) {
   if (t.error() != Error::None) return UsbHostState::Fault;
@@ -194,6 +196,7 @@ UsbHostState compute_host_state(const Transport& t, const IdfHost& h) {
 }
 
 void service_client_task(void*) {
+  host.enable_station_idle();
   ESP_ERROR_CHECK(host.start());
   std::uint32_t last_epoch = 0;
   std::uint32_t last_report_ms = 0;
@@ -228,7 +231,12 @@ void service_client_task(void*) {
       last_report_ms = 0;
     }
 
+    const int idle=svc_idle_req.exchange(-1);
+    if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
+    if (svc_get_req.exchange(false)) host.request_get_report();
     UsbRuntimeSnapshot next{};
+    next.idle_result=host.idle_result(); next.get_report_result=host.get_report_result();
+    next.idle_attempts=host.idle_attempts(); next.get_report_attempts=host.get_report_attempts();
     next.state = compute_host_state(transport, host);
     next.interface_claimed = transport.connected();
     next.compat_mode = transport.compat_mode();
@@ -315,6 +323,15 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
   return copy;
 }
 
+bool UsbRuntimeService::request_set_idle(unsigned ms) {
+  if (ms>1020 || ms%4 || state()!=UsbHostState::NativeReady) return false;
+  int expected=-1;
+  return svc_idle_req.compare_exchange_strong(expected,static_cast<int>(ms/4));
+}
+bool UsbRuntimeService::request_get_report() {
+  if (state()!=UsbHostState::NativeReady) return false;
+  return !svc_get_req.exchange(true);
+}
 UsbHostState UsbRuntimeService::state() const {
   return snapshot().state;
 }
