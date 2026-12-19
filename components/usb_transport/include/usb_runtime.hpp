@@ -51,6 +51,7 @@ struct UsbRuntimeSnapshot {
   std::uint32_t hid_ccw_ticks{};
   // File HID (snapshot seulement - pas de pop)
   std::size_t hid_queue_size{};
+  unsigned get_accepted{}, get_superseded{}, get_invalid{};
   unsigned idle_result{}, get_report_result{}, idle_attempts{}, get_report_attempts{};
   bool hid_batch_valid{};
   std::vector<Transport::HidEvent> hid_batch{};
