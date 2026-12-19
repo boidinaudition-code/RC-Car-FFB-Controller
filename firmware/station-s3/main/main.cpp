@@ -74,10 +74,21 @@ void console_task(void* arg) {
         std::string reply;
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
-        if (std::strcmp(line.data(),"ffb_status")==0) {
+        if (std::strcmp(line.data(),"ffb_prepare")==0 ||
+            std::strcmp(line.data(),"ffb_test 1")==0 ||
+            std::strcmp(line.data(),"ffb_test -1")==0 ||
+            std::strcmp(line.data(),"ffb_stop")==0) {
+          const int cmd=std::strcmp(line.data(),"ffb_prepare")==0?2:
+              std::strcmp(line.data(),"ffb_test 1")==0?1:
+              std::strcmp(line.data(),"ffb_test -1")==0?-1:0;
+          const bool ok=(cmd==0 || ctx->app.qualification().steering_qualified) &&
+              ctx->usb.request_ffb_bench(cmd);
+          reply=ok?"{\"queued\":true}":"{\"queued\":false}";
+        } else if (std::strcmp(line.data(),"ffb_status")==0) {
           const auto u=ctx->usb.snapshot();
-          char b[256];
-          std::snprintf(b,sizeof(b),"{\"profile\":\"ffb_preflight\",\"output_enabled\":false,\"vid\":%u,\"pid\":%u,\"bcd\":%u,\"out_ep\":%u,\"out_mps\":%u,\"fresh\":%s,\"hid_dropped\":%lu}",
+          char b[384];
+          std::snprintf(b,sizeof(b),"{\"profile\":\"ffb_preflight\",\"output_enabled\":%s,\"ffb_state\":%u,\"ffb_completed\":%u,\"ffb_errors\":%u,\"vid\":%u,\"pid\":%u,\"bcd\":%u,\"out_ep\":%u,\"out_mps\":%u,\"fresh\":%s,\"hid_dropped\":%lu}",
+              u.ffb_state==3?"true":"false",u.ffb_state,u.ffb_completed,u.ffb_errors,
               unsigned(u.device.vid),unsigned(u.device.pid),unsigned(u.device.bcd_device),
               unsigned(u.device.out_ep),unsigned(u.device.out_mps),
               ctx->app.qualification().report_fresh?"true":"false",
