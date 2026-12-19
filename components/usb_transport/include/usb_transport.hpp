@@ -5,6 +5,7 @@
 #include <mutex>
 
 namespace rc::usb {
+inline constexpr int kG29BenchCenterRaw=31122; // horizontal mesuré sur le banc
 // Qualification FFB isolée : unités protocole, jamais des Nm.
 inline constexpr int kFfbBenchMaxLevel=6; // <= 5 % de la pleine échelle (127)
 inline constexpr int kFfbBenchPrepare=100;

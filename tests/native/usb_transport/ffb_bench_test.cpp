@@ -37,21 +37,21 @@ std::array<std::uint8_t,12> sample(int raw=31122, int pedal=255) {
   return {8,0,0,0,std::uint8_t(raw&255),std::uint8_t(raw>>8),
       std::uint8_t(pedal),255,255,128,128,16};
 }
-void finish_control(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED) {
+void finish_control(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int first=8) {
   assert(ctrl);
   auto* t=ctrl; ctrl=nullptr; t->status=status;
   const auto cmd=t->data_buffer[1];
   if (cmd==6) { t->actual_num_bytes=131; std::fill_n(t->data_buffer+8,123,0); }
   else if (cmd==1) {
-    t->actual_num_bytes=20; const auto s=sample();
+    t->actual_num_bytes=20; auto s=sample(); s[0]=first;
     std::copy(s.begin(),s.end(),t->data_buffer+8);
   } else { assert(cmd==0x0a); t->actual_num_bytes=8; }
   t->callback(t);
 }
-void finish_input(int raw=31122,int pedal=255,usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED) {
+void finish_input(int raw=31122,int pedal=255,usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int first=8) {
   assert(in);
   auto* t=in; in=nullptr; t->status=status; t->actual_num_bytes=12;
-  const auto s=sample(raw,pedal); std::copy(s.begin(),s.end(),t->data_buffer);
+  auto s=sample(raw,pedal); s[0]=first; std::copy(s.begin(),s.end(),t->data_buffer);
   t->callback(t);
 }
 void finish_out(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int len=7) {
@@ -127,6 +127,30 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 }
 
 int main() {
+  for (int sign : {-1,1}) {
+    Fixture f; f.ready();
+    f.report(kG29BenchCenterRaw+sign*3001); assert(!f.host.ffb_request(1));
+    f.report(kG29BenchCenterRaw+sign*3000); assert(f.host.ffb_request(1)); finish_out();
+    assert(f.host.ffb_request(0)); f.stop_end();
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kFfbBenchPrepare));
+    finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    f.stop_end(); f.report(); assert(!f.host.ffb_request(1));
+  }
+  {
+    Fixture f; f.ready(); assert(f.host.ffb_request(1)); finish_out();
+    finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    assert(f.host.ffb_state()==1); f.stop_end();
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+    f.report(); assert(!f.host.ffb_request(1));
+  }
+  {
+    Fixture f; f.ready(); assert(f.host.request_get_report());
+    finish_control(USB_TRANSFER_STATUS_COMPLETED,0);
+    assert(f.host.ffb_state()==1); f.stop_end();
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+  }
   // STOP seul, verrouillage sans préparation, plafond, aucun conflit EP0/OUT.
   {
     Fixture f;

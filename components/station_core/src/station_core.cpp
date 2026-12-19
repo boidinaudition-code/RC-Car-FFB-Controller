@@ -595,7 +595,7 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   }
 
   // Physical full travel, signed permille (+left per contracts.md), no driving expo or range applied.
-  constexpr std::int32_t center=31122;
+  constexpr std::int32_t center=rc::usb::kG29BenchCenterRaw;
   const std::int32_t delta=static_cast<std::int32_t>(decoded_.raw_steering_le16)-center;
   const std::int32_t span=delta<0 ? center : 65535-center;
   const auto direction=std::abs(delta)<=400 ? 0 : -delta*1000/span;

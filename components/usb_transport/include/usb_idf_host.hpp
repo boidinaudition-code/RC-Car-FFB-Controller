@@ -53,6 +53,8 @@ class IdfHost {
 
   bool ffb_submit(const std::uint8_t* payload, bool stop_sequence=false);
   bool ffb_target() const;
+  bool ffb_button_held_{};
+  void ffb_buttons(const std::uint8_t* report);
   bool ffb_motion_safe() const;
   void ffb_stop(bool fault);
   void ffb_fault();

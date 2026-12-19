@@ -183,13 +183,19 @@ bool IdfHost::ffb_healthy() const {
       (r.bytes[0]&15)<=8 && (r.bytes[3]&0xe0)==0 &&
       std::uint32_t(now_-r.local_ms)<200;
 }
+void IdfHost::ffb_buttons(const std::uint8_t* p) {
+  // Observe each report before EP0 masking or coalescing of input events.
+  ffb_button_held_=p[0]!=8 || p[1]!=0 || p[2]!=0 || p[3]!=0;
+  if (ffb_button_held_ && (ffb_prepare_pending_ || ffb_state_==2 || ffb_state_==3))
+    ffb_stop(false);
+}
 bool IdfHost::ffb_motion_safe() const {
-  if (!ffb_healthy()) return false;
+  if (ffb_button_held_ || !ffb_healthy()) return false;
   const auto& r=transport_.latest();
   const int raw=int(r.bytes[4])|(int(r.bytes[5])<<8);
   // Fenêtre conservatrice autour du centre mesuré (31122).
   // Toute pédale pressée ou sortie de fenêtre arrête l'essai.
-  return raw>=25122 && raw<=37122 &&
+  return std::abs(raw-kG29BenchCenterRaw)<=6000 &&
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 }
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
@@ -259,7 +265,7 @@ bool IdfHost::ffb_request(int command) {
       std::uint32_t(now_-ffb_ready_ms_)>=10000) return false;
   const auto& r=transport_.latest();
   const unsigned raw=unsigned(r.bytes[4])|(unsigned(r.bytes[5])<<8);
-  if (raw<28115 || raw>34115) return false;
+  if (std::abs(int(raw)-kG29BenchCenterRaw)>3000) return false;
   // Une seule autorisation, consommée par une impulsion ou une session de recentrage.
   ffb_state_=3; ffb_started_=now_; ffb_last_update_=now_; ffb_level_=0;
   if (command==kFfbBenchCenterPositive || command==kFfbBenchCenterNegative) {
@@ -310,7 +316,7 @@ void IdfHost::ffb_tick() {
       std::uint32_t(now_-ffb_last_update_)<20) return;
   ffb_last_update_=now_;
   const auto& r=transport_.latest();
-  const int error=31122-(int(r.bytes[4])|(int(r.bytes[5])<<8));
+  const int error=kG29BenchCenterRaw-(int(r.bytes[4])|(int(r.bytes[5])<<8));
   const int magnitude=std::min(kFfbBenchMaxLevel,std::max(0,(std::abs(error)-400)/800));
   const int target=(error<0?-1:1)*ffb_center_polarity_*magnitude;
   // Baisse immédiate, inversion via zéro et montée d'une unité par tick.
@@ -480,6 +486,7 @@ void IdfHost::completed(usb_transfer_t* t) {
         } else if (h.get_start_generation_!=h.interrupt_generation_) {
           ++h.get_superseded_;
         } else {
+          h.ffb_buttons(p);
           // EP0 level snapshot: preserve interrupt button levels to avoid false edges.
           std::uint8_t sample[12];
           std::memcpy(sample,p,12);
@@ -524,6 +531,7 @@ void IdfHost::completed(usb_transfer_t* t) {
     if (t->actual_num_bytes<0) { h.fail(Error::Length); return; }
     const auto error=h.transport_.input(h.transfer_epoch_,t->data_buffer,
                                          static_cast<std::size_t>(t->actual_num_bytes),h.now_);
+    if (error==Error::None && t->actual_num_bytes==12) h.ffb_buttons(t->data_buffer);
     if (error!=Error::None) {
       if (h.transport_.connected()) h.fail(error);
       else if (h.ffb_state_!=0) h.ffb_stop(true);
