@@ -6,6 +6,7 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -28,8 +29,7 @@ constexpr uart_port_t kUartPort = UART_NUM_1;
 constexpr int kTxGpio = 17;
 constexpr int kRxGpio = 18;
 constexpr int kUartBaud = 115200;
-constexpr std::uint64_t kStationBoot = 0x53544131ULL;
-constexpr std::uint64_t kCydEpoch = 0x43594435ULL;
+
 
 std::uint32_t now_ms() { return static_cast<std::uint32_t>(esp_timer_get_time() / 1000); }
 
@@ -48,7 +48,8 @@ void init_uart() {
 
 struct AppContext {
   UsbRuntimeService usb;
-  StationApp app{kStationBoot, kCydEpoch};
+  StationApp app;
+  explicit AppContext(std::uint64_t boot) : app(boot, 0) {}
   SemaphoreHandle_t mutex = nullptr;
 };
 
@@ -90,7 +91,12 @@ void console_task(void* arg) {
 
 extern "C" void app_main() {
   init_uart();
-  static AppContext ctx;
+  std::uint64_t boot{};
+  esp_fill_random(&boot, sizeof(boot));
+  if (!boot) boot=1;
+  static AppContext ctx(boot);
+  std::uint64_t epoch=0;
+  std::uint32_t last_hello=0;
   ctx.mutex = xSemaphoreCreateMutex();
   ESP_ERROR_CHECK(ctx.usb.start() ? ESP_OK : ESP_FAIL);
   xTaskCreate(console_task, "station_console", 4096, &ctx, 4, nullptr);
@@ -111,9 +117,9 @@ extern "C" void app_main() {
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
 
-    if (ctx.app.should_emit_snapshot(ms)) {
+    if (epoch && elapsed_ms(ms,last_hello)<1000 && ctx.app.should_emit_snapshot(ms)) {
       const auto snap = ctx.app.build_snapshot(ms);
-      const UartFrame frame{{UartType::Snapshot, kStationBoot, kCydEpoch, seq}, snap};
+      const UartFrame frame{{UartType::Snapshot, boot, epoch, seq}, snap};
       const auto enc = codec.encode_uart(frame, Direction::StationToCyd, {tx_buf.data(), tx_buf.size()});
       if (enc.value.has_value()) {
         uart_write_bytes(kUartPort, tx_buf.data(), *enc.value);
@@ -124,9 +130,9 @@ extern "C" void app_main() {
       }
     }
 
-    if (ctx.app.should_emit_diag(ms)) {
+    if (epoch && elapsed_ms(ms,last_hello)<1000 && ctx.app.should_emit_diag(ms)) {
       const auto diag = ctx.app.build_diag(seq > 1 ? seq - 1 : 1);
-      const UartFrame frame{{UartType::Diag, kStationBoot, kCydEpoch, seq}, diag};
+      const UartFrame frame{{UartType::Diag, boot, epoch, seq}, diag};
       const auto enc = codec.encode_uart(frame, Direction::StationToCyd, {tx_buf.data(), tx_buf.size()});
       if (enc.value.has_value()) {
         uart_write_bytes(kUartPort, tx_buf.data(), *enc.value);
@@ -144,7 +150,15 @@ extern "C" void app_main() {
       for (int i = 0; i < len; ++i) {
         const auto maybe_dec = rx.feed(rx_buf[static_cast<std::size_t>(i)], Direction::CydToStation);
         if (maybe_dec.has_value()) {
-          if (maybe_dec->value.has_value() && maybe_dec->value->header.type == UartType::UiStatus) {
+          if (maybe_dec->value && maybe_dec->value->header.type == UartType::Hello) {
+            const auto next=maybe_dec->value->header.cyd_epoch;
+            if (next && next!=epoch) {
+              epoch=next; seq=1;
+              ctx.app.set_cyd_epoch(epoch);
+              ESP_LOGI(kTag, "CYD HELLO received");
+            }
+            if (next) last_hello=ms;
+          } else if (maybe_dec->value.has_value() && maybe_dec->value->header.type == UartType::UiStatus) {
             if (const auto* ui = std::get_if<UiStatus>(&maybe_dec->value->payload)) {
               ctx.app.on_ui_status(*ui, maybe_dec->value->header.station_boot, maybe_dec->value->header.cyd_epoch, ms);
             }
