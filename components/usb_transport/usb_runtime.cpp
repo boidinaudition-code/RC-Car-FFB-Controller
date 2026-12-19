@@ -304,7 +304,7 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
     copy = svc_snapshot;
     copy.hid_batch_valid = true;
     Transport::HidEvent ev{};
-    for (unsigned i=0; i<32 && transport.pop_hid_event(ev); ++i)
+    for (unsigned i=0; i<Transport::kHidEventQueueSize && transport.hid_pop_event(ev); ++i)
       copy.hid_batch.push_back(ev);
     copy.hid_consumed = transport.hid_consumed();
     copy.hid_current_occupancy = transport.hid_current_occupancy();
