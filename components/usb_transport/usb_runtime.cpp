@@ -182,6 +182,8 @@ std::atomic<bool> svc_started{false};
 std::atomic<bool> svc_mode_switch_req{false};
 std::atomic<int> svc_idle_req{-1};
 std::atomic<bool> svc_get_req{false};
+int svc_ffb_request=99;
+std::uint32_t svc_ffb_epoch{}, svc_ffb_ms{};
 
 UsbHostState compute_host_state(const Transport& t, const IdfHost& h) {
   if (t.error() != Error::None) return UsbHostState::Fault;
@@ -231,10 +233,16 @@ void service_client_task(void*) {
       last_report_ms = 0;
     }
 
+    if (svc_ffb_request!=99) {
+      const int cmd=svc_ffb_request; svc_ffb_request=99;
+      if (cmd==0 || (svc_ffb_epoch==transport.epoch() && std::uint32_t(now-svc_ffb_ms)<100))
+        host.ffb_request(cmd);
+    }
     const int idle=svc_idle_req.exchange(-1);
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
     if (svc_get_req.exchange(false)) host.request_get_report();
     UsbRuntimeSnapshot next{};
+    next.ffb_state=host.ffb_state(); next.ffb_completed=host.ffb_completed(); next.ffb_errors=host.ffb_errors();
     next.get_accepted=host.get_accepted(); next.get_superseded=host.get_superseded();
     next.get_invalid=host.get_invalid();
     next.idle_result=host.idle_result(); next.get_report_result=host.get_report_result();
@@ -333,6 +341,14 @@ bool UsbRuntimeService::request_set_idle(unsigned ms) {
 bool UsbRuntimeService::request_get_report() {
   if (state()!=UsbHostState::NativeReady) return false;
   return !svc_get_req.exchange(true);
+}
+bool UsbRuntimeService::request_ffb_bench(int command) {
+  // Host operations must execute on the registered USB client task.
+  if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
+  const bool ok=svc_ffb_request==99 || command==0;
+  if (ok) { svc_ffb_request=command; svc_ffb_epoch=svc_snapshot.usb_epoch; svc_ffb_ms=now_ms(); }
+  xSemaphoreGive(svc_mutex);
+  return ok;
 }
 UsbHostState UsbRuntimeService::state() const {
   return snapshot().state;
