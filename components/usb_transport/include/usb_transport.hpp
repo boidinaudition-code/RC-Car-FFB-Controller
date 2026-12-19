@@ -34,10 +34,15 @@ struct WatchdogTrace {
   bool fixed_ack{}, watchdog_ack{}, cleanup_ack{};
   bool refresh{};
   unsigned stop_acks{}, max_gap_ms{};
+#ifdef RC_G29_WD24
+  unsigned return_epoch{}, stop_epoch{}, baseline{}, peak_delta{}, samples{};
+#endif
 };
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
-#ifdef RC_G29_WATCHDOG
+#ifdef RC_G29_WD24
+  return c==0 || c==kWdRefresh;
+#elif defined(RC_G29_WATCHDOG)
   return c==0 || c==kWdShort || c==kWdLong || c==kWdRefresh;
 #endif
 #ifndef RC_FFB_FAKE_MOTOR

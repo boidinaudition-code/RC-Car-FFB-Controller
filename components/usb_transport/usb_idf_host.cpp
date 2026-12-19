@@ -193,6 +193,15 @@ bool IdfHost::ffb_healthy() const {
       std::uint32_t(now_-r.local_ms)<200;
 }
 void IdfHost::ffb_buttons(const std::uint8_t* p) {
+#ifdef RC_G29_WD24
+  if (wd_trace.cycles && ffb_target() && !device_gone_) {
+    const int raw=int(p[4])|(int(p[5])<<8);
+    wd_trace.peak_delta=std::max(wd_trace.peak_delta,unsigned(std::abs(raw-int(wd_trace.baseline))));
+    ++wd_trace.samples;
+    if (transfer_epoch_!=wd_trace.epoch) wd_trace.return_epoch=transfer_epoch_;
+    if (wd_!=Wd::Idle && (p[6]<250 || p[7]<250 || p[8]<250)) ffb_stop(true);
+  }
+#endif
   // Observe each report before EP0 masking or coalescing of input events.
   ffb_button_held_=p[0]!=8 || p[1]!=0 || p[2]!=0 || p[3]!=0;
 #ifdef RC_G29_WATCHDOG
@@ -217,6 +226,9 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   if (!stop_sequence) {
     const bool loop=payload[0]==0x0d &&
         ((wd_==Wd::Fixed && payload[1]==1) || (wd_==Wd::Restore && !payload[1]));
+#ifdef RC_G29_WD24
+    if (payload[0]==0x0a && payload[1]!=0 && payload[1]!=100) return false;
+#endif
     const bool timer=payload[0]==0x0a &&
         ((wd_==Wd::Arm && (payload[1]==50 || payload[1]==100)) ||
          (wd_==Wd::Disable && !payload[1]));
@@ -299,7 +311,14 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   if (wd_!=Wd::Idle || ffb_state_ || !stop_sequence_ || !ffb_healthy() ||
       ffb_pending_ || ffb_stop_pending_ || wd_trace.cycles) return false;
   if (ffb_button_held_) return false;
+#ifdef RC_G29_WD24
+  if (!ffb_motion_safe() || command!=kWdRefresh) return false;
+#endif
   wd_trace={"running",command==kWdShort?50u:100u,unsigned(transfer_epoch_),0,false,false,false};
+#ifdef RC_G29_WD24
+  const auto& sample=transport_.latest();
+  wd_trace.baseline=unsigned(sample.bytes[4])|(unsigned(sample.bytes[5])<<8);
+#endif
   wd_trace.refresh=command==kWdRefresh;
   wd_=Wd::Fixed;
   ffb_state_=1;
@@ -337,6 +356,12 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 #ifdef RC_G29_WATCHDOG
 void IdfHost::wd_tick() {
   if (ffb_pending_) return;
+#ifdef RC_G29_WD24
+  if ((wd_==Wd::Fixed || wd_==Wd::Arm || wd_==Wd::Refresh) && !ffb_motion_safe()) {
+    ffb_stop(true);
+    return;
+  }
+#endif
   if (wd_==Wd::Refresh) {
     const auto age=std::uint32_t(now_-wd_start_);
     if (!ffb_healthy() || ffb_button_held_ || age>=100) {
@@ -588,6 +613,10 @@ void IdfHost::completed(usb_transfer_t* t) {
       if (h.ffb_stage_==0 && t->data_buffer[0]==0x13) h.ffb_stage_=1;
       else if (h.ffb_stage_==1 && t->data_buffer[0]==0xf5) {
         h.ffb_stop_pending_=false; h.ffb_stage_=0;
+#ifdef RC_G29_WD24
+        if (h.wd_trace.cycles && h.transfer_epoch_!=h.wd_trace.epoch)
+          h.wd_trace.stop_epoch=h.transfer_epoch_;
+#endif
         if (h.ffb_state_!=4) {
           ++h.stop_sequence_;
           h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_motion_safe()?2:0;

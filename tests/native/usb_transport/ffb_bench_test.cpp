@@ -157,6 +157,27 @@ int main() {
     assert(f.host.ffb_state()==4 && !f.host.wd_trace.stop_acks);
     f.stop_end(4);
   }
+#ifdef RC_G29_WD24
+  {
+    Fixture f;
+    for (int cmd:{1,-1,kWdLong,kWdShort,kFfbBenchPrepare,kFfbBenchCenterPositive,kFfbBenchCenterNegative})
+      assert(!f.host.ffb_request(cmd));
+    f.report(31122,200); assert(!f.host.ffb_request(kWdRefresh));
+    f.report(); assert(f.host.ffb_request(kWdRefresh));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    for (int i=0;i<10;++i) { f.report(); f.advance(50); assert_packet(0x13); finish_out(); }
+    f.advance(150); if (ctrl) finish_control(); event(false);
+    finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
+    f.advance(1); event(true); f.advance(1); finish_control(); f.advance(1);
+    finish_control(USB_TRANSFER_STATUS_ERROR); f.advance(1);
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    f.report(32122);
+    const auto& trace=f.host.wd_trace;
+    assert(trace.stop_epoch && trace.stop_epoch==trace.return_epoch && trace.peak_delta==1000);
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kWdRefresh));
+    for (const auto& packet:packets) assert(packet[0]!=0x11);
+  }
+#else
   for (int cmd:{kWdShort,kWdLong}) {
     Fixture f;
     assert(!f.host.ffb_request(1) && !f.host.ffb_request(kFfbBenchCenterPositive));
@@ -192,6 +213,7 @@ int main() {
     f.advance(1); finish_out(); assert(f.host.ffb_request(0));
     f.stop_end(4); assert(!f.host.wd_trace.watchdog_ack);
   }
+#endif
 #elif !defined(RC_FFB_FAKE_MOTOR)
   Fixture f; f.ready();
   const auto count=packets.size();

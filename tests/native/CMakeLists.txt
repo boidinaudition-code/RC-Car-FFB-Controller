@@ -93,6 +93,13 @@ target_compile_definitions(g29_watchdog_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_W
 target_compile_options(g29_watchdog_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME g29_watchdog COMMAND g29_watchdog_test)
 
+add_executable(g29_wd24_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_wd24_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_wd24_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 RC_G29_WD24=1)
+target_compile_options(g29_wd24_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_wd24 COMMAND g29_wd24_test)
+
 add_test(NAME usb_diagnostic_json
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
 
