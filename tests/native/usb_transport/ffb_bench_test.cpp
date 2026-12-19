@@ -81,8 +81,8 @@ struct Fixture {
   void report(int raw=31122,int pedal=255) {
     finish_input(raw,pedal); host.step(t); drain();
   }
-  void ready() {
-    assert(host.ffb_request(kFfbBenchPrepare));
+  void ready(BenchSpring spring={}) {
+    assert(host.ffb_request(kFfbBenchPrepare,spring));
     advance(1); assert_packet(0x13); finish_out();
     advance(1); assert_packet(0xf5); finish_out();
     assert(host.ffb_state()==2);
@@ -127,6 +127,24 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 }
 
 int main() {
+  {
+    Fixture f;
+    assert(!f.host.ffb_request(kFfbBenchPrepare,{32000,101,25,0}));
+    BenchSpring s{32000,0,100,0};
+    f.ready(s);
+    assert(!f.host.ffb_request(kFfbBenchCenterPositive));
+    assert(f.host.ffb_request(kFfbBenchCenterPositive,s));
+    f.report(28000); f.advance(20); assert(!out);
+    assert(f.host.ffb_request(0)); f.stop_end();
+  }
+  {
+    Fixture f;
+    BenchSpring s{32000,30,25,100};
+    f.ready(s); assert(f.host.ffb_request(kFfbBenchCenterPositive,s));
+    f.report(30700); f.advance(20); assert_packet(0x11,1); finish_out();
+    f.report(30800); f.advance(20); assert_packet(0x13); finish_out();
+    assert(f.host.ffb_request(0)); f.stop_end();
+  }
   for (int sign : {-1,1}) {
     Fixture f; f.ready();
     f.report(kG29BenchCenterRaw+sign*3001); assert(!f.host.ffb_request(1));

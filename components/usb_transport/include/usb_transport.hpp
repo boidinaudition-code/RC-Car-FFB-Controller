@@ -7,6 +7,13 @@
 namespace rc::usb {
 inline constexpr int kG29BenchCenterRaw=31122; // horizontal mesuré sur le banc
 // Qualification FFB isolée : unités protocole, jamais des Nm.
+struct BenchSpring {
+  int center=kG29BenchCenterRaw;
+  unsigned gain=30, strength=25, damping=0;
+  bool valid() const {
+    return center>=29768 && center<=35768 && gain<=100 && strength<=100 && damping<=100;
+  }
+};
 inline constexpr int kFfbBenchMaxLevel=6; // <= 5 % de la pleine échelle (127)
 inline constexpr int kFfbBenchPrepare=100;
 inline constexpr int kFfbBenchCenterPositive=101;

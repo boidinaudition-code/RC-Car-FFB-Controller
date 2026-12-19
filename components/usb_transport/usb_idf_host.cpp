@@ -195,7 +195,7 @@ bool IdfHost::ffb_motion_safe() const {
   const int raw=int(r.bytes[4])|(int(r.bytes[5])<<8);
   // Fenêtre conservatrice autour du centre mesuré (31122).
   // Toute pédale pressée ou sortie de fenêtre arrête l'essai.
-  return std::abs(raw-kG29BenchCenterRaw)<=6000 &&
+  return std::abs(raw-kG29BenchCenterRaw)<=6000 && std::abs(raw-spring_.center)<=6000 &&
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 }
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
@@ -247,7 +247,8 @@ bool IdfHost::ffb_out_recover() {
 #endif
 }
 
-bool IdfHost::ffb_request(int command) {
+bool IdfHost::ffb_request(int command, BenchSpring spring) {
+  if (command && !spring.valid()) return false;
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;
 #else
@@ -256,6 +257,7 @@ bool IdfHost::ffb_request(int command) {
     ffb_stop(false);
     return true;
   }
+  if (ffb_state_==0 && command==kFfbBenchPrepare) spring_=spring;
   if (!ffb_motion_safe() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
   if (command==kFfbBenchPrepare && ffb_state_==0) {
     ffb_stop(false); ffb_prepare_pending_=true;
@@ -265,7 +267,10 @@ bool IdfHost::ffb_request(int command) {
       std::uint32_t(now_-ffb_ready_ms_)>=10000) return false;
   const auto& r=transport_.latest();
   const unsigned raw=unsigned(r.bytes[4])|(unsigned(r.bytes[5])<<8);
-  if (std::abs(int(raw)-kG29BenchCenterRaw)>3000) return false;
+  if (std::abs(int(raw)-kG29BenchCenterRaw)>3000 || std::abs(int(raw)-spring_.center)>3000 || spring.center!=spring_.center ||
+      spring.gain!=spring_.gain || spring.strength!=spring_.strength ||
+      spring.damping!=spring_.damping) return false;
+  last_error_=spring_.center-int(raw);
   // Une seule autorisation, consommée par une impulsion ou une session de recentrage.
   ffb_state_=3; ffb_started_=now_; ffb_last_update_=now_; ffb_level_=0;
   if (command==kFfbBenchCenterPositive || command==kFfbBenchCenterNegative) {
@@ -316,8 +321,14 @@ void IdfHost::ffb_tick() {
       std::uint32_t(now_-ffb_last_update_)<20) return;
   ffb_last_update_=now_;
   const auto& r=transport_.latest();
-  const int error=kG29BenchCenterRaw-(int(r.bytes[4])|(int(r.bytes[5])<<8));
-  const int magnitude=std::min(kFfbBenchMaxLevel,std::max(0,(std::abs(error)-400)/800));
+  const int error=spring_.center-(int(r.bytes[4])|(int(r.bytes[5])<<8));
+  // Scale within the original bench envelope. Approach damping only reduces torque.
+  const int distance=std::max(0,std::abs(error)-400);
+  const int envelope=std::min(kFfbBenchMaxLevel,distance/800);
+  int magnitude=std::min(envelope,int(distance*spring_.gain*spring_.strength/600000));
+  if (std::abs(error)<std::abs(last_error_))
+    magnitude=(magnitude*int(100-spring_.damping)+50)/100;
+  last_error_=error;
   const int target=(error<0?-1:1)*ffb_center_polarity_*magnitude;
   // Baisse immédiate, inversion via zéro et montée d'une unité par tick.
   int level=target;

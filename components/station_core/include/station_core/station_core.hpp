@@ -139,6 +139,21 @@ private:
   bool initialized_ = false;
 };
 
+struct Calibration {
+  unsigned left=0, right=65535;
+  unsigned center=rc::usb::kG29BenchCenterRaw;
+  std::array<std::uint8_t,3> rest{255,255,255}, full{};
+  bool valid() const {
+    if (center<29768 || center>35768) return false;
+    if (left>=center || right<=center || right>65535) return false;
+    const auto lo=center-left, hi=right-center;
+    if (lo<13107 || hi<13107 || 2*lo>3*hi || 2*hi>3*lo) return false;
+    for (unsigned i=0;i<3;++i) if (rest[i]<240 || full[i]>55) return false;
+    return true;
+  }
+};
+using BenchRecord=std::array<std::uint8_t,50>;
+
 class ParamStore {
 public:
   ParamStore();
@@ -154,9 +169,18 @@ public:
   std::int32_t candidate() const { return candidate_; }
   std::uint32_t param_revision() const { return param_revision_; }
   std::uint32_t saved_revision() const { return saved_revision_; }
+  BenchRecord record() const;
+  bool restore(const BenchRecord&);
+  void saved(std::uint32_t rev) { if (rev==param_revision_) saved_revision_=rev; }
+  const Calibration& calibration() const { return calibration_; }
+  void calibrate(const Calibration& c) {
+    if (c.valid()) { calibration_=c; ++param_revision_; }
+  }
   bool is_dirty() const { return param_revision_ != saved_revision_; }
 
 private:
+  Calibration calibration_{};
+  std::array<rc::contracts::ProfileSettings,3> profiles_=rc::contracts::kProfileDefaults;
   std::array<std::int32_t, 15> values_{};
   ParamId editing_param_ = ParamId::None;
   std::int32_t candidate_ = 0;
@@ -183,7 +207,7 @@ public:
 
   StationApp(std::uint64_t station_boot, std::uint64_t cyd_epoch);
 
-  void set_cyd_epoch(std::uint64_t epoch) { cyd_epoch_=epoch; has_ui_status_=false; has_sent_snapshot_=false; has_sent_diag_=false; }
+  void set_cyd_epoch(std::uint64_t epoch) { abort_calibration(); cyd_epoch_=epoch; has_ui_status_=false; has_sent_snapshot_=false; has_sent_diag_=false; }
   void step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap);
   bool on_ui_status(const rc::contracts::UiStatus& ui, std::uint64_t station_boot,
                     std::uint64_t cyd_epoch, std::uint32_t now_ms);
@@ -216,6 +240,16 @@ public:
   const PedalMapConfig& pedal_map() const { return pedal_map_; }
   const ButtonMapConfig& button_map() const { return button_map_; }
   const ParamStore& params() const { return params_; }
+  rc::usb::BenchSpring spring() const {
+    return {int(params_.calibration().center),unsigned(params_.get(ParamId::GainPct)),
+            unsigned(params_.get(ParamId::CenterPct)),unsigned(params_.get(ParamId::DampingPct))};
+  }
+  bool restore(const BenchRecord& r) { return params_.restore(r); }
+  void saved(std::uint32_t rev) {
+    params_.saved(rev);
+    if (saving_ && !params_.is_dirty()) abort_calibration();
+  }
+  void save_failed() { if (saving_) capture_reason_=rc::contracts::Reason::SaveFailed; }
   StationStats& stats() { return stats_; }
   const StationStats& stats() const { return stats_; }
 
@@ -226,6 +260,28 @@ public:
 private:
   void auto_configure_pedal_map();
   void auto_configure_button_map();
+  Calibration pending_{};
+  struct Observation {
+    std::uint32_t ms;
+    std::array<int,3> axes;
+  };
+  std::array<Observation,64> history_{};
+  unsigned count_{}, cursor_{};
+  std::uint32_t clock_{}, activity_{};
+  bool saving_{};
+  rc::contracts::Reason capture_reason_{};
+  bool stable();
+  unsigned sample_center_{};
+  std::array<std::uint8_t,3> sample_pedals_{};
+  bool calibration_allowed_{};
+  std::uint8_t cal_step_{};
+  void abort_calibration() {
+    count_=cursor_=0;
+    capture_reason_=rc::contracts::Reason::None;
+    saving_=false;
+    if (subpage_) { subpage_=0; ui_mode_=0; cal_step_=0; }
+  }
+  void capture_step();
   void handle_navigation(const ButtonEvents& ev);
   bool action_pressed(const ButtonEvents& ev, LogicalAction action) const;
 

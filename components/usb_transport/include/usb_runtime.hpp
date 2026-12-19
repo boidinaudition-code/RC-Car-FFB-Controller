@@ -71,7 +71,7 @@ public:
   UsbHostState state() const;
   bool request_set_idle(unsigned ms);
   bool request_get_report();
-  bool request_ffb_bench(int command);
+  bool request_ffb_bench(int command, BenchSpring spring={});
   ModeSwitchResult request_manual_mode_switch();
   // Accesseurs file d'événements HID
   bool hid_pop_event(Transport::HidEvent& out);

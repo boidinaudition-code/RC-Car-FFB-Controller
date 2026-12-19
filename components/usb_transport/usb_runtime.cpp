@@ -182,6 +182,7 @@ std::atomic<bool> svc_started{false};
 std::atomic<bool> svc_mode_switch_req{false};
 std::atomic<int> svc_idle_req{-1};
 std::atomic<bool> svc_get_req{false};
+BenchSpring svc_spring{};
 int svc_ffb_request=kFfbBenchNoRequest;
 std::uint32_t svc_ffb_epoch{}, svc_ffb_ms{};
 
@@ -241,7 +242,7 @@ void service_client_task(void*) {
     if (svc_ffb_request!=kFfbBenchNoRequest) {
       const int cmd=svc_ffb_request; svc_ffb_request=kFfbBenchNoRequest;
       if (cmd==0 || (svc_ffb_epoch==transport.epoch() && std::uint32_t(now-svc_ffb_ms)<100))
-        host.ffb_request(cmd);
+        host.ffb_request(cmd,svc_spring);
     }
     const int idle=svc_idle_req.exchange(-1);
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
@@ -347,7 +348,8 @@ bool UsbRuntimeService::request_get_report() {
   if (state()!=UsbHostState::NativeReady) return false;
   return !svc_get_req.exchange(true);
 }
-bool UsbRuntimeService::request_ffb_bench(int command) {
+bool UsbRuntimeService::request_ffb_bench(int command, BenchSpring spring) {
+  if (command && !spring.valid()) return false;
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;
 #else
@@ -355,7 +357,7 @@ bool UsbRuntimeService::request_ffb_bench(int command) {
   if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
   const bool ok=ffb_bench_command_valid(command) &&
       (svc_ffb_request==kFfbBenchNoRequest || command==0);
-  if (ok) { svc_ffb_request=command; svc_ffb_epoch=svc_snapshot.usb_epoch; svc_ffb_ms=now_ms(); }
+  if (ok) { svc_spring=spring; svc_ffb_request=command; svc_ffb_epoch=svc_snapshot.usb_epoch; svc_ffb_ms=now_ms(); }
   xSemaphoreGive(svc_mutex);
   return ok;
 #endif

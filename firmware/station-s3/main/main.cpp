@@ -6,6 +6,8 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "nvs.h"
+#include "nvs_flash.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -55,7 +57,48 @@ struct AppContext {
   StationApp app;
   explicit AppContext(std::uint64_t boot) : app(boot, 0) {}
   SemaphoreHandle_t mutex = nullptr;
+  bool writing=false, storage_ok=false;
+  std::uint32_t last_command_ms=0;
+  nvs_handle_t nvs{};
 };
+
+constexpr const char* kBenchKey="g29_6401_v1";
+bool read_record(nvs_handle_t handle, BenchRecord& data) {
+  size_t size=data.size();
+  return nvs_get_blob(handle,kBenchKey,data.data(),&size)==ESP_OK && size==data.size();
+}
+
+// Only this worker writes. Never hold the station lock across a flash operation.
+void storage_task(void* arg) {
+  auto& ctx=*static_cast<AppContext*>(arg);
+  std::uint32_t seen=0, changed=0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(100));
+    xSemaphoreTake(ctx.mutex,portMAX_DELAY);
+    const auto& params=ctx.app.params();
+    const auto rev=params.param_revision();
+    const auto now=now_ms();
+    if (seen!=rev) { seen=rev; changed=now; }
+    if (!params.is_dirty() || params.is_editing() || now-changed<750 ||
+        now-ctx.last_command_ms<1000 || ctx.usb.snapshot().ffb_state!=0) {
+      xSemaphoreGive(ctx.mutex);
+      continue;
+    }
+    const auto data=params.record();
+    ctx.writing=true;
+    xSemaphoreGive(ctx.mutex);
+    BenchRecord check{};
+    const bool ok=nvs_set_blob(ctx.nvs,kBenchKey,data.data(),data.size())==ESP_OK &&
+        nvs_commit(ctx.nvs)==ESP_OK && read_record(ctx.nvs,check) && check==data;
+    xSemaphoreTake(ctx.mutex,portMAX_DELAY);
+    ctx.writing=false;
+    ctx.storage_ok=ok;
+    if (ok) ctx.app.saved(rev);
+    else { ctx.app.save_failed(); ESP_LOGE(kTag,"NVS verification failed"); }
+    xSemaphoreGive(ctx.mutex);
+    if (!ok) vTaskDelay(pdMS_TO_TICKS(5000));
+  }
+}
 
 void console_task(void* arg) {
   auto* ctx = static_cast<AppContext*>(arg);
@@ -88,8 +131,10 @@ void console_task(void* arg) {
         }
         if (ffb_cmd!=kFfbBenchNoRequest || std::strncmp(line.data(),"ffb_test ",9)==0) {
           const bool ok=ffb_cmd!=kFfbBenchNoRequest &&
-              (ffb_cmd==0 || ctx->app.qualification().steering_qualified) &&
-              ctx->usb.request_ffb_bench(ffb_cmd);
+              (ffb_cmd==0 || (ctx->storage_ok && !ctx->writing && !ctx->app.params().is_dirty() &&
+               ctx->app.ui_mode()==0 && ctx->app.qualification().steering_qualified)) &&
+              ctx->usb.request_ffb_bench(ffb_cmd,ctx->app.spring());
+          if (ok) ctx->last_command_ms=now_ms();
           reply=ok?"{\"queued\":true}":"{\"queued\":false}";
         } else if (std::strcmp(line.data(),"ffb_status")==0) {
           const auto u=ctx->usb.snapshot();
@@ -149,7 +194,25 @@ extern "C" void app_main() {
   std::uint64_t epoch=0;
   std::uint32_t last_hello=0;
   ctx.mutex = xSemaphoreCreateMutex();
+  ESP_ERROR_CHECK(ctx.mutex ? ESP_OK : ESP_ERR_NO_MEM);
+  // Never erase a partition as an automatic recovery action.
+  const bool storage=nvs_flash_init()==ESP_OK &&
+      nvs_open("rc_station",NVS_READWRITE,&ctx.nvs)==ESP_OK;
+  if (storage) {
+    BenchRecord data{};
+    size_t size=0;
+    const auto found=nvs_get_blob(ctx.nvs,kBenchKey,nullptr,&size);
+    ctx.storage_ok=found==ESP_ERR_NVS_NOT_FOUND ||
+        (found==ESP_OK && read_record(ctx.nvs,data) && ctx.app.restore(data));
+    if (!ctx.storage_ok)
+      ESP_LOGW(kTag,"Invalid station settings, using defaults");
+  }
   ESP_ERROR_CHECK(ctx.usb.start() ? ESP_OK : ESP_FAIL);
+  const bool worker=storage && xTaskCreate(storage_task,"station_store",4096,&ctx,2,nullptr)==pdPASS;
+  if (!worker) {
+    ctx.storage_ok=false;
+    ESP_LOGE(kTag,"Station storage unavailable");
+  }
   xTaskCreate(console_task, "station_console", 4096, &ctx, 4, nullptr);
 
   Codec codec;
@@ -167,6 +230,13 @@ extern "C" void app_main() {
 
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
+    if (!worker) ctx.app.save_failed();
+    // Actual HID observations at rest, only during passive calibration.
+    static std::uint32_t poll=0;
+    if (ctx.app.ui_mode()==2 && ms-poll>=25) {
+      ctx.usb.request_get_report();
+      poll=ms;
+    }
 
     if (epoch && elapsed_ms(ms,last_hello)<1000 && ctx.app.should_emit_snapshot(ms)) {
       const auto snap = ctx.app.build_snapshot(ms);

@@ -1,5 +1,6 @@
 #include "station_core/station_core.hpp"
 #include "usb_transport.hpp"
+#include "../../settings/include/settings/codecs.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -183,7 +184,16 @@ ParamStore::ParamStore() {
 std::int32_t ParamStore::get(ParamId id) const {
   const auto idx = param_index(id);
   if (idx >= values_.size()) return 0;
-  return values_[idx];
+  const auto& p=profiles_[values_[2]];
+  switch (idx) {
+    case 1: return p.gain_pct;
+    case 5: return p.center_pct;
+    case 6: return p.damping_pct;
+    case 7: return p.lateral_pct;
+    case 8: return p.yaw_pct;
+    case 9: return p.road_pct;
+    default: return values_[idx];
+  }
 }
 
 bool ParamStore::begin_edit(ParamId id) {
@@ -209,12 +219,63 @@ bool ParamStore::commit_edit() {
   if (!m) return false;
   const std::int32_t clamped = std::clamp(candidate_, m->minimum, m->maximum);
   const auto idx = param_index(editing_param_);
-  if (values_[idx] != clamped) {
-    values_[idx] = clamped;
+  if (get(editing_param_) != clamped) {
+    auto& p=profiles_[values_[2]];
+    switch (idx) {
+      case 1: p.gain_pct=clamped; break;
+      case 5: p.center_pct=clamped; break;
+      case 6: p.damping_pct=clamped; break;
+      case 7: p.lateral_pct=clamped; break;
+      case 8: p.yaw_pct=clamped; break;
+      case 9: p.road_pct=clamped; break;
+      default: values_[idx]=clamped; break;
+    }
     ++param_revision_;
   }
   editing_param_ = ParamId::None;
   candidate_ = 0;
+  return true;
+}
+
+// Bench record v1: OrdinaryV2 + range, wheel center, pedal endpoints + outer CRC.
+BenchRecord ParamStore::record() const {
+  BenchRecord b{};
+  OrdinaryRecordV2 r{};
+  r.revision=param_revision_;
+  auto& v=r.settings;
+  v.profiles=profiles_; v.profile_id=values_[2];
+  v.accel_limit_pct=values_[3]; v.brightness_pct=values_[4];
+  v.steering_expo_pct=values_[13]; v.accel_progress_pct=values_[14];
+  if (!settings::OrdinaryV2{}.encode(r,{b.data(),34}).value) return {};
+  settings::put(b.data()+34,values_[10],2);
+  settings::put(b.data()+36,calibration_.center,2);
+  std::copy_n(calibration_.rest.begin(),3,b.begin()+38);
+  std::copy_n(calibration_.full.begin(),3,b.begin()+41);
+  settings::put(b.data()+44,calibration_.left,2);
+  settings::put(b.data()+46,calibration_.right,2);
+  settings::put(b.data()+48,settings::crc16({b.data(),48}),2);
+  return b;
+}
+
+bool ParamStore::restore(const BenchRecord& b) {
+  if (settings::get(b.data()+48,2)!=settings::crc16({b.data(),48})) return false;
+  const auto decoded=settings::OrdinaryV2{}.decode({b.data(),34});
+  const auto range=settings::get(b.data()+34,2);
+  Calibration c{};
+  c.left=settings::get(b.data()+44,2);
+  c.right=settings::get(b.data()+46,2);
+  c.center=settings::get(b.data()+36,2);
+  std::copy_n(b.begin()+38,3,c.rest.begin());
+  std::copy_n(b.begin()+41,3,c.full.begin());
+  if (!decoded.value || !valid_parameter_value(10,range) || !c.valid()) return false;
+  const auto& v=decoded.value->settings;
+  if (v.ffb_preference || !decoded.value->revision) return false;
+  profiles_=v.profiles; values_[2]=v.profile_id;
+  values_[3]=v.accel_limit_pct; values_[4]=v.brightness_pct;
+  values_[10]=range; values_[13]=v.steering_expo_pct; values_[14]=v.accel_progress_pct;
+  calibration_=c;
+  param_revision_=saved_revision_=decoded.value->revision;
+  cancel_edit();
   return true;
 }
 
@@ -285,7 +346,86 @@ bool StationApp::action_pressed(const ButtonEvents& ev, LogicalAction action) co
   return (ev.raw_pressed_edges & mask) != 0;
 }
 
+bool StationApp::stable() {
+  std::array<int,64> values{};
+  if (count_<10) return false;
+  std::array<int,3> med{};
+  for (unsigned axis=0;axis<3;++axis) {
+    unsigned n=0, prev=0;
+    for (unsigned i=0;i<count_;++i) {
+      const auto& item=history_[(cursor_+63-i)%64];
+      const unsigned age=clock_-item.ms;
+      if (age-prev>100) return false;
+      prev=age;
+      values[n++]=item.axes[axis];
+      if (age>=500) break;
+    }
+    if (n<10 || prev<500) return false;
+    std::sort(values.begin(),values.begin()+n);
+    if (values[n-1]-values[0]>(axis==0?327:2) && (axis!=0 || subpage_==2)) return false;
+    med[axis]=(values[(n-1)/2]+values[n/2])/2;
+  }
+  sample_center_=med[0];
+  sample_pedals_={std::uint8_t(med[1]),std::uint8_t(med[2]),255};
+  return true;
+}
+
+void StationApp::capture_step() {
+  activity_=clock_;
+  if (saving_) return;
+  if (cal_step_==5) {
+    params_.calibrate(pending_);
+    saving_=true;
+    capture_reason_=Reason::Busy;
+    disable_steering_display();
+    return;
+  }
+  capture_reason_=Reason::NotNeutral;
+  if (!stable()) return;
+  capture_reason_=Reason::OutOfRange;
+  if (subpage_==2) {
+    if (sample_pedals_[0]<240 || sample_pedals_[1]<240) return;
+    if (cal_step_==1) {
+      if (sample_center_<29768 || sample_center_>35768) return;
+      pending_.center=sample_center_;
+    } else if (cal_step_==2) {
+      if (sample_center_+13107>pending_.center) return;
+      pending_.left=sample_center_;
+    } else if (cal_step_==3) {
+      pending_.right=sample_center_;
+      if (!pending_.valid()) return;
+    } else {
+      const unsigned half=std::min(pending_.center-pending_.left,pending_.right-pending_.center);
+      if (unsigned(std::abs(int(sample_center_)-int(pending_.center)))>half/50) return;
+    }
+  } else if (cal_step_==1) {
+    if (sample_pedals_[0]<240 || sample_pedals_[1]<240) return;
+    pending_.rest=sample_pedals_;
+  } else {
+    for (unsigned i=0;i<2;++i) {
+      if (cal_step_==i+2) {
+        if (sample_pedals_[i]>55) return;
+      } else if (std::abs(sample_pedals_[i]-pending_.rest[i])>7) return;
+    }
+    if (cal_step_<4) pending_.full[cal_step_-2]=sample_pedals_[cal_step_-2];
+  }
+  count_=cursor_=0;
+  capture_reason_=Reason::None;
+  if (++cal_step_==5) ui_mode_=3;
+}
+
 void StationApp::handle_navigation(const ButtonEvents& ev) {
+  if (subpage_ && (action_pressed(ev,LogicalAction::Stop) ||
+      action_pressed(ev,LogicalAction::FfbOff) || action_pressed(ev,LogicalAction::Disarm))) {
+    abort_calibration();
+    return;
+  }
+  if (ev.invalidated || action_pressed(ev,LogicalAction::Home)) abort_calibration();
+  if (subpage_) {
+    if (action_pressed(ev,LogicalAction::Cancel)) abort_calibration();
+    else if (calibration_allowed_ && action_pressed(ev,LogicalAction::Validate)) capture_step();
+    return;
+  }
   if (ev.invalidated) {
     if (ui_mode_ == 1) {
       params_.cancel_edit();
@@ -369,6 +509,12 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
     if (page_ == 1) {
       page_ = 2;
       selection_ = 0;
+    } else if (page_==5 && selection_<2 && calibration_allowed_) {
+      activity_=clock_;
+      count_=cursor_=0;
+      pending_=params_.calibration();
+      subpage_=2+selection_; ui_mode_=2; cal_step_=1;
+      disable_steering_display();
     } else if (auto pid = param_for_selection(page_, selection_)) {
       if (params_.begin_edit(*pid)) {
         ui_mode_ = 1;
@@ -394,6 +540,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     const bool is_epoch_change = (last_usb_epoch_ != 0);
     if (is_epoch_change) ++stats_.usb_epoch_changes;
     disable_steering_display();
+    abort_calibration();
     last_usb_epoch_ = usb_snap.usb_epoch;
     last_report_seq_ = 0;
     last_report_local_ms_ = 0;
@@ -422,6 +569,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     }
   }
 
+  const bool new_sample=usb_snap.report_seq!=last_report_seq_;
   if (native_ready && usb_snap.last_report_valid && usb_snap.last_report_bytes.size() == 12) {
     if (usb_snap.report_seq != last_report_seq_) {
       last_report_seq_ = usb_snap.report_seq;
@@ -471,6 +619,16 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       (button_map_.validate_bit < 25) && (button_map_.cancel_bit < 25) &&
       (button_map_.home_bit < 25) && qual_.report_fresh;
 
+  calibration_allowed_=steering_identity_ok_ && qual_.pedals_qualified &&
+      cyd_ok(now_ms) && usb_snap.ffb_state==0;
+  clock_=now_ms;
+  if (!calibration_allowed_ || (subpage_ && now_ms-activity_>=60000)) abort_calibration();
+  if (subpage_ && new_sample && (!count_ || history_[(cursor_+63)%64].ms!=last_report_local_ms_)) {
+    history_[cursor_]={last_report_local_ms_,{decoded_.raw_steering_le16,
+        decoded_.raw_pedal_ch0,decoded_.raw_pedal_ch1}};
+    cursor_=(cursor_+1)%64;
+    if (count_<64) ++count_;
+  }
   if (usb_snap.hid_batch_valid) {
     // Prevalidate the entire bounded batch before applying any UI action.
     bool valid = native_ready && !hid_loss;
@@ -550,6 +708,7 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   s.selection = selection_;
   s.ui_mode = ui_mode_;
   s.subpage = subpage_;
+  if (subpage_) { s.reason=capture_reason_; s.calibration_step=cal_step_; s.calibration_total=5; }
   s.edit_param = (ui_mode_ == 1) ? static_cast<std::uint16_t>(params_.editing_param()) : 0;
   s.candidate = (ui_mode_ == 1) ? params_.candidate() : 0;
   s.param_revision = params_.param_revision();
@@ -578,12 +737,11 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   s.flags = flags;
 
   auto channel_permille = [&](std::uint8_t ch) -> std::uint16_t {
-    switch (ch) {
-      case 0: return decoded_.pedal_ch0_permille;
-      case 1: return decoded_.pedal_ch1_permille;
-      case 2: return decoded_.pedal_ch2_permille;
-      default: return 0;
-    }
+    if (ch>=3) return 0;
+    const auto& c=params_.calibration();
+    const int raw[]={decoded_.raw_pedal_ch0,decoded_.raw_pedal_ch1,decoded_.raw_pedal_ch2};
+    const int span=c.rest[ch]-c.full[ch];
+    return std::clamp(((c.rest[ch]-raw[ch])*1000+span/2)/span,0,1000);
   };
 
   // Validité Snapshot (contrat v5) :
@@ -595,10 +753,11 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   }
 
   // Physical full travel, signed permille (+left per contracts.md), no driving expo or range applied.
-  constexpr std::int32_t center=rc::usb::kG29BenchCenterRaw;
+  const std::int32_t center=params_.calibration().center;
   const std::int32_t delta=static_cast<std::int32_t>(decoded_.raw_steering_le16)-center;
-  const std::int32_t span=delta<0 ? center : 65535-center;
-  const auto direction=std::abs(delta)<=400 ? 0 : -delta*1000/span;
+  const auto& cal=params_.calibration();
+  const std::int32_t span=delta<0 ? center-int(cal.left) : int(cal.right)-center;
+  const auto direction=std::abs(delta)<=400 ? 0 : std::clamp(-delta*1000/span,-1000,1000);
   s.steering = (steering_identity_ok_ && qual_.report_fresh && qual_.pedals_qualified) ? static_cast<std::int16_t>(direction) : 0;
   s.accel = qual_.pedals_qualified ? channel_permille(pedal_map_.accel_channel) : 0;
   s.brake = qual_.pedals_qualified ? channel_permille(pedal_map_.brake_channel) : 0;

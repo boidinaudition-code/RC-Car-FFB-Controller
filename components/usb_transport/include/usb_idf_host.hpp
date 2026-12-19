@@ -29,7 +29,7 @@ class IdfHost {
   bool request_set_idle(std::uint8_t duration_units);
   bool request_get_report();
   // Explicit bench-only request, serviced by USB task.
-  bool ffb_request(int command);
+  bool ffb_request(int command, BenchSpring spring={});
   unsigned ffb_state() const { return ffb_state_; }
   unsigned ffb_completed() const { return ffb_completed_; }
   unsigned ffb_errors() const { return ffb_errors_; }
@@ -66,6 +66,8 @@ class IdfHost {
   bool ffb_pending_{}, ffb_stop_pending_{}, ffb_prepare_pending_{};
   unsigned ffb_stage_{}, ffb_stop_failures_{};
   bool ffb_tx_stop_{}, ffb_recover_{}, ffb_cancelled_{}, device_gone_{};
+  BenchSpring spring_{};
+  int last_error_{};
   int ffb_center_polarity_{}, ffb_level_{};
   std::uint32_t ffb_last_update_{}, ffb_retry_ms_{};
   usb_transfer_t* ffb_out_{};

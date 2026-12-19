@@ -352,13 +352,28 @@ void page_telemetry(Canvas& c, const View& view) {
 
 void page_system(Canvas& c, const View& view) {
   const auto& s = view.snapshot;
+  if ((s.subpage==2 || s.subpage==3) && s.calibration_step>=1 && s.calibration_step<=5) {
+    const bool wheel=s.subpage==2;
+    const char* pedals[]={"Relacher les trois pedales","Accelerateur a fond","Frein a fond","Relacher les pedales","Confirmer et enregistrer"};
+    c.text({14,42,292,10},wheel?"CENTRE VOLANT":"CALIBRATION PEDALES",kCyan);
+    c.text({14,68,70,10},integer(true,s.calibration_step," / 5").view(),kWhite);
+    const char* steering[]={"Volant horizontal","Butee gauche sans forcer","Butee droite sans forcer","Retour au centre","Confirmer et enregistrer"};
+    c.text({14,94,292,10},wheel?steering[s.calibration_step-1]:
+           pedals[s.calibration_step-1],kWhite);
+    c.text({14,124,292,10},wheel?"Pedales relachees":"Une seule pedale a la fois",kMuted);
+    c.text({14,155,292,10},s.reason==Reason::Busy?"Sauvegarde en cours":"Maintenir 0,5 s puis Croix",kCyan);
+    c.text({14,181,292,10},s.reason==Reason::NotNeutral?"Maintenir la position":
+           s.reason==Reason::OutOfRange?"Position hors plage":
+           s.reason==Reason::SaveFailed?"Echec sauvegarde":"",kAmber);
+    return;
+  }
   if (s.subpage == 5) {
     draw_imu_wizard(c, view);
     return;
   }
   const auto sel = s.selection;
-  draw_row(c, 0, "Calibration volant", "SERVICE LOCAL", sel == 0, false, true);
-  draw_row(c, 1, "Calibration pedales", "SERVICE LOCAL", sel == 1, false, true);
+  draw_row(c, 0, "Calibration volant", "OUVRIR", sel == 0, false, false);
+  draw_row(c, 1, "Calibration pedales", "OUVRIR", sel == 1, false, false);
   draw_row(c, 2, "Calibration IMU",
            (s.validity & kImuCalibrated) ? "CALIBRE" : "OUVRIR", sel == 2, false, false);
   draw_row(c, 3, "Qualification ESC", "SERVICE LOCAL", sel == 3, false, true);

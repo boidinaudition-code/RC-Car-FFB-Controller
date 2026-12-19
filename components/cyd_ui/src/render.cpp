@@ -201,7 +201,8 @@ void draw_chrome(Canvas& c, const View& view) {
       if (view.is_demo) {
         c.text_right({182, 224, 130, 9}, "SIMULATION", kAmber);
       } else {
-        c.text_right({182, 224, 130, 9}, "Triangle: accueil", kMuted);
+        if (s.flags & (1u<<8)) c.text_right({182,224,130,9},"Non sauvegarde",kAmber);
+        else c.text_right({182, 224, 130, 9}, "Triangle: accueil", kMuted);
       }
       break;
     case UiMode::Subpage:
