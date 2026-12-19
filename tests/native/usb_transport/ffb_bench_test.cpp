@@ -132,8 +132,48 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
   assert(e==1 && halted && flushed && !out); halted=flushed=false; ++clears; return ESP_OK;
 }
 
+#ifdef RC_G29_LED_SILENCE
+static bool suspended=false;
+extern "C" void rc_led_suspend() {
+  assert(!ctrl && !in && !out);
+  suspended=true;
+}
+extern "C" bool rc_led_suspended() { return suspended; }
+#endif
 int main() {
-#ifdef RC_G29_WATCHDOG
+#ifdef RC_G29_LED_SILENCE
+  for (int cmd:{kLedControl,kLed200,kLed500}) {
+    Fixture f; suspended=false;
+    assert(!f.host.ffb_request(1) && !f.host.ffb_request(kWdRefresh));
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert(!out);
+    finish_input(31122,255,USB_TRANSFER_STATUS_CANCELED);
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); const Payload leds{0xf8,0x12,31,0,0,0,0};
+    assert(packets.back()==leds); finish_out();
+    f.advance(749); assert(!out && !ctrl && !in);
+    f.advance(1); assert_packet(0x0a,cmd==kLedControl?0:cmd==kLed200?100:250);
+    finish_out(); assert(suspended);
+    for(int i=0;i<30;++i) {
+      f.advance(100); assert(!in && !ctrl && !out && !f.host.request_get_report());
+    }
+    assert(std::strcmp(f.host.wd_trace.result,"window_complete")==0);
+    assert(!f.host.ffb_request(cmd));
+  }
+  {
+    Fixture f;
+    assert(f.host.ffb_request(kLed200));
+    f.advance(500);
+    assert(!f.host.wd_trace.watchdog_ack && f.host.ffb_state()==4);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kLedControl));
+    finish_input(31122,255,USB_TRANSFER_STATUS_CANCELED);
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    f.advance(750); finish_out(); suspended=false; f.advance(10);
+    assert(std::strcmp(f.host.wd_trace.result,"suspend_lost")==0);
+  }
+#elif defined(RC_G29_WATCHDOG)
   {
     Fixture f(UINT32_MAX-150);
     assert(f.host.ffb_request(kWdRefresh));

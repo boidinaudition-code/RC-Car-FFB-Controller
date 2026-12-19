@@ -20,6 +20,9 @@ jobs:
           - firmware: station-watchdog
             project: station-s3
             target: esp32s3
+          - firmware: station-led
+            project: station-s3
+            target: esp32s3
           - firmware: station-wd24
             project: station-s3
             target: esp32s3
@@ -52,6 +55,7 @@ jobs:
           if [[ "${{ matrix.firmware }}" == "station-s3-ffb" ]]; then args+=(-D RC_FFB_PREFLIGHT=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-watchdog" ]]; then args+=(-D RC_G29_WATCHDOG=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-wd24" ]]; then args+=(-D RC_G29_WD24=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-led" ]]; then args+=(-D RC_G29_LED_SILENCE=ON); fi
           idf.py -C firmware/${{ matrix.project || matrix.firmware }} -B "$out" -D IDF_TARGET=${{ matrix.target }} "${args[@]}" build 2>&1 | tee firmware-build.log
           case '${{ matrix.firmware }}' in
             car|car-imu-bench) python tests/native/imu/check_car_elf.py '${{ matrix.firmware }}' "$out"/*.elf | tee -a firmware-build.log ;;

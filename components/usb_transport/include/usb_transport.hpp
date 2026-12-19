@@ -29,7 +29,15 @@ inline constexpr int kFfbBenchNoRequest=99;
 #error "Watchdog requires passive preflight"
 #endif
 inline constexpr int kWdShort=150, kWdLong=200, kWdRefresh=201;
-#ifdef RC_G29_WD24
+#ifdef RC_G29_LED_SILENCE
+inline constexpr int kLedControl=210,kLed200=211,kLed500=212;
+inline constexpr unsigned kWdObserveMs=3000;
+inline constexpr int led_command(std::string_view line) {
+  return line=="led_run 0 24V_OFF" ? kLedControl :
+         line=="led_run 200 24V_OFF" ? kLed200 :
+         line=="led_run 500 24V_OFF" ? kLed500 : kFfbBenchNoRequest;
+}
+#elif defined(RC_G29_WD24)
 inline constexpr int kWdRefresh500=202;
 inline constexpr unsigned kWdObserveMs=3000;
 inline constexpr int wd24_command(std::string_view line) {
@@ -45,13 +53,18 @@ struct WatchdogTrace {
   bool fixed_ack{}, watchdog_ack{}, cleanup_ack{};
   bool refresh{};
   unsigned stop_acks{}, max_gap_ms{};
+#ifdef RC_G29_LED_SILENCE
+  bool used{}, led_ack{}, suspended{};
+#endif
 #ifdef RC_G29_WD24
   unsigned return_epoch{}, stop_epoch{}, baseline{}, peak_delta{}, samples{};
 #endif
 };
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
-#ifdef RC_G29_WD24
+#ifdef RC_G29_LED_SILENCE
+  return c==0 || c==kLedControl || c==kLed200 || c==kLed500;
+#elif defined(RC_G29_WD24)
   return c==0 || c==kWdRefresh || c==kWdRefresh500;
 #elif defined(RC_G29_WATCHDOG)
   return c==0 || c==kWdShort || c==kWdLong || c==kWdRefresh;

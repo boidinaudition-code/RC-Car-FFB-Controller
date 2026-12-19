@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <cstdlib>
 
+#ifdef RC_G29_LED_SILENCE
+extern "C" void rc_led_suspend(void);
+extern "C" bool rc_led_suspended(void);
+#endif
 namespace rc::usb {
 
 // Séquences de bascule G29 compat→natif.
@@ -106,6 +110,9 @@ bool IdfHost::submit_switch_cmd(const std::uint8_t* payload, std::size_t len) {
 }
 
 bool IdfHost::start_mode_switch() {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   // Pré-conditions : périphérique connecté en mode compat, pas de boucle infinie.
   if (!transport_.connected() || !transport_.compat_mode()) return false;
   if (switch_state_!=ModeSwitchState::Idle && switch_state_!=ModeSwitchState::Failed)
@@ -123,6 +130,9 @@ bool IdfHost::start_mode_switch() {
 
 // Nouvelle fonction : démarrage automatique de la bascule si conditions remplies
 bool IdfHost::try_auto_mode_switch() {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   // Conditions pour bascule automatique :
   // - Connecté en mode compat
   // - Identifié comme G29 (VID 046D, PID C294, bcdDevice 1350)
@@ -143,6 +153,9 @@ bool IdfHost::try_auto_mode_switch() {
 }
 
 bool IdfHost::request_set_idle(std::uint8_t duration_units) {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   if (!reading_ || closing_ || ctrl_pending_ || ffb_stop_pending_ || ffb_state_==3 || !transport_.connected() ||
       interface_.compat_mode) return false;
   ++idle_attempts_;
@@ -159,6 +172,9 @@ bool IdfHost::request_set_idle(std::uint8_t duration_units) {
 }
 
 bool IdfHost::request_get_report() {
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return false;
+#endif
   if (!reading_ || closing_ || ctrl_pending_ || !transport_.connected() ||
       interface_.compat_mode || interface_.number!=0) return false;
   ++get_report_attempts_;
@@ -226,6 +242,12 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   if (!stop_sequence) {
     const bool loop=payload[0]==0x0d &&
         ((wd_==Wd::Fixed && payload[1]==1) || (wd_==Wd::Restore && !payload[1]));
+#ifdef RC_G29_LED_SILENCE
+    const bool led=wd_==Wd::Led && payload[0]==0xf8 && payload[1]==0x12 && payload[2]==31;
+    if (!led && !loop && !(wd_==Wd::Arm && payload[0]==0x0a &&
+        payload[1]==wd_trace.cycles && (payload[1]==0 || payload[1]==100 || payload[1]==250))) return false;
+    for (int i=led?3:2;i<7;++i) if (payload[i]) return false;
+#else
 #ifdef RC_G29_WD24
     const bool allowed=payload[1]==100 || payload[1]==250;
 #else
@@ -237,6 +259,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
     const bool refresh=wd_==Wd::Refresh && payload[0]==0x13 && payload[1]==0;
     if (!loop && !timer && !refresh) return false;
     for (int i=2;i<7;++i) if (payload[i]) return false;
+#endif
   } else
 #endif
   {
@@ -305,6 +328,9 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   (void)command; return false;
 #else
 #ifdef RC_G29_WATCHDOG
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used && (command!=0 || wd_==Wd::Observe || wd_==Wd::Idle)) return false;
+#endif
   const auto reject=[this](const char* reason) {
     if (!wd_trace.cycles) wd_trace.result=reason;
     return false;
@@ -346,7 +372,19 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 #ifdef RC_G29_WD24
   if (command==kWdRefresh500) { wd_trace.cycles=250; wd_trace.refresh=true; }
 #endif
+#ifdef RC_G29_LED_SILENCE
+  wd_trace.used=true;
+  wd_trace.cycles=command==kLedControl?0u:(command==kLed200?100u:250u);
+  wd_=Wd::Drain;
+  wd_start_=now_;
+  if (input_pending_ && (usb_host_endpoint_halt(device_,interface_.endpoint)!=ESP_OK ||
+      usb_host_endpoint_flush(device_,interface_.endpoint)!=ESP_OK)) {
+    ffb_stop(true);
+    return false;
+  }
+#else
   wd_=Wd::Fixed;
+#endif
   ffb_state_=1;
   return true;
 #endif
@@ -388,6 +426,23 @@ void IdfHost::wd_tick() {
     return;
   }
 #endif
+#ifdef RC_G29_LED_SILENCE
+  if (wd_==Wd::Arm && std::uint32_t(now_-wd_start_)<750) return;
+  if (wd_==Wd::Drain) {
+    if (now_-wd_start_>=500) { ffb_stop(true); return; }
+    if (ctrl_pending_ || input_pending_) return;
+    wd_=Wd::Fixed;
+  }
+  if (wd_==Wd::Observe) {
+    wd_trace.elapsed=now_-wd_start_;
+    wd_trace.suspended=rc_led_suspended();
+    if (wd_trace.suspended && wd_trace.elapsed<kWdObserveMs) return;
+    wd_trace.result=wd_trace.suspended?"window_complete":"suspend_lost";
+    wd_=Wd::Idle;
+    ffb_state_=4;
+    return;
+  }
+#endif
   if (wd_==Wd::Refresh) {
     const auto age=std::uint32_t(now_-wd_start_);
     if (!ffb_healthy() || ffb_button_held_ || age>=100) {
@@ -404,6 +459,9 @@ void IdfHost::wd_tick() {
   }
   std::uint8_t report[7]{};
   switch (wd_) {
+#ifdef RC_G29_LED_SILENCE
+    case Wd::Led: report[0]=0xf8; report[1]=0x12; report[2]=31; break;
+#endif
     case Wd::Fixed: report[0]=0x0d; report[1]=1; break;
     case Wd::Arm: report[0]=0x0a; report[1]=wd_trace.cycles; break;
     case Wd::Refresh: report[0]=0x13; break; // slot 1 STOP only
@@ -609,9 +667,17 @@ void IdfHost::completed(usb_transfer_t* t) {
 #ifdef RC_G29_WATCHDOG
     if (!h.ffb_tx_stop_ && h.wd_!=Wd::Idle) {
       switch (h.wd_) {
+#ifdef RC_G29_LED_SILENCE
+        case Wd::Fixed: h.wd_trace.fixed_ack=true; h.wd_=Wd::Led; break;
+        case Wd::Led: h.wd_start_=h.now_; h.wd_trace.led_ack=true; h.wd_=Wd::Arm; break;
+#else
         case Wd::Fixed: h.wd_trace.fixed_ack=true; h.wd_=Wd::Arm; break;
+#endif
         case Wd::Arm:
           h.wd_trace.watchdog_ack=true; h.wd_start_=h.now_;
+#ifdef RC_G29_LED_SILENCE
+          rc_led_suspend();
+#endif
           h.wd_=h.wd_trace.refresh ? Wd::Refresh : Wd::Observe;
           break;
         case Wd::Refresh: {
@@ -655,6 +721,9 @@ void IdfHost::completed(usb_transfer_t* t) {
   }
   const bool control=(t==h.control_);
   if (control) h.ctrl_pending_=false; else h.input_pending_=false;
+#ifdef RC_G29_LED_SILENCE
+  if (!control && h.wd_==Wd::Drain && t->status==USB_TRANSFER_STATUS_CANCELED) return;
+#endif
   if (control && h.hid_control_!=HidControl::None) {
     const auto kind=h.hid_control_;
     h.hid_control_=HidControl::None;
@@ -784,6 +853,9 @@ void IdfHost::step(std::uint32_t now) {
   transport_.tick(now);
   ffb_tick();
   close_if_drained();
+#ifdef RC_G29_LED_SILENCE
+  if (wd_trace.used) return;
+#endif
   if (!device_ && !closing_ && pending_address_) {
     auto address=pending_address_; pending_address_=0; open(address); close_if_drained();
   }
