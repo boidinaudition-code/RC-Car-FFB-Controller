@@ -344,6 +344,33 @@ void test_page2_page3_parameter_mapping() {
   assert(app.param_for_selection(3, 5) == ParamId::GainPct);           // Gain global
 }
 
+void test_steering_display() {
+  StationApp app(1,2);
+  std::array<std::uint8_t,12> r{8,0,0,0,0,0,255,255,255,0,0,0};
+  auto sample=[&](unsigned seq,unsigned raw,unsigned ms) {
+    r[4]=raw&255; r[5]=raw>>8;
+    auto u=make_native_g29_usb(1,seq,r);
+    u.device.bcd_device=0x6401;
+    app.step(ms,u);
+  };
+  sample(1,33007,100);
+  assert(!app.qualification().steering_qualified);
+  assert(app.enable_steering_display());
+  sample(2,0,110);
+  assert(app.build_snapshot(110).steering==-1000);
+  sample(3,33007,120);
+  assert(app.build_snapshot(120).steering==0);
+  sample(4,65535,130);
+  auto out=app.build_snapshot(130);
+  assert(out.steering==1000 && is_wire_valid(out));
+  assert((out.flags&(1u<<10))==0 && (out.flags&(1u<<11))!=0);
+  assert(out.local_state==State::Disarmed && out.ffb_permille==0);
+  sample(4,65535,630);
+  assert(!app.qualification().steering_qualified && app.build_snapshot(630).steering==0);
+  app.step(640,UsbRuntimeSnapshot{});
+  assert(!app.enable_steering_display());
+}
+
 void test_fifo_navigation_and_loss() {
   StationApp app(1,2);
   const std::array<std::uint8_t,12> neutral{8,0,0,0,0,0,255,255,255,0,0,0};
@@ -393,6 +420,7 @@ std::size_t UsbRuntimeService::hid_queue_size() const { return 0; }
 } // namespace rc::usb
 
 int main() {
+  test_steering_display();
   test_fifo_navigation_and_loss();
   test_safety_invariants();
   test_pedals_and_partial_validity();
