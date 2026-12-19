@@ -110,8 +110,8 @@ extern "C" void app_main() {
            kTxGpio, kRxGpio, kUartBaud);
 
   while (true) {
+    const auto usb_snap = ctx.usb.snapshot_and_drain();
     const std::uint32_t ms = now_ms();
-    const auto usb_snap = ctx.usb.snapshot();
 
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
