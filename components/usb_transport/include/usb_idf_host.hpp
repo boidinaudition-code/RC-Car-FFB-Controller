@@ -30,6 +30,9 @@ class IdfHost {
   bool request_get_report();
   // Explicit bench-only request, serviced by USB task.
   bool ffb_request(int command, BenchSpring spring={});
+#ifdef RC_G29_WATCHDOG
+  WatchdogTrace wd_trace{};
+#endif
   unsigned stop_sequence() const { return stop_sequence_; }
   unsigned ffb_state() const { return ffb_state_; }
   unsigned ffb_completed() const { return ffb_completed_; }
@@ -63,6 +66,12 @@ class IdfHost {
   bool ffb_healthy() const;
   void ffb_tick();
   // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.
+#ifdef RC_G29_WATCHDOG
+  enum class Wd { Idle, Fixed, Arm, Observe, Disable, Restore };
+  Wd wd_=Wd::Idle;
+  std::uint32_t wd_start_{};
+  void wd_tick();
+#endif
   bool session_stop_started_{};
   unsigned stop_sequence_{};
   unsigned ffb_state_{}, ffb_completed_{}, ffb_errors_{};

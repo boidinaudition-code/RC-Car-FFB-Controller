@@ -1,4 +1,5 @@
 #include "usb_idf_host.hpp"
+#include <cstring>
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -62,6 +63,7 @@ void finish_out(usb_transfer_status_t status=USB_TRANSFER_STATUS_COMPLETED, int 
 void assert_packet(int cmd,int value=0) {
   assert(!packets.empty());
   Payload expected{std::uint8_t(cmd),0,0,0,0,0,0};
+  if (cmd==0x0d || cmd==0x0a) expected[1]=value;
   if (cmd==0x11) expected={0x11,8,std::uint8_t(128+value),128,0,0,0};
   assert(packets.back()==expected);
 }
@@ -131,7 +133,43 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 }
 
 int main() {
-#ifndef RC_FFB_FAKE_MOTOR
+#ifdef RC_G29_WATCHDOG
+  for (int cmd:{kWdShort,kWdLong}) {
+    Fixture f;
+    assert(!f.host.ffb_request(1) && !f.host.ffb_request(kFfbBenchCenterPositive));
+    assert(!f.host.ffb_request(kFfbBenchPrepare));
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert_packet(0x0a,cmd==kWdShort?50:100); finish_out();
+    assert(f.host.wd_trace.watchdog_ack);
+    for (int i=0;i<9;++i) {
+      f.advance(100); if(ctrl) finish_control();
+      assert(!out);
+    }
+    f.advance(100); assert_packet(0x0a); finish_out();
+    f.advance(1); assert_packet(0x0d); finish_out();
+    f.stop_end();
+    assert(f.host.wd_trace.cleanup_ack && f.host.wd_trace.elapsed==1000);
+    assert(!f.host.ffb_request(cmd));
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kWdShort));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    f.advance(99); event(false);
+    assert(std::strcmp(f.host.wd_trace.result,"usb_disconnect")==0);
+    assert(f.host.wd_trace.elapsed==99 && f.host.ffb_state()==4);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kWdLong));
+    f.advance(1); finish_out(USB_TRANSFER_STATUS_ERROR);
+    assert(!f.host.wd_trace.watchdog_ack && f.host.ffb_state()==4);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kWdShort));
+    f.advance(1); finish_out(); assert(f.host.ffb_request(0));
+    f.stop_end(4); assert(!f.host.wd_trace.watchdog_ack);
+  }
+#elif !defined(RC_FFB_FAKE_MOTOR)
   Fixture f; f.ready();
   const auto count=packets.size();
   for (int i=-101;i<=101;++i)

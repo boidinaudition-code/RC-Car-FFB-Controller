@@ -129,6 +129,24 @@ void console_task(void* arg) {
           if (*p>='1' && *p<='0'+kFfbBenchMaxLevel && p[1]=='\0')
             ffb_cmd=(neg?-1:1)*(*p-'0');
         }
+#ifdef RC_G29_WATCHDOG
+        if (std::strcmp(line.data(),"wd_status")==0) {
+          const auto usb=ctx->usb.snapshot();
+          const auto& w=usb.wd_trace;
+          char msg[320];
+          std::snprintf(msg,sizeof(msg),R"({"result":"%s","cycles":%u,"fixed_ack":%u,"wd_ack":%u,"elapsed_ms":%u,"cleanup_ack":%u,"start_epoch":%u,"epoch":%u,"state":%u,"stops":%u})",
+              w.result,w.cycles,unsigned(w.fixed_ack),unsigned(w.watchdog_ack),w.elapsed,
+              unsigned(w.cleanup_ack),w.epoch,unsigned(usb.usb_epoch),usb.ffb_state,usb.stop_sequence);
+          reply=msg;
+        } else if (std::strcmp(line.data(),"wd_probe 50 24V_OFF")==0 ||
+                   std::strcmp(line.data(),"wd_probe 100 24V_OFF")==0) {
+          const auto usb=ctx->usb.snapshot();
+          const bool ok=!usb.wd_trace.cycles && usb.stop_sequence && !usb.ffb_state &&
+              !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
+              ctx->usb.request_ffb_bench(line[9]=='5'?kWdShort:kWdLong);
+          reply=ok?R"({"queued":true})":R"({"queued":false})";
+        } else
+#endif
         if (ffb_cmd==kFfbBenchCenterPositive || ffb_cmd==kFfbBenchCenterNegative) {
           reply=R"({"queued":false,"error":"polarity_unqualified"})";
         } else if (ffb_cmd!=kFfbBenchNoRequest && !ffb_bench_command_valid(ffb_cmd)) {

@@ -23,7 +23,21 @@ inline constexpr int kFfbBenchNoRequest=99;
 #if defined(RC_FFB_FAKE_MOTOR) && defined(ESP_PLATFORM)
 #error "Fake motor permissions are forbidden on hardware"
 #endif
+#ifdef RC_G29_WATCHDOG
+#if defined(RC_FFB_FAKE_MOTOR) || !defined(RC_FFB_PREFLIGHT)
+#error "Watchdog requires passive preflight"
+#endif
+inline constexpr int kWdShort=150, kWdLong=200;
+struct WatchdogTrace {
+  const char* result="idle";
+  unsigned cycles{}, epoch{}, elapsed{};
+  bool fixed_ack{}, watchdog_ack{}, cleanup_ack{};
+};
+#endif
 inline constexpr bool ffb_bench_command_valid(int c) {
+#ifdef RC_G29_WATCHDOG
+  return c==0 || c==kWdShort || c==kWdLong;
+#endif
 #ifndef RC_FFB_FAKE_MOTOR
   return c==0 || c==kFfbBenchPrepare;
 #else

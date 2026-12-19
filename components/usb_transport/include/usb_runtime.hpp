@@ -53,6 +53,9 @@ struct UsbRuntimeSnapshot {
   std::size_t hid_queue_size{};
   unsigned get_accepted{}, get_superseded{}, get_invalid{};
   unsigned idle_result{}, get_report_result{}, idle_attempts{}, get_report_attempts{};
+#ifdef RC_G29_WATCHDOG
+  WatchdogTrace wd_trace{};
+#endif
   unsigned stop_sequence{};
   unsigned ffb_state{}, ffb_completed{}, ffb_errors{};
   bool hid_batch_valid{};

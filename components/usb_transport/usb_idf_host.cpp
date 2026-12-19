@@ -39,6 +39,15 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
   } else if (e->event==USB_HOST_CLIENT_EVENT_DEV_GONE && e->dev_gone.dev_hdl==h.device_) {
     // Marquer si on attendait une réénumération (bascule en cours)
     const bool was_waiting_reconnect = (h.switch_state_==ModeSwitchState::WaitReconnect);
+#ifdef RC_G29_WATCHDOG
+    if (h.wd_!=Wd::Idle) {
+      if (h.wd_==Wd::Observe) {
+        h.wd_trace.elapsed=h.now_-h.wd_start_;
+        h.wd_trace.result="usb_disconnect";
+      } else h.wd_trace.result="interrupted";
+      h.wd_=Wd::Idle;
+    }
+#endif
     h.device_gone_=true;
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
     if (h.ffb_state_!=0) h.ffb_stop(true);
@@ -201,8 +210,21 @@ bool IdfHost::ffb_motion_safe() const {
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #ifndef RC_FFB_FAKE_MOTOR
   // Last-line allowlist, independent of the console, queue and task watchdog.
+#ifdef RC_G29_WATCHDOG
+  if (!stop_sequence) {
+    const bool loop=payload[0]==0x0d &&
+        ((wd_==Wd::Fixed && payload[1]==1) || (wd_==Wd::Restore && !payload[1]));
+    const bool timer=payload[0]==0x0a &&
+        ((wd_==Wd::Arm && (payload[1]==50 || payload[1]==100)) ||
+         (wd_==Wd::Disable && !payload[1]));
+    if (!loop && !timer) return false;
+    for (int i=2;i<7;++i) if (payload[i]) return false;
+  } else
+#endif
+  {
   if (!stop_sequence || (payload[0]!=0x13 && payload[0]!=0xf5)) return false;
   for (int i=1;i<7;++i) if (payload[i]) return false;
+  }
 #endif
   if (!ffb_target() || ffb_pending_ || (!stop_sequence && closing_)) return false;
   std::memcpy(ffb_out_->data_buffer,payload,7);
@@ -214,6 +236,13 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   return true;
 }
 void IdfHost::ffb_stop(bool fault) {
+#ifdef RC_G29_WATCHDOG
+  if (wd_!=Wd::Idle) {
+    wd_trace.result=fault?"usb_error":"aborted";
+    wd_=Wd::Idle;
+    fault=true; // unknown timer state, power cycle required
+  }
+#endif
   ffb_prepare_pending_=false;
   ffb_center_polarity_=0; ffb_level_=0;
   if (fault || ffb_state_==4) ffb_state_=4;
@@ -262,6 +291,14 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
     ffb_stop(false);
     return true;
   }
+#ifdef RC_G29_WATCHDOG
+  if (wd_!=Wd::Idle || ffb_state_ || !stop_sequence_ || !ffb_healthy() ||
+      ffb_pending_ || ffb_stop_pending_ || wd_trace.cycles) return false;
+  wd_trace={"running",command==kWdShort?50u:100u,unsigned(transfer_epoch_),0,false,false,false};
+  wd_=Wd::Fixed;
+  ffb_state_=1;
+  return true;
+#endif
   if (!stop_sequence_) return false;
   if (ffb_state_==0 && command==kFfbBenchPrepare) spring_=spring;
   if (!ffb_motion_safe() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
@@ -291,6 +328,25 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   return true;
 #endif
 }
+#ifdef RC_G29_WATCHDOG
+void IdfHost::wd_tick() {
+  if (ffb_pending_) return;
+  if (wd_==Wd::Observe) {
+    wd_trace.elapsed=now_-wd_start_;
+    if (wd_trace.elapsed<1000) return; // no OUT during observation
+    wd_=Wd::Disable;
+  }
+  std::uint8_t report[7]{};
+  switch (wd_) {
+    case Wd::Fixed: report[0]=0x0d; report[1]=1; break;
+    case Wd::Arm: report[0]=0x0a; report[1]=wd_trace.cycles; break;
+    case Wd::Disable: report[0]=0x0a; break;
+    case Wd::Restore: report[0]=0x0d; break;
+    default: return;
+  }
+  if (!ffb_submit(report)) ffb_fault();
+}
+#endif
 void IdfHost::ffb_tick() {
 #ifdef RC_FFB_PREFLIGHT
   // Stopping does not require fresh axes or a lossless HID history.
@@ -300,6 +356,9 @@ void IdfHost::ffb_tick() {
     ffb_stop(ffb_state_==4); // keep fault latched even after successful F5
   }
   if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=100) ffb_fault();
+#ifdef RC_G29_WATCHDOG
+  if (wd_!=Wd::Idle) { wd_tick(); return; }
+#endif
   if (ffb_state_==3 && (!ffb_motion_safe() ||
       std::uint32_t(now_-ffb_started_) >= (ffb_center_polarity_?3000u:250u))) {
     // Défaut de santé = verrouillage ; fin de lease ou pédale = arrêt sans réactivation.
@@ -480,6 +539,21 @@ void IdfHost::completed(usb_transfer_t* t) {
       return;
     }
     ++h.ffb_completed_;
+#ifdef RC_G29_WATCHDOG
+    if (!h.ffb_tx_stop_ && h.wd_!=Wd::Idle) {
+      switch (h.wd_) {
+        case Wd::Fixed: h.wd_trace.fixed_ack=true; h.wd_=Wd::Arm; break;
+        case Wd::Arm:
+          h.wd_trace.watchdog_ack=true; h.wd_start_=h.now_; h.wd_=Wd::Observe; break;
+        case Wd::Disable: h.wd_=Wd::Restore; break;
+        case Wd::Restore:
+          h.wd_trace.cleanup_ack=true; h.wd_trace.result="no_disconnect";
+          h.wd_=Wd::Idle; h.ffb_stop(false); break;
+        default: h.ffb_fault(); break;
+      }
+      return;
+    }
+#endif
     if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
       if (h.ffb_stage_==0 && t->data_buffer[0]==0x13) h.ffb_stage_=1;
       else if (h.ffb_stage_==1 && t->data_buffer[0]==0xf5) {
