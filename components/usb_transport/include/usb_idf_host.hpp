@@ -67,7 +67,7 @@ class IdfHost {
   void ffb_tick();
   // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.
 #ifdef RC_G29_WATCHDOG
-  enum class Wd { Idle, Fixed, Arm, Observe, Disable, Restore };
+  enum class Wd { Idle, Fixed, Arm, Refresh, Observe, Disable, Restore };
   Wd wd_=Wd::Idle;
   std::uint32_t wd_start_{};
   void wd_tick();

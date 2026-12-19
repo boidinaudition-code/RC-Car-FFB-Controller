@@ -134,6 +134,29 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 
 int main() {
 #ifdef RC_G29_WATCHDOG
+  {
+    Fixture f(UINT32_MAX-150);
+    assert(f.host.ffb_request(kWdRefresh));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert_packet(0x0a,100); finish_out();
+    for (unsigned i=1;i<=10;++i) {
+      f.report(); f.advance(49); assert(!out);
+      f.advance(1); assert(out); assert_packet(0x13); finish_out();
+      assert(f.host.wd_trace.stop_acks==i);
+    }
+    f.advance(200); assert(!out); event(false);
+    assert(f.host.wd_trace.elapsed==200 && f.host.wd_trace.max_gap_ms==50);
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kWdRefresh));
+  }
+  for (int scenario=0;scenario<3;++scenario) {
+    Fixture f; assert(f.host.ffb_request(kWdRefresh));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    if (scenario==0) f.advance(100);
+    if (scenario==1) { f.advance(50); f.advance(51); finish_out(); }
+    if (scenario==2) finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,0x18);
+    assert(f.host.ffb_state()==4 && !f.host.wd_trace.stop_acks);
+    f.stop_end(4);
+  }
   for (int cmd:{kWdShort,kWdLong}) {
     Fixture f;
     assert(!f.host.ffb_request(1) && !f.host.ffb_request(kFfbBenchCenterPositive));

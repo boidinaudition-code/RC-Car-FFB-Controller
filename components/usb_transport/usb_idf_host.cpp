@@ -195,6 +195,9 @@ bool IdfHost::ffb_healthy() const {
 void IdfHost::ffb_buttons(const std::uint8_t* p) {
   // Observe each report before EP0 masking or coalescing of input events.
   ffb_button_held_=p[0]!=8 || p[1]!=0 || p[2]!=0 || p[3]!=0;
+#ifdef RC_G29_WATCHDOG
+  if (ffb_button_held_ && wd_!=Wd::Idle) ffb_stop(true);
+#endif
   if (ffb_button_held_ && (ffb_prepare_pending_ || ffb_state_==2 || ffb_state_==3))
     ffb_stop(false);
 }
@@ -217,7 +220,8 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
     const bool timer=payload[0]==0x0a &&
         ((wd_==Wd::Arm && (payload[1]==50 || payload[1]==100)) ||
          (wd_==Wd::Disable && !payload[1]));
-    if (!loop && !timer) return false;
+    const bool refresh=wd_==Wd::Refresh && payload[0]==0x13 && payload[1]==0;
+    if (!loop && !timer && !refresh) return false;
     for (int i=2;i<7;++i) if (payload[i]) return false;
   } else
 #endif
@@ -294,7 +298,9 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 #ifdef RC_G29_WATCHDOG
   if (wd_!=Wd::Idle || ffb_state_ || !stop_sequence_ || !ffb_healthy() ||
       ffb_pending_ || ffb_stop_pending_ || wd_trace.cycles) return false;
+  if (ffb_button_held_) return false;
   wd_trace={"running",command==kWdShort?50u:100u,unsigned(transfer_epoch_),0,false,false,false};
+  wd_trace.refresh=command==kWdRefresh;
   wd_=Wd::Fixed;
   ffb_state_=1;
   return true;
@@ -331,6 +337,15 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 #ifdef RC_G29_WATCHDOG
 void IdfHost::wd_tick() {
   if (ffb_pending_) return;
+  if (wd_==Wd::Refresh) {
+    const auto age=std::uint32_t(now_-wd_start_);
+    if (!ffb_healthy() || ffb_button_held_ || age>=100) {
+      ffb_stop(true);
+      wd_trace.result="refresh_aborted";
+      return;
+    }
+    if (age<50) return;
+  }
   if (wd_==Wd::Observe) {
     wd_trace.elapsed=now_-wd_start_;
     if (wd_trace.elapsed<1000) return; // no OUT during observation
@@ -340,6 +355,7 @@ void IdfHost::wd_tick() {
   switch (wd_) {
     case Wd::Fixed: report[0]=0x0d; report[1]=1; break;
     case Wd::Arm: report[0]=0x0a; report[1]=wd_trace.cycles; break;
+    case Wd::Refresh: report[0]=0x13; break; // slot 1 STOP only
     case Wd::Disable: report[0]=0x0a; break;
     case Wd::Restore: report[0]=0x0d; break;
     default: return;
@@ -544,7 +560,21 @@ void IdfHost::completed(usb_transfer_t* t) {
       switch (h.wd_) {
         case Wd::Fixed: h.wd_trace.fixed_ack=true; h.wd_=Wd::Arm; break;
         case Wd::Arm:
-          h.wd_trace.watchdog_ack=true; h.wd_start_=h.now_; h.wd_=Wd::Observe; break;
+          h.wd_trace.watchdog_ack=true; h.wd_start_=h.now_;
+          h.wd_=h.wd_trace.refresh ? Wd::Refresh : Wd::Observe;
+          break;
+        case Wd::Refresh: {
+          const unsigned gap=std::uint32_t(h.now_-h.wd_start_);
+          h.wd_trace.max_gap_ms=std::max(h.wd_trace.max_gap_ms,gap);
+          if (gap>=100) {
+            h.ffb_stop(true);
+            h.wd_trace.result="refresh_late";
+            break;
+          }
+          h.wd_start_=h.now_;
+          if (++h.wd_trace.stop_acks==10) h.wd_=Wd::Observe;
+          break;
+        }
         case Wd::Disable: h.wd_=Wd::Restore; break;
         case Wd::Restore:
           h.wd_trace.cleanup_ack=true; h.wd_trace.result="no_disconnect";

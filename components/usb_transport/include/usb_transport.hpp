@@ -27,16 +27,18 @@ inline constexpr int kFfbBenchNoRequest=99;
 #if defined(RC_FFB_FAKE_MOTOR) || !defined(RC_FFB_PREFLIGHT)
 #error "Watchdog requires passive preflight"
 #endif
-inline constexpr int kWdShort=150, kWdLong=200;
+inline constexpr int kWdShort=150, kWdLong=200, kWdRefresh=201;
 struct WatchdogTrace {
   const char* result="idle";
   unsigned cycles{}, epoch{}, elapsed{};
   bool fixed_ack{}, watchdog_ack{}, cleanup_ack{};
+  bool refresh{};
+  unsigned stop_acks{}, max_gap_ms{};
 };
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
 #ifdef RC_G29_WATCHDOG
-  return c==0 || c==kWdShort || c==kWdLong;
+  return c==0 || c==kWdShort || c==kWdLong || c==kWdRefresh;
 #endif
 #ifndef RC_FFB_FAKE_MOTOR
   return c==0 || c==kFfbBenchPrepare;
