@@ -51,6 +51,8 @@ struct UsbRuntimeSnapshot {
   std::uint32_t hid_ccw_ticks{};
   // File HID (snapshot seulement - pas de pop)
   std::size_t hid_queue_size{};
+  bool hid_batch_valid{};
+  std::vector<Transport::HidEvent> hid_batch{};
 };
 
 struct ModeSwitchResult {
@@ -62,6 +64,7 @@ class UsbRuntimeService {
 public:
   bool start();
   UsbRuntimeSnapshot snapshot() const;
+  UsbRuntimeSnapshot snapshot_and_drain();
   UsbHostState state() const;
   ModeSwitchResult request_manual_mode_switch();
   // Accesseurs file d'événements HID
