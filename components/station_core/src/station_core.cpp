@@ -594,11 +594,11 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
     s.validity |= (1u << 1);  // INPUT_AXES
   }
 
-  // Physical full travel, signed permille, no driving expo or range applied.
+  // Physical full travel, signed permille (+left per contracts.md), no driving expo or range applied.
   constexpr std::int32_t center=33007;
   const std::int32_t delta=static_cast<std::int32_t>(decoded_.raw_steering_le16)-center;
   const std::int32_t span=delta<0 ? center : 65535-center;
-  const auto direction=std::abs(delta)<=400 ? 0 : delta*1000/span;
+  const auto direction=std::abs(delta)<=400 ? 0 : -delta*1000/span;
   s.steering = qual_.steering_qualified ? static_cast<std::int16_t>(direction) : 0;
   s.accel = qual_.pedals_qualified ? channel_permille(pedal_map_.accel_channel) : 0;
   s.brake = qual_.pedals_qualified ? channel_permille(pedal_map_.brake_channel) : 0;
