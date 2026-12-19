@@ -665,7 +665,7 @@ std::string StationApp::handle_console_command(const char* line,
   rc::usb::UsbRuntimeSnapshot usb_snap = usb_svc.snapshot();
 
   if (std::strcmp(line, "help") == 0) {
-    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>, hid_events, hid_pop, auto_switch, mapping";
+    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>, hid_events, hid_pop, auto_switch, mapping, set_idle [ms], get_report, idle_status";
   }
   if (std::strcmp(line, "status") == 0 || std::strcmp(line, "diag") == 0 ||
       std::strcmp(line, "usb") == 0 || std::strcmp(line, "g29") == 0) {
@@ -761,6 +761,20 @@ std::string StationApp::handle_console_command(const char* line,
   if (std::strcmp(line, "hid_pop") == 0) {
     return "{\"ok\":false,\"reason\":\"station_owns_fifo\"}";
   }
+  if (std::strcmp(line,"idle_status")==0) {
+    char buf[192];
+    std::snprintf(buf,sizeof(buf),"{\"idle_result\":%u,\"idle_attempts\":%u,\"get_report_result\":%u,\"get_report_attempts\":%u}",
+      usb_snap.idle_result,usb_snap.idle_attempts,usb_snap.get_report_result,usb_snap.get_report_attempts);
+    return buf;
+  }
+  if (std::strcmp(line,"set_idle")==0 || std::strncmp(line,"set_idle ",9)==0) {
+    unsigned ms=20; char extra{};
+    if (line[8] && std::sscanf(line+9,"%u %c",&ms,&extra)!=1)
+      return "{\"queued\":false}";
+    return usb_svc.request_set_idle(ms) ? "{\"queued\":true}" : "{\"queued\":false}";
+  }
+  if (std::strcmp(line,"get_report")==0)
+    return usb_svc.request_get_report() ? "{\"queued\":true}" : "{\"queued\":false}";
   if (std::strcmp(line, "auto_switch") == 0) {
     char buf[160];
     std::snprintf(buf, sizeof(buf),
