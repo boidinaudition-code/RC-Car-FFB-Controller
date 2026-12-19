@@ -16,6 +16,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <cstring>
+#ifdef RC_FFB_PREFLIGHT
+#include "../../../components/g27_raw/include/g27_ffb.hpp"
+#endif
 
 namespace {
 
@@ -69,6 +73,30 @@ void console_task(void* arg) {
         bool req_switch = false;
         std::string reply;
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
+#ifdef RC_FFB_PREFLIGHT
+        if (std::strcmp(line.data(),"ffb_status")==0) {
+          const auto u=ctx->usb.snapshot();
+          char b[256];
+          std::snprintf(b,sizeof(b),"{\"profile\":\"ffb_preflight\",\"output_enabled\":false,\"vid\":%u,\"pid\":%u,\"bcd\":%u,\"out_ep\":%u,\"out_mps\":%u,\"fresh\":%s,\"hid_dropped\":%lu}",
+              unsigned(u.device.vid),unsigned(u.device.pid),unsigned(u.device.bcd_device),
+              unsigned(u.device.out_ep),unsigned(u.device.out_mps),
+              ctx->app.qualification().report_fresh?"true":"false",
+              static_cast<unsigned long>(u.hid_dropped));
+          reply=b;
+        } else if (std::strcmp(line.data(),"ffb_preview")==0) {
+          // Existing encoder candidates only: never submitted to USB.
+          const auto stop=rc::g27::stop_all();
+          const auto pos=rc::g27::constant_force(1);
+          const auto neg=rc::g27::constant_force(-1);
+          reply="{\"dry_run\":true";
+          const auto append=[&](const char* key,const rc::g27::Payload& p) {
+            reply+=",\""; reply+=key; reply+="\":\"";
+            for (auto v:p) { char b[3]; std::snprintf(b,sizeof(b),"%02X",unsigned(v)); reply+=b; }
+            reply+="\"";
+          };
+          append("stop",stop); append("positive",pos); append("negative",neg); reply+="}";
+        } else
+#endif
         reply = ctx->app.handle_console_command(line.data(), ctx->usb, &req_switch);
         if (ctx->mutex) xSemaphoreGive(ctx->mutex);
         if (req_switch) {
