@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
-set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../components/board_profile"
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../components/ffb_model"
+                         "${CMAKE_CURRENT_LIST_DIR}/../../components/board_profile"
                          "${CMAKE_CURRENT_LIST_DIR}/../../components/wire"
                          "${CMAKE_CURRENT_LIST_DIR}/../../components/g29_input"
                          "${CMAKE_CURRENT_LIST_DIR}/../../components/usb_transport"

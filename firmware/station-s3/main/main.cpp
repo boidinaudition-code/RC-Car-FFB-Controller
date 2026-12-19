@@ -1,4 +1,5 @@
 #include "contracts/types.hpp"
+#include "ffb_model/preview.hpp"
 #include "station_core/station_core.hpp"
 #include "usb_runtime.hpp"
 #include "wire/codec.hpp"
@@ -115,6 +116,21 @@ void console_task(void* arg) {
         line[pos] = '\0';
         bool req_switch = false;
         std::string reply;
+        if (std::strcmp(line.data(),"ffb_sim")==0) {
+          xSemaphoreTake(ctx->mutex,portMAX_DELAY);
+          const auto& params=ctx->app.params();
+          auto value=[&](ParamId id){ return static_cast<std::uint8_t>(params.get(id)); };
+          const unsigned profile=value(ParamId::ProfileId)+1;
+          const ProfileSettings settings{value(ParamId::GainPct),value(ParamId::CenterPct),
+              value(ParamId::DampingPct),value(ParamId::LateralPct),value(ParamId::YawPct),value(ParamId::RoadPct)};
+          xSemaphoreGive(ctx->mutex);
+          const auto sim=rc::ffb::preview(settings);
+          const auto& a=sim.peaks;
+          std::printf(R"({"simulation":true,"profile":%u,"valid":%d,"raw_peak_permille":{"center":%d,"damping":%d,"lateral":%d,"yaw":%d,"road":%d},"peak_permille":%d,"cap_permille":%d,"imu_stop":%d})" "\n",
+              profile,int(sim.valid),a[0],a[1],a[2],a[3],a[4],sim.peak,sim.cap,int(sim.stale_stop));
+          pos=0;
+          continue;
+        }
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
@@ -252,7 +268,7 @@ extern "C" void app_main() {
     ctx.storage_ok=false;
     ESP_LOGE(kTag,"Station storage unavailable");
   }
-  xTaskCreate(console_task, "station_console", 4096, &ctx, 4, nullptr);
+  xTaskCreate(console_task, "station_console", 6144, &ctx, 4, nullptr);
 
   Codec codec;
   UartReceiver rx;
