@@ -33,6 +33,7 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
     // Marquer si on attendait une réénumération (bascule en cours)
     const bool was_waiting_reconnect = (h.switch_state_==ModeSwitchState::WaitReconnect);
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
+    if (h.ffb_state_!=0) { h.ffb_state_=4; h.ffb_prepare_pending_=false; }
     // Si on attendait la réénumération C24F, ne pas annuler ; pending_address_ sera re-rempli.
     // IMPORTANT: On ne remet PAS switch_attempts_ à zéro ici — la reconnexion physique
     // sera détectée par un nouvel événement NEW_DEV avec un epoch USB incrémenté.
@@ -43,6 +44,7 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
 
 void IdfHost::fail(Error e) {
   transport_.fail(e); closing_=true; reading_=false;
+  if (ffb_state_!=0) { ffb_state_=4; ffb_prepare_pending_=false; }
   if (switch_state_==ModeSwitchState::Cmd1Pending ||
       switch_state_==ModeSwitchState::Cmd2Pending ||
       switch_state_==ModeSwitchState::Delay)
@@ -179,7 +181,7 @@ bool IdfHost::ffb_request(int command) {
   (void)command; return false;
 #else
   if (command==0) {
-    ffb_prepare_pending_=false; ffb_stop_pending_=true; ffb_state_=1; ffb_stage_=0;
+    ffb_prepare_pending_=false; ffb_stop_pending_=true; if (ffb_state_!=4) ffb_state_=1; ffb_stage_=0;
     return true;
   }
   if (!ffb_healthy() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
@@ -199,7 +201,7 @@ bool IdfHost::ffb_request(int command) {
 #endif
 }
 void IdfHost::ffb_tick() {
-  if (ffb_pending_ && std::uint32_t(now_-ffb_tx_started_)>=100) {
+  if (ffb_pending_ && ffb_state_!=4 && std::uint32_t(now_-ffb_tx_started_)>=100) {
     ++ffb_errors_; ffb_state_=4; ffb_prepare_pending_=false; ffb_stop_pending_=true;
   }
   if (ffb_state_==3 && (!ffb_healthy() || std::uint32_t(now_-ffb_started_)>=250)) {
@@ -217,7 +219,8 @@ void IdfHost::ffb_tick() {
 }
 
 void IdfHost::open(std::uint8_t address) {
-  ffb_state_=0; ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false; ffb_stage_=0;
+  if (ffb_state_!=4) ffb_state_=0;
+  ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false; ffb_stage_=0;
   idle_auto_attempted_=false;
   get_attempted_=false; interrupt_generation_=0;
   idle_result_=get_report_result_=0;
