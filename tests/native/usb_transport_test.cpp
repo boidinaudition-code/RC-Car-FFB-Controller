@@ -12,6 +12,26 @@ static std::vector<std::uint8_t> config() {
           7,5,0x81,3,8,0,10};
 }
 int main() {
+  // Configuration physique G29 046D:C24F, bcdDevice 6401, capture du 19/12/2026.
+  {
+    const std::vector<std::uint8_t> real{
+      0x09, 0x02, 0x42, 0x00, 0x02, 0x01, 0x04, 0x80, 0x64, 0x09, 0x04, 0x00, 0x00, 0x02, 0x03, 0x00, 0x00, 0x00, 0x09, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, 0x7b, 0x00, 0x07, 0x05, 0x81, 0x03, 0x10, 0x00, 0x02, 0x07, 0x05, 0x01, 0x03, 0x40, 0x00, 0x02, 0x09, 0x04, 0x01, 0x00, 0x01, 0x03, 0x00, 0x00, 0x00, 0x09, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, 0x36, 0x00, 0x07, 0x05, 0x82, 0x03, 0x14, 0x00, 0x02
+    };
+    Interface g{};
+    for (auto rev : {0x6400, 0x6401}) {
+      assert(select_interface(0x046d,0xc24f,rev,real.data(),real.size(),g)==Error::None);
+      assert(g.number==0 && g.endpoint==0x81 && g.packet_bytes==16);
+      assert(g.has_out && g.out_endpoint==0x01 && g.out_packet_bytes==64);
+      assert(g.descriptor_bytes==123 && g.interval==2 && !g.compat_mode);
+    }
+    assert(select_interface(0x046d,0xc24f,0x6402,real.data(),real.size(),g)==Error::Interface);
+    auto malformed=real;
+    malformed[29]=0x83; // mauvais endpoint IN de l'interface 0
+    assert(select_interface(0x046d,0xc24f,0x6401,malformed.data(),malformed.size(),g)==Error::Interface);
+    malformed=real; malformed[25]=0x7a; // longueur du rapport HID incorrecte
+    assert(select_interface(0x046d,0xc24f,0x6401,malformed.data(),malformed.size(),g)==Error::Interface);
+    assert(select_interface(0x046d,0xc24f,0x6401,real.data(),real.size()-1,g)==Error::Descriptor);
+  }
   auto c=config(); Interface i{};
   assert(select_interface(0x046d,0xc24f,c.data(),c.size(),i)==Error::None);
   assert(i.number==3 && i.endpoint==0x81 && i.packet_bytes==8 && i.descriptor_bytes==4);
