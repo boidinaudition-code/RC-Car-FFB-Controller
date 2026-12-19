@@ -141,6 +141,8 @@ bool IdfHost::request_get_report() {
   if (!reading_ || closing_ || ctrl_pending_ || !transport_.connected() ||
       interface_.compat_mode || interface_.number!=0) return false;
   ++get_report_attempts_;
+  get_attempted_=true; last_get_attempt_ms_=now_;
+  get_start_generation_=interrupt_generation_;
   const std::uint8_t setup[]{0xa1,0x01,0,1,interface_.number,0,12,0};
   std::memcpy(control_->data_buffer,setup,8);
   control_->device_handle=device_; control_->bEndpointAddress=0;
@@ -156,6 +158,7 @@ bool IdfHost::request_get_report() {
 
 void IdfHost::open(std::uint8_t address) {
   idle_auto_attempted_=false;
+  get_attempted_=false; interrupt_generation_=0;
   idle_result_=get_report_result_=0;
   hid_control_=HidControl::None;
   observed_vid_=observed_pid_=observed_bcd_device_=0;
@@ -271,7 +274,26 @@ void IdfHost::completed(usb_transfer_t* t) {
     if (kind==HidControl::SetIdle) h.idle_result_=ok?2:3;
     else {
       h.get_report_result_=ok?2:3;
-      // Diagnostic only: do not inject EP0 samples into interrupt FIFO.
+      if (ok && h.station_idle_) {
+        const auto* p=t->data_buffer+8;
+        if ((p[0]&15)>8 || (p[3]&0xe0)!=0 ||
+            h.transfer_epoch_!=h.transport_.epoch() || !h.transport_.connected()) {
+          ++h.get_invalid_; h.get_report_result_=3;
+        } else if (h.get_start_generation_!=h.interrupt_generation_) {
+          ++h.get_superseded_;
+        } else {
+          // EP0 level snapshot: preserve interrupt button levels to avoid false edges.
+          std::uint8_t sample[12];
+          std::memcpy(sample,p,12);
+          const auto& prev=h.transport_.latest();
+          if (prev.valid && prev.size==12) {
+            std::memcpy(sample,prev.bytes.data(),4);
+            if (h.transport_.input(h.transfer_epoch_,sample,12,h.now_)==Error::None)
+              ++h.get_accepted_;
+            else { ++h.get_invalid_; h.get_report_result_=3; }
+          } else { ++h.get_invalid_; h.get_report_result_=3; }
+        }
+      }
     }
     return;
   }
@@ -300,6 +322,7 @@ void IdfHost::completed(usb_transfer_t* t) {
     }
     h.reading_=true;
   } else {
+    ++h.interrupt_generation_;
     if (t->actual_num_bytes<0) { h.fail(Error::Length); return; }
     const auto error=h.transport_.input(h.transfer_epoch_,t->data_buffer,
                                          static_cast<std::size_t>(t->actual_num_bytes),h.now_);
@@ -375,6 +398,14 @@ void IdfHost::step(std::uint32_t now) {
       interface_.number==0 && observed_pid_==kPidG29Native) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
+  }
+  if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
+      interface_.number==0 && observed_pid_==kPidG29Native &&
+      (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
+      transport_.latest().valid &&
+      std::uint32_t(now-transport_.latest().local_ms)>=kPollMs &&
+      (!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=kPollMs)) {
+    request_get_report();
   }
   if (reading_ && !closing_ && !input_pending_) {
     input_->device_handle=device_; input_->bEndpointAddress=interface_.endpoint;
