@@ -415,6 +415,11 @@ void StationApp::capture_step() {
 }
 
 void StationApp::handle_navigation(const ButtonEvents& ev) {
+  if (waiting_stop_) {
+    if (ev.invalidated || action_pressed(ev,LogicalAction::Cancel) ||
+        action_pressed(ev,LogicalAction::Home)) abort_calibration();
+    return;
+  }
   if (subpage_ && (action_pressed(ev,LogicalAction::Stop) ||
       action_pressed(ev,LogicalAction::FfbOff) || action_pressed(ev,LogicalAction::Disarm))) {
     abort_calibration();
@@ -511,9 +516,7 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
       selection_ = 0;
     } else if (page_==5 && selection_<2 && calibration_allowed_) {
       activity_=clock_;
-      count_=cursor_=0;
-      pending_=params_.calibration();
-      subpage_=2+selection_; ui_mode_=2; cal_step_=1;
+      waiting_stop_=stop_requested_=true;
       disable_steering_display();
     } else if (auto pid = param_for_selection(page_, selection_)) {
       if (params_.begin_edit(*pid)) {
@@ -619,10 +622,21 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       (button_map_.validate_bit < 25) && (button_map_.cancel_bit < 25) &&
       (button_map_.home_bit < 25) && qual_.report_fresh;
 
-  calibration_allowed_=steering_identity_ok_ && qual_.pedals_qualified &&
-      cyd_ok(now_ms) && usb_snap.ffb_state==0;
   clock_=now_ms;
-  if (!calibration_allowed_ || (subpage_ && now_ms-activity_>=60000)) abort_calibration();
+  ffb_state_=usb_snap.ffb_state;
+  const bool healthy=steering_identity_ok_ && qual_.pedals_qualified && cyd_ok(now_ms);
+  calibration_allowed_=healthy && ffb_state_==0 && usb_snap.stop_sequence!=0;
+  if (waiting_stop_) {
+    if (!healthy || ffb_state_>1 || now_ms-activity_>=1500) abort_calibration();
+    else if (calibration_allowed_ && usb_snap.stop_sequence!=stop_sequence_) {
+      waiting_stop_=false;
+      count_=cursor_=0;
+      pending_=params_.calibration();
+      subpage_=2+selection_; ui_mode_=2; cal_step_=1;
+    }
+  }
+  stop_sequence_=usb_snap.stop_sequence;
+  if (subpage_ && (!calibration_allowed_ || now_ms-activity_>=60000)) abort_calibration();
   if (subpage_ && new_sample && (!count_ || history_[(cursor_+63)%64].ms!=last_report_local_ms_)) {
     history_[cursor_]={last_report_local_ms_,{decoded_.raw_steering_le16,
         decoded_.raw_pedal_ch0,decoded_.raw_pedal_ch1}};
@@ -734,6 +748,13 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   if (qual_.usb_native_ready) flags |= (1u << 0);            // USB_OK
   if (cyd_ok(now_ms)) flags |= (1u << 5);                    // CYD_OK
   if (params_.is_dirty()) flags |= (1u << 8);                // DIRTY
+  if (ffb_state_==3) {
+    flags &= ~(1u<<11);
+    flags |= (1u<<3);
+  } else if (ffb_state_==4) s.reason=Reason::Usb;
+  else if (ffb_state_==1 || waiting_stop_) s.reason=Reason::Busy;
+  else if (ffb_state_==2 || !stop_sequence_ || !steering_identity_ok_ || !qual_.report_fresh)
+    s.reason=Reason::FfbLocked;
   s.flags = flags;
 
   auto channel_permille = [&](std::uint8_t ch) -> std::uint16_t {

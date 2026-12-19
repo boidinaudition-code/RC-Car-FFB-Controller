@@ -249,6 +249,12 @@ public:
     params_.saved(rev);
     if (saving_ && !params_.is_dirty()) abort_calibration();
   }
+  bool take_calibration_stop() {
+    const bool request=stop_requested_;
+    stop_requested_=false;
+    return request;
+  }
+  bool waiting_stop() const { return waiting_stop_; }
   void save_failed() { if (saving_) capture_reason_=rc::contracts::Reason::SaveFailed; }
   StationStats& stats() { return stats_; }
   const StationStats& stats() const { return stats_; }
@@ -273,9 +279,11 @@ private:
   bool stable();
   unsigned sample_center_{};
   std::array<std::uint8_t,3> sample_pedals_{};
-  bool calibration_allowed_{};
+  unsigned stop_sequence_{}, ffb_state_{};
+  bool waiting_stop_{}, stop_requested_{}, calibration_allowed_{};
   std::uint8_t cal_step_{};
   void abort_calibration() {
+    waiting_stop_=stop_requested_=false;
     count_=cursor_=0;
     capture_reason_=rc::contracts::Reason::None;
     saving_=false;

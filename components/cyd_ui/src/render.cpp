@@ -107,7 +107,7 @@ bool draw_special(Canvas& c, SnapshotView input) {
     c.text({10, 76, 86, 9}, "Vehicule :", kMuted);
     c.text({100, 76, 138, 9}, !linked ? "Etat inconnu" : (car_valid ? state_label(s.car_state) : kUnknown), kWhite);
     fault_details(c, s, car_valid);
-    c.text({10, 138, 300, 18}, (s.flags & kFfbEnabled) ? "FFB autorise signale" : "FFB OFF", kWhite, 2);
+    c.text({10, 138, 300, 18}, (s.flags & kFfbEnabled) ? "FFB autorise signale" : "FFB non confirme", kWhite, 2);
     if (input.notice && input.notice->notice != ImuNotice::Unknown) {
       const std::string_view label =
           input.notice->notice == ImuNotice::SensorFault ? "Defaut capteur" : "Calibration obligatoire";
@@ -151,8 +151,13 @@ void draw_chrome(Canvas& c, const View& view) {
          car_valid ? state_color(s.car_state) : kMuted);
   c.text({160, 9, 54, 9}, (s.flags & kRadioOk) ? "RADIO" : "R-NOK",
          (s.flags & kRadioOk) ? kGreen : kAmber);
-  c.text({218, 9, 44, 9}, (s.flags & kFfbEnabled) ? "FFB" : "NOFFB",
-         (s.flags & kFfbEnabled) ? kGreen : kMuted);
+  const bool active=s.flags & kFfbEnabled;
+  const bool stopping=s.reason==Reason::Busy && !s.subpage;
+  const bool confirmed=(s.flags & (1u<<11)) && (s.flags&1) &&
+      s.reason!=Reason::FfbLocked && s.reason!=Reason::Usb && !stopping;
+  c.text({218,9,46,9},active?"FFB ON":s.reason==Reason::Usb?"ERR USB":
+         stopping?"STOP...":confirmed?"STOP OK":"FFB ?",
+         active || !confirmed ? kAmber : kMuted);
 
   if (view.is_demo) {
     c.fill({266, 4, 48, 20}, kPanelAlt);

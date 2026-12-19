@@ -74,6 +74,10 @@ struct Fixture {
     host.enable_station_idle(); assert(host.start()==ESP_OK && allocations==3);
     event(true); host.step(t); finish_control(); host.step(++t);
     assert(ctrl && in); finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); host.step(++t);
+    assert(host.ffb_state()==1 && host.stop_sequence()==0);
+    assert_packet(0x13); finish_out(); advance(1);
+    assert_packet(0xf5); assert(!host.stop_sequence()); finish_out();
+    assert(host.stop_sequence()==1);
     drain(); assert(host.ffb_state()==0 && transport.connected());
   }
   void drain() { Transport::HidEvent e{}; while(transport.hid_pop_event(e)) {} }

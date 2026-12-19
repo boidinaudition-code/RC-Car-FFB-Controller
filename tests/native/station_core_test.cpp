@@ -425,12 +425,13 @@ std::size_t UsbRuntimeService::hid_queue_size() const { return 0; }
 
 static void test_station_persistence() {
   StationApp app(1,2);
-  unsigned seq=0, wheel=32000;
+  unsigned seq=0, wheel=32000, stops=1, state=0;
   auto send=[&](unsigned key,unsigned a=255,unsigned b=255,unsigned c=255,bool linked=true) {
     ++seq;
     auto usb=make_native_g29_usb(1,seq,{std::uint8_t(key),0,0,0,std::uint8_t(wheel),std::uint8_t(wheel>>8),
         std::uint8_t(a),std::uint8_t(b),std::uint8_t(c),128,128,16});
     usb.device.bcd_device=0x6401;
+    usb.stop_sequence=stops; usb.ffb_state=state;
     const unsigned now=seq*25;
     if (linked) app.on_ui_status({seq,seq,0,1},1,2,now);
     app.step(now,usb);
@@ -443,7 +444,9 @@ static void test_station_persistence() {
   tap(0x18); tap(0); tap(0x18);
   assert(app.spring().gain==35);
   tap(2); tap(2); tap(0x18);
-  assert(app.ui_mode()==2);
+  assert(app.take_calibration_stop() && app.ui_mode()==0);
+  send(8); assert(app.waiting_stop() && app.ui_mode()==0);
+  ++stops; send(8); assert(app.ui_mode()==2);
   auto capture=[&](unsigned pos,unsigned a=255,unsigned b=255) {
     wheel=pos;
     for (int i=0;i<22;++i) send(8,a,b);
@@ -456,7 +459,7 @@ static void test_station_persistence() {
   assert(app.spring().center==32000 && app.ui_mode()==3);
   app.saved(app.params().param_revision());
   assert(app.ui_mode()==0);
-  tap(4); tap(0x18); capture(32000);
+  tap(4); tap(0x18); assert(app.take_calibration_stop()); ++stops; send(8); capture(32000);
   capture(32000,255,10);
   assert(app.build_snapshot(seq*25).calibration_step==2);
   capture(32000,10); capture(32000,255,20); capture(32000); tap(0x18);
@@ -464,9 +467,16 @@ static void test_station_persistence() {
   const auto rev=app.params().param_revision();
   app.saved(rev-1); assert(app.params().is_dirty());
   app.saved(rev); assert(!app.params().is_dirty());
-  tap(0x18); tap(0x18);
+  tap(0x18); assert(app.take_calibration_stop()); ++stops; send(8); tap(0x18);
   seq+=100; send(8,255,255,255,false);
   assert(app.ui_mode()==0 && !app.params().is_dirty());
+  send(8); tap(0x18); assert(app.take_calibration_stop());
+  state=1; send(8); assert(app.waiting_stop() && app.ui_mode()==0);
+  state=4; send(8);
+  assert(!app.waiting_stop() && app.ui_mode()==0);
+  assert(app.build_snapshot(seq*25).reason==Reason::Usb);
+  tap(0x18); assert(!app.take_calibration_stop());
+  state=3; send(8); assert(app.build_snapshot(seq*25).flags & (1u<<3));
   auto blob=app.params().record();
   StationApp reboot(3,4);
   assert(reboot.restore(blob) && reboot.spring().gain==35 && reboot.spring().center==32000);

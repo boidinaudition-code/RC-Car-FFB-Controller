@@ -248,6 +248,7 @@ void service_client_task(void*) {
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
     if (svc_get_req.exchange(false)) host.request_get_report();
     UsbRuntimeSnapshot next{};
+    next.stop_sequence=host.stop_sequence();
     next.ffb_state=host.ffb_state(); next.ffb_completed=host.ffb_completed(); next.ffb_errors=host.ffb_errors();
     next.get_accepted=host.get_accepted(); next.get_superseded=host.get_superseded();
     next.get_invalid=host.get_invalid();

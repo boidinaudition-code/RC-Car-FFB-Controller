@@ -131,7 +131,7 @@ void console_task(void* arg) {
         }
         if (ffb_cmd!=kFfbBenchNoRequest || std::strncmp(line.data(),"ffb_test ",9)==0) {
           const bool ok=ffb_cmd!=kFfbBenchNoRequest &&
-              (ffb_cmd==0 || (ctx->storage_ok && !ctx->writing && !ctx->app.params().is_dirty() &&
+              (ffb_cmd==0 || (!ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing && !ctx->app.params().is_dirty() &&
                ctx->app.ui_mode()==0 && ctx->app.qualification().steering_qualified)) &&
               ctx->usb.request_ffb_bench(ffb_cmd,ctx->app.spring());
           if (ok) ctx->last_command_ms=now_ms();
@@ -230,6 +230,7 @@ extern "C" void app_main() {
 
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
+    if (ctx.app.take_calibration_stop()) ctx.usb.request_ffb_bench(0);
     if (!worker) ctx.app.save_failed();
     // Actual HID observations at rest, only during passive calibration.
     static std::uint32_t poll=0;

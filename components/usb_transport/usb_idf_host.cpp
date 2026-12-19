@@ -257,6 +257,7 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
     ffb_stop(false);
     return true;
   }
+  if (!stop_sequence_) return false;
   if (ffb_state_==0 && command==kFfbBenchPrepare) spring_=spring;
   if (!ffb_motion_safe() || ffb_pending_ || ffb_stop_pending_ || ffb_state_==4) return false;
   if (command==kFfbBenchPrepare && ffb_state_==0) {
@@ -287,6 +288,8 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 }
 void IdfHost::ffb_tick() {
 #ifdef RC_FFB_PREFLIGHT
+  // Once per native session, after the first healthy G29 report.
+  if (!stop_sequence_ && ffb_state_==0 && ffb_healthy()) ffb_stop(false);
   if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=100) ffb_fault();
   if (ffb_state_==3 && (!ffb_motion_safe() ||
       std::uint32_t(now_-ffb_started_) >= (ffb_center_polarity_?3000u:250u))) {
@@ -344,6 +347,7 @@ void IdfHost::ffb_tick() {
 }
 
 void IdfHost::open(std::uint8_t address) {
+  stop_sequence_=0;
   if (ffb_state_!=4) ffb_state_=0;
   ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false;
   ffb_recover_=ffb_cancelled_=ffb_tx_stop_=device_gone_=false;
@@ -471,6 +475,7 @@ void IdfHost::completed(usb_transfer_t* t) {
       else if (h.ffb_stage_==1 && t->data_buffer[0]==0xf5) {
         h.ffb_stop_pending_=false; h.ffb_stage_=0;
         if (h.ffb_state_!=4) {
+          ++h.stop_sequence_;
           h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_motion_safe()?2:0;
           h.ffb_ready_ms_=h.now_;
         }

@@ -30,6 +30,7 @@ class IdfHost {
   bool request_get_report();
   // Explicit bench-only request, serviced by USB task.
   bool ffb_request(int command, BenchSpring spring={});
+  unsigned stop_sequence() const { return stop_sequence_; }
   unsigned ffb_state() const { return ffb_state_; }
   unsigned ffb_completed() const { return ffb_completed_; }
   unsigned ffb_errors() const { return ffb_errors_; }
@@ -62,6 +63,7 @@ class IdfHost {
   bool ffb_healthy() const;
   void ffb_tick();
   // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.
+  unsigned stop_sequence_{};
   unsigned ffb_state_{}, ffb_completed_{}, ffb_errors_{};
   bool ffb_pending_{}, ffb_stop_pending_{}, ffb_prepare_pending_{};
   unsigned ffb_stage_{}, ffb_stop_failures_{};
