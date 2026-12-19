@@ -66,11 +66,10 @@ void console_task(void* arg) {
     if (c == '\n' || c == '\r') {
       if (pos > 0) {
         line[pos] = '\0';
-        const auto usb_snap = ctx->usb.snapshot();
         bool req_switch = false;
         std::string reply;
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
-        reply = ctx->app.handle_console_command(line.data(), usb_snap, &req_switch);
+        reply = ctx->app.handle_console_command(line.data(), ctx->usb, &req_switch);
         if (ctx->mutex) xSemaphoreGive(ctx->mutex);
         if (req_switch) {
           const auto r = ctx->usb.request_manual_mode_switch();

@@ -85,13 +85,13 @@ static std::vector<std::uint8_t> make_compat_config_with_out() {
   return c;
 }
 
-// Config natif (C24F) : HID complet.
+// Config natif (C24F) : HID complet (wMaxPacketSize=16 comme G29 natif).
 static std::vector<std::uint8_t> make_native_config() {
   return {
     9,2,34,0,1,1,0,0x80,50,
     9,4,3,0,1,3,0,0,0,
     9,0x21,0x11,1,0,1,0x22,4,0,
-    7,5,0x81,3,8,0,10
+    7,5,0x81,3,16,0,10
   };
 }
 
@@ -369,6 +369,177 @@ static void test_mode_switch_submit_fail() {
   assert(host.mode_switch_state()==ModeSwitchState::Failed);
 }
 
+// ── Test 15 : file d'événements HID - push/pop basique ───────────────────
+static void test_hid_event_queue_basic() {
+  reset_globals();
+  g_descriptor={0x046d, kPidCompatLogitech, 64, kBcdDeviceG29Compat};
+  g_config=make_compat_config();
+  Transport t; IdfHost host(t);
+  host.start(); connect(host, 1);
+  assert(t.connected() && t.compat_mode());
+
+  // Passer en mode natif simulé
+  g_descriptor.idProduct=kPidG29Native; g_descriptor.bcdDevice=0;
+  g_config=make_native_config();
+  disconnect(host, 50);
+  g_closed=false;
+  connect(host, 55);
+
+  // Simuler GET_DESCRIPTOR pour natif
+  assert(g_ctrl_pending);
+  const int desc_bytes=4;
+  g_control->actual_num_bytes=8+desc_bytes;
+  std::memset(g_ctrl_data+8, 0, desc_bytes);
+  fire_ctrl_ok(host, 8+desc_bytes);
+  assert(!t.compat_mode());
+
+  // Push quelques événements HID (taille <= wMaxPacketSize=8 de make_native_config)
+  const std::array<std::uint8_t, 8> r1 = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF};
+  const std::array<std::uint8_t, 8> r2 = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFE, 0xFF};
+  const std::array<std::uint8_t, 8> r3 = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFD, 0xFF};
+
+  assert(t.input(t.epoch(), r1.data(), r1.size(), 100) == Error::None);
+  assert(t.input(t.epoch(), r2.data(), r2.size(), 105) == Error::None);
+  assert(t.input(t.epoch(), r3.data(), r3.size(), 110) == Error::None);
+
+  // Pop dans l'ordre (FIFO)
+  Transport::HidEvent ev{};
+  assert(t.hid_pop_event(ev));
+  assert(ev.size == 8);
+  assert(ev.timestamp_ms == 100);
+  assert(memcmp(ev.data.data(), r1.data(), 8) == 0);
+
+  assert(t.hid_pop_event(ev));
+  assert(ev.timestamp_ms == 105);
+  assert(memcmp(ev.data.data(), r2.data(), 8) == 0);
+
+  assert(t.hid_pop_event(ev));
+  assert(ev.timestamp_ms == 110);
+  assert(memcmp(ev.data.data(), r3.data(), 8) == 0);
+
+  // File vide
+  assert(!t.hid_pop_event(ev));
+  assert(t.hid_queue_empty());
+  assert(t.hid_queue_size() == 0);
+}
+
+// ── Test 16 : file HID - débordement (bornée à 32) ────────────────────────
+static void test_hid_event_queue_overflow() {
+  reset_globals();
+  g_descriptor={0x046d, kPidCompatLogitech, 64, kBcdDeviceG29Compat};
+  g_config=make_compat_config();
+  Transport t; IdfHost host(t);
+  host.start(); connect(host, 1);
+
+  g_descriptor.idProduct=kPidG29Native; g_descriptor.bcdDevice=0;
+  g_config=make_native_config();
+  disconnect(host, 50);
+  g_closed=false;
+  connect(host, 55);
+
+  assert(g_ctrl_pending);
+  const int desc_bytes=4;
+  g_control->actual_num_bytes=8+desc_bytes;
+  std::memset(g_ctrl_data+8, 0, desc_bytes);
+  fire_ctrl_ok(host, 8+desc_bytes);
+  assert(!t.compat_mode());
+
+  // Push 35 événements (queue size = 32) -> 3 perdus
+  const std::array<std::uint8_t, 12> base = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  for (int i = 0; i < 35; ++i) {
+    std::array<std::uint8_t, 12> r = base;
+    r[6] = static_cast<std::uint8_t>(255 - i);
+    t.input(t.epoch(), r.data(), r.size(), 100 + i);
+  }
+
+  assert(t.hid_dropped() == 3);
+  assert(t.hid_received() == 35);
+  assert(t.hid_max_occupancy() == 32);
+  assert(t.hid_current_occupancy() == 32);
+
+  // Les 32 restants doivent être pop-ables
+  Transport::HidEvent ev{};
+  int count = 0;
+  while (t.hid_pop_event(ev)) ++count;
+  assert(count == 32);
+  assert(t.hid_consumed() == 32);
+  assert(t.hid_queue_empty());
+}
+
+// ── Test 17 : compteurs crans molette (bits 21/22) ───────────────────────
+static void test_hid_wheel_tick_counters() {
+  reset_globals();
+  g_descriptor={0x046d, kPidCompatLogitech, 64, kBcdDeviceG29Compat};
+  g_config=make_compat_config();
+  Transport t; IdfHost host(t);
+  host.start(); connect(host, 1);
+
+  g_descriptor.idProduct=kPidG29Native; g_descriptor.bcdDevice=0;
+  g_config=make_native_config();
+  disconnect(host, 50);
+  g_closed=false;
+  connect(host, 55);
+
+  assert(g_ctrl_pending);
+  const int desc_bytes=4;
+  g_control->actual_num_bytes=8+desc_bytes;
+  std::memset(g_ctrl_data+8, 0, desc_bytes);
+  fire_ctrl_ok(host, 8+desc_bytes);
+  assert(!t.compat_mode());
+
+  // Rapport avec bit 21 (horaire) = byte 3 bit 5 = 0x20
+  // bit 22 (antihoraire) = byte 3 bit 6 = 0x40
+  std::array<std::uint8_t, 12> r_cw = {0x08, 0x00, 0x00, 0x20, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  std::array<std::uint8_t, 12> r_ccw = {0x08, 0x00, 0x00, 0x40, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  std::array<std::uint8_t, 12> r_both = {0x08, 0x00, 0x00, 0x60, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+
+  t.input(t.epoch(), r_cw.data(), r_cw.size(), 100);
+  assert(t.hid_cw_ticks() == 1);
+  assert(t.hid_ccw_ticks() == 0);
+
+  t.input(t.epoch(), r_cw.data(), r_cw.size(), 105);
+  assert(t.hid_cw_ticks() == 2);
+
+  t.input(t.epoch(), r_ccw.data(), r_ccw.size(), 110);
+  assert(t.hid_cw_ticks() == 2);
+  assert(t.hid_ccw_ticks() == 1);
+
+  t.input(t.epoch(), r_both.data(), r_both.size(), 115);
+  assert(t.hid_cw_ticks() == 3);
+  assert(t.hid_ccw_ticks() == 2);
+}
+
+// ── Test 18 : nouvelle connexion physique reset tentatives ──────────────────
+static void test_new_physical_connection_resets_attempts() {
+  reset_globals();
+  g_descriptor={0x046d, kPidCompatLogitech, 64, kBcdDeviceG29Compat};
+  g_config=make_compat_config();
+  Transport t; IdfHost host(t);
+  host.start(); connect(host, 1);
+  assert(t.connected());
+
+  // Faire une tentative de bascule qui échoue
+  assert(host.start_mode_switch());
+  assert(host.mode_switch_attempts() == 1);
+  g_ctrl_pending=false;
+  g_control->status=USB_TRANSFER_STATUS_ERROR;
+  g_control->actual_num_bytes=0;
+  g_control->callback(g_control);
+  assert(host.mode_switch_state() == ModeSwitchState::Failed);
+
+  // Déconnexion physique (pas WaitReconnect) -> nouvelle connexion physique en C294
+  disconnect(host, 100);
+  assert(!t.connected());
+  assert(!host.expected_reconnect());
+
+  g_closed=false;
+  connect(host, 110);
+
+  // Nouvelle connexion physique en C294 -> tentatives et état reset
+  assert(host.mode_switch_attempts() == 0);
+  assert(host.mode_switch_state() == ModeSwitchState::Idle);
+}
+
 int main() {
   test_compat_accepted();
   test_compat_with_out();
@@ -384,5 +555,9 @@ int main() {
   test_compat_unknown_bcd_device();
   test_mode_switch_reconnect_native();
   test_mode_switch_submit_fail();
+  test_hid_event_queue_basic();
+  test_hid_event_queue_overflow();
+  test_hid_wheel_tick_counters();
+  test_new_physical_connection_resets_attempts();
   return 0;
 }

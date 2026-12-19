@@ -19,11 +19,13 @@ class IdfHost {
   std::uint16_t observed_bcd_device() const { return observed_bcd_device_; }
   ModeSwitchState mode_switch_state() const { return switch_state_; }
   unsigned mode_switch_attempts() const { return switch_attempts_; }
+  bool expected_reconnect() const { return expected_reconnect_; }
 
   // Déclenche la bascule compat→natif.
   // Pré-conditions : service_mode actif, périphérique connecté en C294, tentative < 1.
   // Retourne false si les pré-conditions ne sont pas satisfaites.
   bool start_mode_switch();
+  bool try_auto_mode_switch();
 
  private:
   static void event(const usb_host_client_event_msg_t*,void*);
@@ -44,6 +46,7 @@ class IdfHost {
   std::uint16_t observed_vid_{}, observed_pid_{}, observed_bcd_device_{};
   bool claimed_{}, ctrl_pending_{}, input_pending_{}, reading_{}, closing_{}, flushed_{};
   bool retired_{};
+  bool expected_reconnect_{};  // true si on attend une réénumération C24F après bascule
 
   // État de la bascule de mode.
   ModeSwitchState switch_state_{ModeSwitchState::Idle};

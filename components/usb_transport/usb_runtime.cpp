@@ -203,6 +203,16 @@ void service_client_task(void*) {
     if (library_failed.exchange(false)) host.abort();
     host.step(now);
 
+    // Bascule automatique : si G29 en mode compat détecté et identifié, tenter la bascule.
+    // Ne se déclenche que si pas déjà en cours/échec récent et budget disponible.
+    const bool g29_compat_ready = host.observed_vid() == kVendorLogitech &&
+                                  host.observed_pid() == kPidCompatLogitech &&
+                                  host.observed_bcd_device() == kBcdDeviceG29Compat &&
+                                  transport.connected() && transport.compat_mode();
+    if (g29_compat_ready) {
+      (void)host.try_auto_mode_switch();
+    }
+
     if (svc_mode_switch_req.exchange(false)) {
       const bool identified = host.observed_vid() == kVendorLogitech &&
                               host.observed_pid() == kPidCompatLogitech &&
@@ -233,6 +243,18 @@ void service_client_task(void*) {
     next.last_error = transport.error();
     next.mode_switch_state = host.mode_switch_state();
     next.mode_switch_attempts = host.mode_switch_attempts();
+    next.mode_switch_req = svc_mode_switch_req.load();
+    next.expected_reconnect = host.expected_reconnect();
+
+    // Statistiques file d'événements HID
+    next.hid_dropped = transport.hid_dropped();
+    next.hid_received = transport.hid_received();
+    next.hid_consumed = transport.hid_consumed();
+    next.hid_max_occupancy = transport.hid_max_occupancy();
+    next.hid_current_occupancy = transport.hid_current_occupancy();
+    next.hid_cw_ticks = transport.hid_cw_ticks();
+    next.hid_ccw_ticks = transport.hid_ccw_ticks();
+    next.hid_queue_size = transport.hid_queue_size();
 
     const Report& r = transport.latest();
     if (transport.connected() && r.valid && r.size > 0) {
@@ -290,11 +312,31 @@ ModeSwitchResult UsbRuntimeService::request_manual_mode_switch() {
       snap.device.bcd_device != kBcdDeviceG29Compat) {
     return {false, "g29_compat_not_identified"};
   }
-  if (snap.mode_switch_attempts >= 1) {
+  if (snap.mode_switch_attempts >= 3) {
     return {false, "attempt_limit_reached"};
   }
   svc_mode_switch_req.store(true);
   return {true, "queued"};
+}
+
+bool UsbRuntimeService::hid_pop_event(Transport::HidEvent& out) {
+  return transport.hid_pop_event(out);
+}
+
+bool UsbRuntimeService::hid_queue_empty() const {
+  return transport.hid_queue_empty();
+}
+
+std::size_t UsbRuntimeService::hid_queue_size() const {
+  return transport.hid_queue_size();
+}
+
+void UsbRuntimeService::hid_increment_cw() {
+  transport.hid_increment_cw();
+}
+
+void UsbRuntimeService::hid_increment_ccw() {
+  transport.hid_increment_ccw();
 }
 
 } // namespace rc::usb

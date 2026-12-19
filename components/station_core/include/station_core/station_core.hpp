@@ -201,7 +201,7 @@ public:
   bool set_button_bit(LogicalAction action, std::uint8_t bit);
   void clear_button_map();
 
-  std::string handle_console_command(const char* line, const rc::usb::UsbRuntimeSnapshot& usb_snap,
+  std::string handle_console_command(const char* line, rc::usb::UsbRuntimeService& usb_svc,
                                      bool* out_request_mode_switch = nullptr);
 
   std::uint8_t page() const { return page_; }
@@ -217,9 +217,13 @@ public:
   StationStats& stats() { return stats_; }
   const StationStats& stats() const { return stats_; }
 
-private:
+  // Test accessors
   std::uint8_t max_selection_for_page(std::uint8_t page) const;
   std::optional<ParamId> param_for_selection(std::uint8_t page, std::uint8_t sel) const;
+
+private:
+  void auto_configure_pedal_map();
+  void auto_configure_button_map();
   void handle_navigation(const ButtonEvents& ev);
   bool action_pressed(const ButtonEvents& ev, LogicalAction action) const;
 
@@ -232,6 +236,7 @@ private:
   std::uint8_t subpage_ = 0;
 
   std::uint32_t last_usb_epoch_ = 0;
+  std::uint32_t auto_configured_epoch_ = 0;
   std::uint32_t last_report_seq_ = 0;
   std::uint32_t last_report_local_ms_ = 0;
   std::uint32_t last_snapshot_tx_ms_ = 0;

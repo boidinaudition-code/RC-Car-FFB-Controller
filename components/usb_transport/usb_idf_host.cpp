@@ -30,8 +30,14 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
     // Un seul volant actif. Accepter l'adresse si aucun device ouvert.
     if (!h.retired_ && !h.pending_address_) h.pending_address_=e->new_dev.address;
   } else if (e->event==USB_HOST_CLIENT_EVENT_DEV_GONE && e->dev_gone.dev_hdl==h.device_) {
+    // Marquer si on attendait une réénumération (bascule en cours)
+    const bool was_waiting_reconnect = (h.switch_state_==ModeSwitchState::WaitReconnect);
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
     // Si on attendait la réénumération C24F, ne pas annuler ; pending_address_ sera re-rempli.
+    // IMPORTANT: On ne remet PAS switch_attempts_ à zéro ici — la reconnexion physique
+    // sera détectée par un nouvel événement NEW_DEV avec un epoch USB incrémenté.
+    // Stocker l'info pour la prochaine ouverture.
+    h.expected_reconnect_ = was_waiting_reconnect;
   }
 }
 
@@ -83,7 +89,7 @@ bool IdfHost::start_mode_switch() {
   if (!transport_.connected() || !transport_.compat_mode()) return false;
   if (switch_state_!=ModeSwitchState::Idle && switch_state_!=ModeSwitchState::Failed)
     return false;
-  if (switch_attempts_>=3) return false;  // anti-boucle : max 3 tentatives
+  if (switch_attempts_>=3) return false;  // anti-boucle : max 3 tentatives par cycle de connexion
   if (ctrl_pending_) return false;        // EP0 en cours, réessayer plus tard
   switch_state_=ModeSwitchState::Cmd1Pending;
   switch_started_=now_;
@@ -92,6 +98,27 @@ bool IdfHost::start_mode_switch() {
     switch_state_=ModeSwitchState::Failed; return false;
   }
   return true;
+}
+
+// Nouvelle fonction : démarrage automatique de la bascule si conditions remplies
+bool IdfHost::try_auto_mode_switch() {
+  // Conditions pour bascule automatique :
+  // - Connecté en mode compat
+  // - Identifié comme G29 (VID 046D, PID C294, bcdDevice 1350)
+  // - Pas déjà en cours de bascule ou échoué récemment
+  // - Budget de tentatives disponible
+  if (!transport_.connected() || !transport_.compat_mode()) return false;
+  if (switch_state_!=ModeSwitchState::Idle && switch_state_!=ModeSwitchState::Failed)
+    return false;
+  if (switch_attempts_>=3) return false;
+  if (ctrl_pending_) return false;
+  
+  const bool identified = observed_vid_==kVendorLogitech && 
+                          observed_pid_==kPidCompatLogitech && 
+                          observed_bcd_device_==kBcdDeviceG29Compat;
+  if (!identified) return false;
+  
+  return start_mode_switch();
 }
 
 void IdfHost::open(std::uint8_t address) {
@@ -106,6 +133,16 @@ void IdfHost::open(std::uint8_t address) {
   observed_vid_=d->idVendor;
   observed_pid_=d->idProduct;
   observed_bcd_device_=d->bcdDevice;
+  
+  // Réinitialiser le compteur de tentatives si c'est une NOUVELLE connexion physique
+  // (pas une réénumération attendue pendant la bascule).
+  // expected_reconnect_ est mis à true seulement quand DEV_GONE survient pendant WaitReconnect.
+  if (!expected_reconnect_ && observed_pid_==kPidCompatLogitech) {
+    switch_attempts_ = 0;
+    switch_state_ = ModeSwitchState::Idle;
+  }
+  expected_reconnect_ = false; // consommer le flag
+  
   // Diagnostic borné, avant sélection : conserver la configuration même si refusée.
 #ifdef ESP_PLATFORM
   if (observed_vid_==kVendorLogitech &&
@@ -139,6 +176,7 @@ void IdfHost::open(std::uint8_t address) {
 #endif
     fail(e); return;
   }
+
   const auto claim_result=usb_host_interface_claim(client_,device_,interface_.number,0);
   if (claim_result!=ESP_OK) {
 #ifdef ESP_PLATFORM
@@ -284,4 +322,5 @@ void IdfHost::step(std::uint32_t now) {
     else input_pending_=true;
   }
 }
-} // namespace rc::usb
+
+}

@@ -92,8 +92,21 @@ void test_pedals_and_partial_validity() {
   const std::array<std::uint8_t, 12> r = {0x08, 0x00, 0x00, 0x00, 0x34, 0x12, 0x00, 0x80, 0xFF, 0x80, 0x80, 0x10};
   app.step(200, make_native_g29_usb(1, 1, r));
 
-  // Sans confirmation du mapping pedales -> INPUT_AXES reste 0
-  const Snapshot s_unconf = app.build_snapshot(200);
+  // V2: En NativeReady, le mapping pédales par défaut (0,1,2) est auto-configuré.
+  // La direction reste explicitement non qualifiée (steering == 0).
+  const Snapshot s_auto = app.build_snapshot(200);
+  assert(is_wire_valid(s_auto));
+  assert((s_auto.validity & (1u << 1)) != 0);
+  assert(s_auto.accel == 1000);
+  assert(s_auto.brake == (255u - 128u) * 1000u / 255u);
+  assert(s_auto.steering == 0);
+  assert(app.qualification().pedals_qualified);
+  assert(!app.qualification().steering_qualified);
+
+  // Si le mapping pédales est effacé manuellement, INPUT_AXES repasse a 0 pour cet epoch
+  app.clear_pedal_map();
+  app.step(205, make_native_g29_usb(1, 2, r));
+  const Snapshot s_unconf = app.build_snapshot(205);
   assert(is_wire_valid(s_unconf));
   assert((s_unconf.validity & (1u << 1)) == 0);
   assert(s_unconf.accel == 0 && s_unconf.brake == 0 && s_unconf.steering == 0);
@@ -110,7 +123,7 @@ void test_pedals_and_partial_validity() {
 
   // Apres confirmation mapping pedales (ch0=accel, ch1=brake) -> INPUT_AXES = 1, steering reste 0
   assert(app.confirm_pedal_map(0, 1, 2));
-  app.step(210, make_native_g29_usb(1, 2, r));
+  app.step(210, make_native_g29_usb(1, 3, r));
   const Snapshot s_conf = app.build_snapshot(210);
   assert(is_wire_valid(s_conf));
   assert((s_conf.validity & (1u << 1)) != 0);
@@ -202,7 +215,143 @@ void test_uart_loss_and_cyd_timeout() {
   assert(!app.cyd_ok(1200));
 }
 
+// V2: Auto-configuration du mapping pédales et boutons dès que natif prêt
+void test_auto_configure_mappings() {
+  StationApp app(0x1111ULL, 0x2222ULL);
+  const std::array<std::uint8_t, 12> r = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+
+  // Dès le premier step avec native_ready, le mapping doit être auto-configuré
+  app.step(100, make_native_g29_usb(1, 1, r));
+  assert(app.qualification().pedals_qualified);
+  assert(app.pedal_map().confirmed);
+  assert(app.pedal_map().accel_channel == 0);
+  assert(app.pedal_map().brake_channel == 1);
+  assert(app.pedal_map().clutch_channel == 2);
+
+  // Boutons auto-configurés (mapping G29 physique)
+  assert(app.button_map().validate_bit == 0);  // Croix
+  assert(app.button_map().cancel_bit == 2);    // Rond
+  assert(app.button_map().home_bit == 3);      // Triangle
+}
+
+// V2: Validité granulaire des axes (pédales OK, direction NOK sans 24V)
+void test_partial_axes_validity() {
+  StationApp app(0x1111ULL, 0x2222ULL);
+
+  // Rapport avec pédales valides, direction non-nulle
+  const std::array<std::uint8_t, 12> r = {0x08, 0x00, 0x00, 0x00, 0x34, 0x12, 0x00, 0x80, 0xFF, 0x80, 0x80, 0x10};
+
+  app.step(100, make_native_g29_usb(1, 1, r));
+
+  const Snapshot s = app.build_snapshot(120);
+  assert(is_wire_valid(s));
+
+  // INPUT_AXES (bit 1) mis pour les pédales qualifiées, avec flag BENCH (bit 10) -> direction bloquée
+  assert((s.validity & (1u << 1)) != 0);
+  assert((s.flags & (1u << 10)) != 0); // BENCH
+  assert((s.flags & (1u << 11)) != 0); // FFB_LOCKED
+  assert((s.flags & (1u << 12)) == 0); // ARM_ALLOWED = 0
+
+  // Valeurs : accel/brake envoyées, steering = 0
+  assert(s.accel == 1000);  // ch0 = 0 -> enfoncé
+  assert(s.brake == (255u - 128u) * 1000u / 255u);  // ch1 = 128 -> ~498
+  assert(s.steering == 0);  // Direction non qualifiée -> 0
+
+  // Fraîcheur requise pour qualification
+  assert(app.qualification().pedals_qualified);
+  assert(!app.qualification().steering_qualified);
+  assert(app.qualification().buttons_qualified);
+}
+
+// V2: Fraîcheur du rapport - expiration invalide les qualifications
+void test_report_freshness_expiry() {
+  StationApp app(0x1111ULL, 0x2222ULL);
+  assert(app.set_button_bit(LogicalAction::Validate, 0));
+  assert(app.set_button_bit(LogicalAction::Cancel, 2));
+  assert(app.set_button_bit(LogicalAction::Home, 3));
+
+  const std::array<std::uint8_t, 12> r = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+
+  app.step(100, make_native_g29_usb(1, 1, r));
+  app.step(110, make_native_g29_usb(1, 2, r));
+  assert(app.qualification().report_fresh);
+  assert(app.qualification().pedals_qualified);
+
+  // Avancer le temps au-delà de kReportStaleMs (500ms) sans nouveau rapport
+  app.step(700, make_native_g29_usb(1, 2, r)); // Même seq, temps avancé
+  assert(!app.qualification().report_fresh);
+  assert(!app.qualification().pedals_qualified);
+  assert(!app.qualification().buttons_qualified);
+
+  // Nouveau rapport -> fraîcheur restaurée
+  app.step(710, make_native_g29_usb(1, 3, r));
+  assert(app.qualification().report_fresh);
+  assert(app.qualification().pedals_qualified);
+}
+
+// V2: Changement d'epoch USB -> reset mappings
+void test_usb_epoch_change_resets_mappings() {
+  StationApp app(0x1111ULL, 0x2222ULL);
+  assert(app.set_button_bit(LogicalAction::Validate, 0));
+  assert(app.set_button_bit(LogicalAction::Cancel, 2));
+  assert(app.set_button_bit(LogicalAction::Home, 3));
+
+  const std::array<std::uint8_t, 12> r = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+
+  app.step(100, make_native_g29_usb(1, 1, r));
+  app.step(110, make_native_g29_usb(1, 2, r));
+  assert(app.pedal_map().confirmed);
+
+  // Changement d'epoch (nouvelle connexion physique) -> reset puis re-auto-config
+  app.confirm_pedal_map(1, 0, 2); // mapping custom
+  assert(app.pedal_map().accel_channel == 1);
+  app.step(200, make_native_g29_usb(2, 1, r));
+  assert(app.pedal_map().confirmed);
+  assert(app.pedal_map().accel_channel == 0); // revenus aux défauts G29
+}
+
+// V2: Mapping paramètres pages 2 et 3 selon UI approuvée
+void test_page2_page3_parameter_mapping() {
+  StationApp app(0x1111ULL, 0x2222ULL);
+  assert(app.set_button_bit(LogicalAction::Validate, 0));
+  assert(app.set_button_bit(LogicalAction::Cancel, 2));
+  assert(app.set_button_bit(LogicalAction::Home, 3));
+
+  const std::array<std::uint8_t, 12> r = {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x80, 0x10};
+  app.step(100, make_native_g29_usb(1, 1, r));
+  app.step(110, make_native_g29_usb(1, 2, r));
+
+  // Page 2 (Réglages rapides) - 6 lignes (0-5)
+  assert(app.max_selection_for_page(2) == 5);
+
+  // Page 3 (FFB avancé) - 6 lignes (0-5)
+  assert(app.max_selection_for_page(3) == 5);
+
+  // ParamForSelection page 2
+  assert(app.param_for_selection(2, 0) == ParamId::GainPct);           // Gain FFB global
+  assert(app.param_for_selection(2, 1) == ParamId::ProfileId);         // Profil actif
+  assert(app.param_for_selection(2, 2) == ParamId::BrightnessPct);     // Luminosité
+  assert(app.param_for_selection(2, 3) == ParamId::SteeringExpoPct);   // Expo direction
+  assert(app.param_for_selection(2, 4) == ParamId::AccelProgressPct);  // Progressivité accel.
+  assert(app.param_for_selection(2, 5) == ParamId::WheelRangeDeg);     // Plage volant
+
+  // ParamForSelection page 3
+  assert(app.param_for_selection(3, 0) == ParamId::CenterPct);         // Recentrage
+  assert(app.param_for_selection(3, 1) == ParamId::DampingPct);        // Amortissement
+  assert(app.param_for_selection(3, 2) == ParamId::LateralPct);        // Effort latéral
+  assert(app.param_for_selection(3, 3) == ParamId::YawPct);            // Lacet
+  assert(app.param_for_selection(3, 4) == ParamId::RoadPct);           // Bosses
+  assert(app.param_for_selection(3, 5) == ParamId::GainPct);           // Gain global
+}
+
 } // namespace
+
+namespace rc::usb {
+UsbRuntimeSnapshot UsbRuntimeService::snapshot() const { return {}; }
+bool UsbRuntimeService::hid_pop_event(Transport::HidEvent&) { return false; }
+bool UsbRuntimeService::hid_queue_empty() const { return true; }
+std::size_t UsbRuntimeService::hid_queue_size() const { return 0; }
+} // namespace rc::usb
 
 int main() {
   test_safety_invariants();
@@ -210,5 +359,10 @@ int main() {
   test_dpad_navigation_and_edit_limits();
   test_usb_disconnect_and_epoch_invalidation();
   test_uart_loss_and_cyd_timeout();
+  test_auto_configure_mappings();
+  test_partial_axes_validity();
+  test_report_freshness_expiry();
+  test_usb_epoch_change_resets_mappings();
+  test_page2_page3_parameter_mapping();
   return 0;
 }

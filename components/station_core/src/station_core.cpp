@@ -1,4 +1,5 @@
 #include "station_core/station_core.hpp"
+#include "usb_transport.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -226,34 +227,43 @@ StationApp::StationApp(std::uint64_t station_boot, std::uint64_t cyd_epoch)
     : station_boot_(station_boot), cyd_epoch_(cyd_epoch) {}
 
 std::uint8_t StationApp::max_selection_for_page(std::uint8_t page) const {
-  return (page == 2) ? 5 : 4;
+  // Page 2 (Réglages rapides): 6 lignes (0-5), Page 3 (FFB avancé): 6 lignes (0-5)
+  return (page == 2 || page == 3) ? 5 : 4;
 }
 
 std::optional<ParamId> StationApp::param_for_selection(std::uint8_t page, std::uint8_t sel) const {
   if (page == 2) {
+    // Page Réglages rapides (selon UI approuvée) :
+    // 0: Gain FFB global, 1: Profil actif, 2: Luminosité, 3: Expo direction,
+    // 4: Progressivité accélérateur, 5: Plage volant
     switch (sel) {
       case 0: return ParamId::GainPct;
       case 1: return ParamId::ProfileId;
-      case 2: return ParamId::AccelLimitPct;
-      case 3: return ParamId::BrightnessPct;
-      case 4: return ParamId::SteeringExpoPct;
-      case 5: return ParamId::AccelProgressPct;
+      case 2: return ParamId::BrightnessPct;
+      case 3: return ParamId::SteeringExpoPct;
+      case 4: return ParamId::AccelProgressPct;
+      case 5: return ParamId::WheelRangeDeg;
       default: return std::nullopt;
     }
   }
   if (page == 3) {
+    // Page FFB avancé (selon UI approuvée) :
+    // 0: Recentrage, 1: Amortissement, 2: Effort latéral, 3: Lacet, 4: Bosses, 5: Gain global
     switch (sel) {
       case 0: return ParamId::CenterPct;
       case 1: return ParamId::DampingPct;
       case 2: return ParamId::LateralPct;
       case 3: return ParamId::YawPct;
       case 4: return ParamId::RoadPct;
+      case 5: return ParamId::GainPct;
       default: return std::nullopt;
     }
   }
   return std::nullopt;
 }
 
+// Vérifie si une action logique a été pressée (front montant).
+// Pour Validate, accepte aussi le centre de la molette (bit 24) comme alternative.
 bool StationApp::action_pressed(const ButtonEvents& ev, LogicalAction action) const {
   std::uint8_t bit = kUnmappedBit;
   switch (action) {
@@ -267,7 +277,12 @@ bool StationApp::action_pressed(const ButtonEvents& ev, LogicalAction action) co
     case LogicalAction::DegradedToggle: bit = button_map_.degraded_bit; break;
   }
   if (bit >= 25) return false;
-  return (ev.raw_pressed_edges & (1u << bit)) != 0;
+  const std::uint32_t mask = 1u << bit;
+  // Validate accepte aussi le centre molette (bit 24) si mappé ou par défaut.
+  if (action == LogicalAction::Validate) {
+    return (ev.raw_pressed_edges & mask) != 0 || (ev.raw_pressed_edges & (1u << 24)) != 0;
+  }
+  return (ev.raw_pressed_edges & mask) != 0;
 }
 
 void StationApp::handle_navigation(const ButtonEvents& ev) {
@@ -290,6 +305,8 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
   }
 
   if (ui_mode_ == 1) {
+    // En mode édition : Croix OU centre molette = validation, Rond = annulation
+    // Molette CW/CCW = incrément/décrément d'un pas
     if (action_pressed(ev, LogicalAction::Cancel)) {
       params_.cancel_edit();
       ui_mode_ = 0;
@@ -300,6 +317,17 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
       ui_mode_ = 0;
       return;
     }
+    // Molette horaire (bit 21) : +1 pas
+    if (ev.raw_pressed_edges & (1u << 21)) {
+      params_.adjust_candidate(+1);
+      return;
+    }
+    // Molette antihoraire (bit 22) : -1 pas
+    if (ev.raw_pressed_edges & (1u << 22)) {
+      params_.adjust_candidate(-1);
+      return;
+    }
+    // D-pad haut/bas aussi pour compatibilité
     if (ev.dpad_up_nav || ev.dpad_right_nav) {
       params_.adjust_candidate(+1);
     } else if (ev.dpad_down_nav || ev.dpad_left_nav) {
@@ -308,12 +336,15 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
     return;
   }
 
+  // Mode VIEW (ui_mode_ == 0)
+  // Rond : annulation et retour à la page 1 (accueil)
   if (action_pressed(ev, LogicalAction::Cancel) && page_ != 1) {
     page_ = 1;
     selection_ = 0;
     return;
   }
 
+  // D-pad gauche/droite : changement de page
   if (ev.dpad_left_nav) {
     page_ = (page_ <= 1) ? 5 : static_cast<std::uint8_t>(page_ - 1);
     selection_ = 0;
@@ -325,6 +356,7 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
     return;
   }
 
+  // D-pad haut/bas : sélection
   const std::uint8_t max_sel = max_selection_for_page(page_);
   if (ev.dpad_up_nav && selection_ > 0) {
     --selection_;
@@ -332,6 +364,7 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
     ++selection_;
   }
 
+  // Croix OU centre molette : entrée en édition (pages 2 et 3) ou validation
   if (action_pressed(ev, LogicalAction::Validate)) {
     if (page_ == 1) {
       page_ = 2;
@@ -352,16 +385,33 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     ++stats_.usb_disconnects;
   }
   if (usb_snap.usb_epoch != last_usb_epoch_) {
-    if (last_usb_epoch_ != 0) ++stats_.usb_epoch_changes;
+    const bool is_epoch_change = (last_usb_epoch_ != 0);
+    if (is_epoch_change) ++stats_.usb_epoch_changes;
     last_usb_epoch_ = usb_snap.usb_epoch;
     last_report_seq_ = 0;
     last_report_local_ms_ = 0;
     decoded_ = DecodedInput{};
     last_report_crc_ = 0;
     last_report_len_ = 0;
+    // Réinitialiser les qualifications lors d'un changement d'epoch USB
+    if (is_epoch_change) {
+      pedal_map_.confirmed = false;
+      button_map_ = ButtonMapConfig{};
+    }
   }
 
   qual_.usb_native_ready = native_ready;
+
+  // Auto-configuration du mapping pédales et boutons dès que natif prêt (une fois par epoch USB)
+  if (native_ready && usb_snap.usb_epoch != 0 && usb_snap.usb_epoch != auto_configured_epoch_) {
+    auto_configured_epoch_ = usb_snap.usb_epoch;
+    if (!pedal_map_.confirmed) {
+      auto_configure_pedal_map();
+    }
+    if (button_map_.validate_bit >= 25 && button_map_.cancel_bit >= 25 && button_map_.home_bit >= 25) {
+      auto_configure_button_map();
+    }
+  }
 
   if (native_ready && usb_snap.last_report_valid && usb_snap.last_report_bytes.size() == 12) {
     if (usb_snap.report_seq != last_report_seq_) {
@@ -397,13 +447,17 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
   // et l'etat USB reste toujours pilote par usb_native_ready.
   qual_.report_fresh = native_ready && decoded_.valid && (last_report_local_ms_ != 0) &&
                        (now_ms - last_report_local_ms_ < kReportStaleMs);
-  qual_.pedals_qualified = native_ready && decoded_.valid && pedal_map_.confirmed;
+
+  // Validité des pédales : mapping confirmé ET rapport frais
+  qual_.pedals_qualified = native_ready && decoded_.valid && pedal_map_.confirmed && qual_.report_fresh;
+  // Direction explicitement non qualifiée sans 24V
   qual_.steering_qualified = false;
+  // Boutons qualifiés : mapping configuré ET rapport frais
   qual_.buttons_qualified =
       (button_map_.validate_bit < 25) && (button_map_.cancel_bit < 25) &&
-      (button_map_.home_bit < 25);
+      (button_map_.home_bit < 25) && qual_.report_fresh;
 
-  last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, native_ready && decoded_.valid,
+  last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, qual_.report_fresh,
                                          decoded_.dpad_nibble, decoded_.buttons_25bit);
   handle_navigation(last_btn_events_);
 }
@@ -490,17 +544,17 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
     }
   };
 
-  if (qual_.pedals_qualified) {
-    s.validity = (1u << 1); // INPUT_AXES
-    s.steering = 0;         // Direction non qualifiee sans 24 V
-    s.accel = channel_permille(pedal_map_.accel_channel);
-    s.brake = channel_permille(pedal_map_.brake_channel);
-  } else {
-    s.validity = 0;
-    s.steering = 0;
-    s.accel = 0;
-    s.brake = 0;
+  // Validité Snapshot (contrat v5) :
+  // bit 1: INPUT_AXES (requis par wire::valid si accel/brake/steering != 0)
+  // Les bits 9, 10, 11 sont réservés aux sentinelles ESC/IMU/cap (ne pas les mettre sans voiture).
+  s.validity = 0;
+  if (qual_.pedals_qualified || qual_.steering_qualified) {
+    s.validity |= (1u << 1);  // INPUT_AXES
   }
+
+  s.steering = qual_.steering_qualified ? decoded_.raw_steering_le16 : 0;
+  s.accel = qual_.pedals_qualified ? channel_permille(pedal_map_.accel_channel) : 0;
+  s.brake = qual_.pedals_qualified ? channel_permille(pedal_map_.brake_channel) : 0;
 
   s.ffb_cap_permille = 0;
   s.ffb_permille = 0;
@@ -538,6 +592,27 @@ bool StationApp::confirm_pedal_map(std::uint8_t accel_ch, std::uint8_t brake_ch,
 
 void StationApp::clear_pedal_map() { pedal_map_.confirmed = false; }
 
+// Configuration permanente du mapping pédales pour G29 natif (identité qualifiée)
+void StationApp::auto_configure_pedal_map() {
+  if (!pedal_map_.confirmed) {
+    // Mapping validé physiquement : Accélérateur=ch0, Frein=ch1, Embrayage=ch2
+    confirm_pedal_map(0, 1, 2);
+  }
+}
+
+// Configuration permanente du mapping boutons pour G29 natif (identité qualifiée)
+void StationApp::auto_configure_button_map() {
+  // Seulement si pas déjà configuré (bits < 25)
+  if (button_map_.validate_bit >= 25) button_map_.validate_bit = 0;   // Croix
+  if (button_map_.cancel_bit >= 25) button_map_.cancel_bit = 2;       // Rond
+  if (button_map_.home_bit >= 25) button_map_.home_bit = 3;           // Triangle
+  if (button_map_.ffb_off_bit >= 25) button_map_.ffb_off_bit = 24;    // PS (désactivé V2)
+  if (button_map_.disarm_bit >= 25) button_map_.disarm_bit = 25;      // non mappé
+  if (button_map_.arm_hold_bit >= 25) button_map_.arm_hold_bit = 25;  // non mappé
+  if (button_map_.stop_bit >= 25) button_map_.stop_bit = 25;          // non mappé
+  if (button_map_.degraded_bit >= 25) button_map_.degraded_bit = 25;  // non mappé
+}
+
 bool StationApp::set_button_bit(LogicalAction action, std::uint8_t bit) {
   if (bit >= 25 && bit != kUnmappedBit) return false;
   switch (action) {
@@ -556,13 +631,14 @@ bool StationApp::set_button_bit(LogicalAction action, std::uint8_t bit) {
 void StationApp::clear_button_map() { button_map_ = ButtonMapConfig{}; }
 
 std::string StationApp::handle_console_command(const char* line,
-                                               const rc::usb::UsbRuntimeSnapshot& usb_snap,
+                                               rc::usb::UsbRuntimeService& usb_svc,
                                                bool* out_request_mode_switch) {
   if (out_request_mode_switch) *out_request_mode_switch = false;
   if (!line || !*line) return {};
+  rc::usb::UsbRuntimeSnapshot usb_snap = usb_svc.snapshot();
 
   if (std::strcmp(line, "help") == 0) {
-    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>";
+    return "cmds: status, usb, g29, switch_mode, desc, report, decoded, validity, buttons, cyd, uart, stats, capture, diag, pedal_map <a> <b> [c], pedal_clear, btn_map <action> <bit>, hid_events, hid_pop, auto_switch, mapping";
   }
   if (std::strcmp(line, "status") == 0 || std::strcmp(line, "diag") == 0 ||
       std::strcmp(line, "usb") == 0 || std::strcmp(line, "g29") == 0) {
@@ -627,16 +703,69 @@ std::string StationApp::handle_console_command(const char* line,
     return buf;
   }
   if (std::strcmp(line, "uart") == 0 || std::strcmp(line, "stats") == 0) {
-    char buf[192];
+    char buf[384];
     std::snprintf(buf, sizeof(buf),
-                  "{\"snapshots\":%lu,\"diags\":%lu,\"ui_rx\":%lu,\"tx_err\":%lu,\"rx_err\":%lu,\"usb_disc\":%lu,\"usb_epochs\":%lu}",
+                  "{\"snapshots\":%lu,\"diags\":%lu,\"ui_rx\":%lu,\"tx_err\":%lu,\"rx_err\":%lu,\"usb_disc\":%lu,\"usb_epochs\":%lu,"
+                  "\"hid_received\":%lu,\"hid_consumed\":%lu,\"hid_dropped\":%lu,\"hid_max_occ\":%lu,\"hid_curr_occ\":%lu,\"hid_cw\":%lu,\"hid_ccw\":%lu}",
                   static_cast<unsigned long>(stats_.snapshots_sent),
                   static_cast<unsigned long>(stats_.diags_sent),
                   static_cast<unsigned long>(stats_.ui_status_rx),
                   static_cast<unsigned long>(stats_.uart_tx_errors),
                   static_cast<unsigned long>(stats_.uart_rx_errors),
                   static_cast<unsigned long>(stats_.usb_disconnects),
-                  static_cast<unsigned long>(stats_.usb_epoch_changes));
+                  static_cast<unsigned long>(stats_.usb_epoch_changes),
+                  static_cast<unsigned long>(usb_snap.hid_received),
+                  static_cast<unsigned long>(usb_snap.hid_consumed),
+                  static_cast<unsigned long>(usb_snap.hid_dropped),
+                  static_cast<unsigned long>(usb_snap.hid_max_occupancy),
+                  static_cast<unsigned long>(usb_snap.hid_current_occupancy),
+                  static_cast<unsigned long>(usb_snap.hid_cw_ticks),
+                  static_cast<unsigned long>(usb_snap.hid_ccw_ticks));
+    return buf;
+  }
+  if (std::strcmp(line, "hid_events") == 0) {
+    char buf[128];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"queue_size\":%zu,\"empty\":%s}",
+                  usb_svc.hid_queue_size(),
+                  usb_svc.hid_queue_empty() ? "true" : "false");
+    return buf;
+  }
+  if (std::strcmp(line, "hid_pop") == 0) {
+    rc::usb::Transport::HidEvent ev{};
+    if (usb_svc.hid_pop_event(ev)) {
+      char buf[192];
+      std::snprintf(buf, sizeof(buf),
+                    "{\"ok\":true,\"size\":%zu,\"ts\":%lu,\"epoch\":%lu,\"data\":\"",
+                    ev.size, static_cast<unsigned long>(ev.timestamp_ms), static_cast<unsigned long>(ev.epoch));
+      for (std::size_t i = 0; i < ev.size; ++i) {
+        char byte_str[4];
+        std::snprintf(byte_str, sizeof(byte_str), "%02X", ev.data[i]);
+        std::strcat(buf, byte_str);
+        if (i + 1 < ev.size) std::strcat(buf, " ");
+      }
+      std::strcat(buf, "\"}");
+      return buf;
+    }
+    return "{\"ok\":false,\"reason\":\"empty\"}";
+  }
+  if (std::strcmp(line, "auto_switch") == 0) {
+    char buf[160];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"state\":%u,\"attempts\":%u,\"expected_reconnect\":%s,\"switch_state\":%u}",
+                  usb_snap.mode_switch_req, usb_snap.mode_switch_attempts,
+                  usb_snap.expected_reconnect ? "true" : "false",
+                  static_cast<unsigned>(usb_snap.mode_switch_state));
+    return buf;
+  }
+  if (std::strcmp(line, "mapping") == 0) {
+    char buf[256];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"pedal_confirmed\":%s,\"accel_ch\":%u,\"brake_ch\":%u,\"clutch_ch\":%u,"
+                  "\"validate_bit\":%u,\"cancel_bit\":%u,\"home_bit\":%u}",
+                  pedal_map_.confirmed ? "true" : "false",
+                  pedal_map_.accel_channel, pedal_map_.brake_channel, pedal_map_.clutch_channel,
+                  button_map_.validate_bit, button_map_.cancel_bit, button_map_.home_bit);
     return buf;
   }
   if (std::strcmp(line, "pedal_clear") == 0) {

@@ -39,6 +39,18 @@ struct UsbRuntimeSnapshot {
   Error last_error{Error::None};
   ModeSwitchState mode_switch_state{ModeSwitchState::Idle};
   unsigned mode_switch_attempts{};
+  bool mode_switch_req{};
+  bool expected_reconnect{};
+  // Statistiques file d'événements HID
+  std::uint32_t hid_dropped{};
+  std::uint32_t hid_received{};
+  std::uint32_t hid_consumed{};
+  std::uint32_t hid_max_occupancy{};
+  std::uint32_t hid_current_occupancy{};
+  std::uint32_t hid_cw_ticks{};
+  std::uint32_t hid_ccw_ticks{};
+  // File HID (snapshot seulement - pas de pop)
+  std::size_t hid_queue_size{};
 };
 
 struct ModeSwitchResult {
@@ -52,7 +64,14 @@ public:
   UsbRuntimeSnapshot snapshot() const;
   UsbHostState state() const;
   ModeSwitchResult request_manual_mode_switch();
+  // Accesseurs file d'événements HID
+  bool hid_pop_event(Transport::HidEvent& out);
+  bool hid_queue_empty() const;
+  std::size_t hid_queue_size() const;
+  void hid_increment_cw();
+  void hid_increment_ccw();
 };
+
 
 } // namespace rc::usb
 

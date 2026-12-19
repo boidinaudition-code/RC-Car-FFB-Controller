@@ -58,6 +58,15 @@ struct Report {
 // Mono-propriétaire : tous les appels depuis la tâche USB client.
 class Transport {
  public:
+  // File d'événements HID pour capturer les transitions rapides (molette, D-pad, boutons).
+  struct HidEvent {
+    std::array<std::uint8_t, 16> data{};  // rapport HID (max 16 octets pour G29 natif)
+    std::size_t size{};
+    std::uint32_t timestamp_ms{};
+    std::uint32_t epoch{};
+  };
+  static constexpr std::size_t kHidEventQueueSize = 32;
+
   Error attach(const Interface& interface);
   Error set_descriptor(std::uint32_t epoch, const std::uint8_t* bytes, std::size_t size);
   Error input(std::uint32_t epoch, const std::uint8_t* bytes, std::size_t size, std::uint32_t now_ms);
@@ -81,6 +90,21 @@ class Transport {
   Error error() const { return error_; }
   const auto& descriptor() const { return descriptor_; }
   std::size_t descriptor_size() const { return descriptor_size_; }
+
+  // Accesseurs pour la file d'événements HID
+  std::uint32_t hid_dropped() const { return hid_dropped_; }
+  std::uint32_t hid_received() const { return hid_received_; }
+  std::uint32_t hid_consumed() const { return hid_consumed_; }
+  std::uint32_t hid_max_occupancy() const { return hid_max_occupancy_; }
+  std::uint32_t hid_current_occupancy() const { return static_cast<std::uint32_t>(hid_count_); }
+  std::uint32_t hid_cw_ticks() const { return hid_cw_ticks_; }
+  std::uint32_t hid_ccw_ticks() const { return hid_ccw_ticks_; }
+  void hid_increment_cw() { ++hid_cw_ticks_; }
+  void hid_increment_ccw() { ++hid_ccw_ticks_; }
+  bool hid_pop_event(HidEvent& out) { return pop_hid_event(out); }
+  bool hid_queue_empty() const { return hid_count_ == 0; }
+  std::size_t hid_queue_size() const { return hid_count_; }
+
  private:
   Interface interface_{};
   Report latest_{};
@@ -94,5 +118,17 @@ class Transport {
   std::uint32_t capture_start_{}, capture_duration_{}, dropped_{};
   std::uint16_t captured_{};
   bool capturing_{};
+
+  std::array<HidEvent, kHidEventQueueSize> hid_events_{};
+  std::size_t hid_head_{}, hid_count_{};
+  std::uint32_t hid_dropped_{};
+  std::uint32_t hid_received_{};
+  std::uint32_t hid_consumed_{};
+  std::uint32_t hid_max_occupancy_{};
+  std::uint32_t hid_cw_ticks_{};   // compteur crans horaire
+  std::uint32_t hid_ccw_ticks_{};  // compteur crans antihoraire
+
+  void push_hid_event(const std::uint8_t* bytes, std::size_t n, std::uint32_t now, std::uint32_t ep);
+  bool pop_hid_event(HidEvent& out);
 };
 } // namespace rc::usb

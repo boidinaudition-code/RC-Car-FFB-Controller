@@ -114,6 +114,12 @@ Error Transport::input(std::uint32_t epoch, const std::uint8_t* bytes, std::size
   latest_={}; latest_.epoch=epoch_; latest_.local_ms=now; latest_.size=n; latest_.valid=true;
   std::copy_n(bytes,n,latest_.bytes.begin());
   tick(now);
+  
+  // Pousser l'événement HID dans la file (mode natif uniquement)
+  if (!interface_.compat_mode) {
+    push_hid_event(bytes, n, now, epoch);
+  }
+
   if (capturing_) {
     if (count_==kQueueSize) {
       ++dropped_;
@@ -139,4 +145,43 @@ bool Transport::take_capture(Report& out) {
   out={}; if (!count_) return false;
   out=queue_[head_]; queue_[head_]={}; head_=(head_+1)%kQueueSize; --count_; return true;
 }
+
+void Transport::push_hid_event(const std::uint8_t* bytes, std::size_t n, std::uint32_t now, std::uint32_t ep) {
+  if (n > 16) n = 16;  // borne pour G29 natif
+  ++hid_received_;
+  if (hid_count_ == kHidEventQueueSize) {
+    ++hid_dropped_;
+    return;  // débordement (compteur incémenté)
+  }
+  auto& ev = hid_events_[(hid_head_ + hid_count_) % kHidEventQueueSize];
+  std::copy_n(bytes, n, ev.data.begin());
+  ev.size = n;
+  ev.timestamp_ms = now;
+  ev.epoch = ep;
+  ++hid_count_;
+  if (hid_count_ > hid_max_occupancy_) hid_max_occupancy_ = hid_count_;
+
+  // Détecter crans molette (bits 21=horaire, 22=antihoraire) dans le rapport HID natif G29
+  // buttons_mask est sur 25 bits : bytes 1-3 (LE) -> bits 0-24
+  if (n >= 4) {
+    const std::uint32_t buttons_mask =
+        (static_cast<std::uint32_t>(bytes[1]) |
+         (static_cast<std::uint32_t>(bytes[2]) << 8) |
+         (static_cast<std::uint32_t>(bytes[3]) << 16)) &
+        0x1FFFFFFu;  // 25 bits
+    if (buttons_mask & (1u << 21)) hid_increment_cw();   // Molette horaire
+    if (buttons_mask & (1u << 22)) hid_increment_ccw();  // Molette antihoraire
+  }
+}
+
+bool Transport::pop_hid_event(HidEvent& out) {
+  if (hid_count_ == 0) return false;
+  out = hid_events_[hid_head_];
+  hid_events_[hid_head_] = {};
+  hid_head_ = (hid_head_ + 1) % kHidEventQueueSize;
+  --hid_count_;
+  ++hid_consumed_;
+  return true;
+}
+
 } // namespace rc::usb

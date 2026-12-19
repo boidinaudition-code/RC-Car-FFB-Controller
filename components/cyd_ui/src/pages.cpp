@@ -201,6 +201,9 @@ void draw_row(Canvas& c, int idx, std::string_view label, std::string_view value
 void page_drive(Canvas& c, const View& view) {
   const auto& s = view.snapshot;
   const bool car_valid = wire::radio_link_ok(s) && (s.validity & kCarValid);
+  // Validité Snapshot v5 : bit 1 = INPUT_AXES, flag 10 = BENCH (direction non qualifiée sur banc)
+  const bool raw_axes_qualified = (s.validity & (1u << 1)) != 0;
+  const bool steering_qualified = raw_axes_qualified && ((s.flags & (1u << 10)) == 0);
 
   // Carte principale Gain FFB + Profil
   c.fill({8, 33, 184, 52}, kPanel);
@@ -214,25 +217,40 @@ void page_drive(Canvas& c, const View& view) {
   c.text({206, 38, 96, 9}, "PROFIL", kMuted);
   c.text({206, 52, 96, 28}, profile_label(s.profile_id), kCyan, 3);
 
-  // Force FFB signee
+  // Force FFB signée
   c.text({8, 92, 96, 9}, "FORCE FFB", kMuted);
   c.signed_bar({106, 90, 146, 13}, s.ffb_permille, 1000, kCyan, kAmber);
   c.text_right({256, 92, 56, 9}, integer(true, s.ffb_permille).view(), kWhite);
 
-  // Accelerateur
+  // Accélérateur : "--" si non qualifié
   c.text({8, 112, 96, 9}, "ACCEL", kMuted);
-  c.bar({106, 110, 146, 13}, s.accel, 1000, kGreen);
-  c.text_right({256, 112, 56, 9}, integer(true, s.accel / 10, "%").view(), kWhite);
+  if (raw_axes_qualified) {
+    c.bar({106, 110, 146, 13}, s.accel, 1000, kGreen);
+    c.text_right({256, 112, 56, 9}, integer(true, s.accel / 10, "%").view(), kWhite);
+  } else {
+    c.text({106, 110, 146, 13}, "--", kMuted);
+    c.text_right({256, 112, 56, 9}, "--", kMuted);
+  }
 
-  // Frein
+  // Frein : "--" si non qualifié
   c.text({8, 132, 96, 9}, "FREIN", kMuted);
-  c.bar({106, 130, 146, 13}, s.brake, 1000, kRed);
-  c.text_right({256, 132, 56, 9}, integer(true, s.brake / 10, "%").view(), kWhite);
+  if (raw_axes_qualified) {
+    c.bar({106, 130, 146, 13}, s.brake, 1000, kRed);
+    c.text_right({256, 132, 56, 9}, integer(true, s.brake / 10, "%").view(), kWhite);
+  } else {
+    c.text({106, 130, 146, 13}, "--", kMuted);
+    c.text_right({256, 132, 56, 9}, "--", kMuted);
+  }
 
-  // Direction centree (+gauche / -droite)
+  // Direction : "--" si non qualifiée (bit STEERING)
   c.text({8, 152, 96, 9}, "DIRECTION", kMuted);
-  c.signed_bar({106, 150, 146, 13}, s.steering, 1000, kCyan, kCyan);
-  c.text_right({256, 152, 56, 9}, integer(true, s.steering).view(), kWhite);
+  if (steering_qualified) {
+    c.signed_bar({106, 150, 146, 13}, s.steering, 1000, kCyan, kCyan);
+    c.text_right({256, 152, 56, 9}, integer(true, s.steering).view(), kWhite);
+  } else {
+    c.text({106, 150, 146, 13}, "--", kMuted);
+    c.text_right({256, 152, 56, 9}, "--", kMuted);
+  }
 
   // Bandeau bas : radio, batterie, cap accel
   c.fill({8, 172, 304, 38}, kPanel);
@@ -265,20 +283,21 @@ void page_quick(Canvas& c, const View& view) {
     return integer(true, current, unit);
   };
 
+  // IDs ParamId : GainPct=1, ProfileId=2, BrightnessPct=4, SteeringExpoPct=13, AccelProgressPct=14, WheelRangeDeg=10
   draw_row(c, 0, "Gain FFB global", val_or_cand(1, s.gain_pct, "%").view(), sel == 0,
            editing && s.edit_param == 1, false);
   const std::string_view prof = (editing && s.edit_param == 2)
       ? profile_label(static_cast<std::uint8_t>(s.candidate))
       : profile_label(s.profile_id);
   draw_row(c, 1, "Profil actif", prof, sel == 1, editing && s.edit_param == 2, armed);
-  draw_row(c, 2, "Luminosite", val_or_cand(3, s.brightness_pct, "%").view(), sel == 2,
-           editing && s.edit_param == 3, false);
-  draw_row(c, 3, "Expo direction", val_or_cand(4, s.steering_expo_pct, "%").view(), sel == 3,
-           editing && s.edit_param == 4, armed);
-  draw_row(c, 4, "Progressivite accel.", val_or_cand(5, s.accel_progress_pct, "%").view(), sel == 4,
-           editing && s.edit_param == 5, armed);
-  draw_row(c, 5, "Plage volant", val_or_cand(6, s.wheel_range_deg, " deg").view(), sel == 5,
-           editing && s.edit_param == 6, armed);
+  draw_row(c, 2, "Luminosite", val_or_cand(4, s.brightness_pct, "%").view(), sel == 2,
+           editing && s.edit_param == 4, false);
+  draw_row(c, 3, "Expo direction", val_or_cand(13, s.steering_expo_pct, "%").view(), sel == 3,
+           editing && s.edit_param == 13, armed);
+  draw_row(c, 4, "Progressivite accel.", val_or_cand(14, s.accel_progress_pct, "%").view(), sel == 4,
+           editing && s.edit_param == 14, armed);
+  draw_row(c, 5, "Plage volant", val_or_cand(10, s.wheel_range_deg, " deg").view(), sel == 5,
+           editing && s.edit_param == 10, armed);
 }
 
 void page_ffb(Canvas& c, const View& view) {
@@ -292,16 +311,17 @@ void page_ffb(Canvas& c, const View& view) {
     return integer(true, current, "%");
   };
 
-  draw_row(c, 0, "Recentrage", val_or_cand(10, s.center_pct).view(), sel == 0,
-           editing && s.edit_param == 10, armed);
-  draw_row(c, 1, "Amortissement", val_or_cand(11, s.damping_pct).view(), sel == 1,
-           editing && s.edit_param == 11, armed);
-  draw_row(c, 2, "Effort lateral", val_or_cand(12, s.lateral_pct).view(), sel == 2,
-           editing && s.edit_param == 12, armed);
-  draw_row(c, 3, "Lacet", val_or_cand(13, s.yaw_pct).view(), sel == 3,
-           editing && s.edit_param == 13, armed);
-  draw_row(c, 4, "Bosses", val_or_cand(14, s.road_pct).view(), sel == 4,
-           editing && s.edit_param == 14, armed);
+  // IDs ParamId : CenterPct=5, DampingPct=6, LateralPct=7, YawPct=8, RoadPct=9, GainPct=1
+  draw_row(c, 0, "Recentrage", val_or_cand(5, s.center_pct).view(), sel == 0,
+           editing && s.edit_param == 5, armed);
+  draw_row(c, 1, "Amortissement", val_or_cand(6, s.damping_pct).view(), sel == 1,
+           editing && s.edit_param == 6, armed);
+  draw_row(c, 2, "Effort lateral", val_or_cand(7, s.lateral_pct).view(), sel == 2,
+           editing && s.edit_param == 7, armed);
+  draw_row(c, 3, "Lacet", val_or_cand(8, s.yaw_pct).view(), sel == 3,
+           editing && s.edit_param == 8, armed);
+  draw_row(c, 4, "Bosses", val_or_cand(9, s.road_pct).view(), sel == 4,
+           editing && s.edit_param == 9, armed);
   draw_row(c, 5, "Gain global", val_or_cand(1, s.gain_pct).view(), sel == 5,
            editing && s.edit_param == 1, armed);
 }
