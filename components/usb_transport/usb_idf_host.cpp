@@ -187,9 +187,9 @@ bool IdfHost::ffb_motion_safe() const {
   if (!ffb_healthy()) return false;
   const auto& r=transport_.latest();
   const int raw=int(r.bytes[4])|(int(r.bytes[5])<<8);
-  // Fenêtre conservatrice autour du centre mesuré (33007).
+  // Fenêtre conservatrice autour du centre mesuré (31122).
   // Toute pédale pressée ou sortie de fenêtre arrête l'essai.
-  return raw>=27007 && raw<=39007 &&
+  return raw>=25122 && raw<=37122 &&
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 }
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
@@ -259,7 +259,7 @@ bool IdfHost::ffb_request(int command) {
       std::uint32_t(now_-ffb_ready_ms_)>=10000) return false;
   const auto& r=transport_.latest();
   const unsigned raw=unsigned(r.bytes[4])|(unsigned(r.bytes[5])<<8);
-  if (raw<30000 || raw>36000) return false;
+  if (raw<28115 || raw>34115) return false;
   // Une seule autorisation, consommée par une impulsion ou une session de recentrage.
   ffb_state_=3; ffb_started_=now_; ffb_last_update_=now_; ffb_level_=0;
   if (command==kFfbBenchCenterPositive || command==kFfbBenchCenterNegative) {
@@ -310,7 +310,7 @@ void IdfHost::ffb_tick() {
       std::uint32_t(now_-ffb_last_update_)<20) return;
   ffb_last_update_=now_;
   const auto& r=transport_.latest();
-  const int error=33007-(int(r.bytes[4])|(int(r.bytes[5])<<8));
+  const int error=31122-(int(r.bytes[4])|(int(r.bytes[5])<<8));
   const int magnitude=std::min(kFfbBenchMaxLevel,std::max(0,(std::abs(error)-400)/800));
   const int target=(error<0?-1:1)*ffb_center_polarity_*magnitude;
   // Baisse immédiate, inversion via zéro et montée d'une unité par tick.
