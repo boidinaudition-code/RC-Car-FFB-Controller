@@ -183,6 +183,7 @@ public:
 
   StationApp(std::uint64_t station_boot, std::uint64_t cyd_epoch);
 
+  void set_cyd_epoch(std::uint64_t epoch) { cyd_epoch_=epoch; has_ui_status_=false; has_sent_snapshot_=false; has_sent_diag_=false; }
   void step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap);
   bool on_ui_status(const rc::contracts::UiStatus& ui, std::uint64_t station_boot,
                     std::uint64_t cyd_epoch, std::uint32_t now_ms);
