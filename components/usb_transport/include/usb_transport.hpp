@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string_view>
 
 namespace rc::usb {
 inline constexpr int kG29BenchCenterRaw=31122; // horizontal mesuré sur le banc
@@ -28,6 +29,16 @@ inline constexpr int kFfbBenchNoRequest=99;
 #error "Watchdog requires passive preflight"
 #endif
 inline constexpr int kWdShort=150, kWdLong=200, kWdRefresh=201;
+#ifdef RC_G29_WD24
+inline constexpr int kWdRefresh500=202;
+inline constexpr unsigned kWdObserveMs=3000;
+inline constexpr int wd24_command(std::string_view line) {
+  return line=="wd24_run 200 CONFIRM" ? kWdRefresh :
+         line=="wd24_run 500 CONFIRM" ? kWdRefresh500 : kFfbBenchNoRequest;
+}
+#else
+inline constexpr unsigned kWdObserveMs=1000;
+#endif
 struct WatchdogTrace {
   const char* result="idle";
   unsigned cycles{}, epoch{}, elapsed{};
@@ -41,7 +52,7 @@ struct WatchdogTrace {
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
 #ifdef RC_G29_WD24
-  return c==0 || c==kWdRefresh;
+  return c==0 || c==kWdRefresh || c==kWdRefresh500;
 #elif defined(RC_G29_WATCHDOG)
   return c==0 || c==kWdShort || c==kWdLong || c==kWdRefresh;
 #endif

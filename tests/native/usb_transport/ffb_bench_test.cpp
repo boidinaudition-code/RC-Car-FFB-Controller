@@ -158,15 +158,38 @@ int main() {
     f.stop_end(4);
   }
 #ifdef RC_G29_WD24
+  static_assert(wd24_command("wd24_run 200 CONFIRM")==kWdRefresh);
+  static_assert(wd24_command("wd24_run 500 CONFIRM")==kWdRefresh500);
+  static_assert(wd24_command("wd24_run CONFIRM")==kFfbBenchNoRequest);
+  static_assert(wd24_command("wd24_run 800 CONFIRM")==kFfbBenchNoRequest);
+  for (int cmd:{kWdRefresh,kWdRefresh500}) {
+    Fixture f(UINT32_MAX-900);
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert_packet(0x0a,cmd==kWdRefresh?100:250); finish_out();
+    for (int i=0;i<10;++i) {
+      f.report(); f.advance(50); assert(out); assert_packet(0x13); finish_out();
+    }
+    for (int i=0;i<29;++i) {
+      f.advance(100); if(ctrl) finish_control();
+      assert(!out);
+    }
+    f.advance(99); assert(!out && f.host.wd_trace.elapsed==2999);
+    f.advance(1); assert(out); assert_packet(0x0a); finish_out();
+    f.advance(1); assert_packet(0x0d); finish_out(); f.stop_end();
+    assert(f.host.wd_trace.elapsed==3000 && f.host.wd_trace.cleanup_ack);
+    assert(!f.host.ffb_request(kWdRefresh500));
+  }
   {
     Fixture f;
     for (int cmd:{1,-1,kWdLong,kWdShort,kFfbBenchPrepare,kFfbBenchCenterPositive,kFfbBenchCenterNegative})
       assert(!f.host.ffb_request(cmd));
     f.report(31122,200); assert(!f.host.ffb_request(kWdRefresh));
-    f.report(); assert(f.host.ffb_request(kWdRefresh));
-    f.advance(1); finish_out(); f.advance(1); finish_out();
+    f.report(); assert(f.host.ffb_request(kWdRefresh500));
+    f.advance(1); finish_out(); f.advance(1); assert_packet(0x0a,250); finish_out();
     for (int i=0;i<10;++i) { f.report(); f.advance(50); assert_packet(0x13); finish_out(); }
-    f.advance(150); if (ctrl) finish_control(); event(false);
+    f.advance(500); if (ctrl) finish_control(); event(false);
+    assert(f.host.wd_trace.elapsed==500 && !f.host.wd_trace.cleanup_ack);
     finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
     f.advance(1); event(true); f.advance(1); finish_control(); f.advance(1);
     finish_control(USB_TRANSFER_STATUS_ERROR); f.advance(1);

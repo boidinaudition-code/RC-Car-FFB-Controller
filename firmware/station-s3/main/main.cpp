@@ -135,8 +135,8 @@ void console_task(void* arg) {
           const auto& w=usb.wd_trace;
 #ifdef RC_G29_WD24
           char msg[448];
-          std::snprintf(msg,sizeof(msg),R"({"profile":"wd24","result":"%s","cycles":%u,"wd_ack":%u,"elapsed_ms":%u,"stop_acks":%u,"max_gap_ms":%u,"start_epoch":%u,"epoch":%u,"return_epoch":%u,"stop_epoch":%u,"samples":%u,"peak_delta_raw":%u,"state":%u,"stops":%u,"cleanup_ack":%u})",
-              w.result,w.cycles,unsigned(w.watchdog_ack),w.elapsed,w.stop_acks,w.max_gap_ms,
+          std::snprintf(msg,sizeof(msg),R"({"profile":"wd24","target_ms":%u,"window_ms":%u,"result":"%s","cycles":%u,"wd_ack":%u,"elapsed_ms":%u,"stop_acks":%u,"max_gap_ms":%u,"start_epoch":%u,"epoch":%u,"return_epoch":%u,"stop_epoch":%u,"samples":%u,"peak_delta_raw":%u,"state":%u,"stops":%u,"cleanup_ack":%u})",
+              w.cycles*2u,kWdObserveMs,w.result,w.cycles,unsigned(w.watchdog_ack),w.elapsed,w.stop_acks,w.max_gap_ms,
               w.epoch,unsigned(usb.usb_epoch),w.return_epoch,w.stop_epoch,w.samples,w.peak_delta,
               usb.ffb_state,usb.stop_sequence,unsigned(w.cleanup_ack));
 #else
@@ -147,11 +147,11 @@ void console_task(void* arg) {
 #endif
           reply=msg;
 #ifdef RC_G29_WD24
-        } else if (std::strcmp(line.data(),"wd24_run CONFIRM")==0) {
+        } else if (wd24_command(line.data())!=kFfbBenchNoRequest) {
           const auto usb=ctx->usb.snapshot();
           const bool ok=!usb.wd_trace.cycles && usb.stop_sequence && !usb.ffb_state &&
               !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
-              ctx->app.qualification().report_fresh && ctx->usb.request_ffb_bench(kWdRefresh);
+              ctx->app.qualification().report_fresh && ctx->usb.request_ffb_bench(wd24_command(line.data()));
 #else
         } else if (std::strcmp(line.data(),"wd_refresh 100 24V_OFF")==0 ||
                    std::strcmp(line.data(),"wd_probe 50 24V_OFF")==0 ||

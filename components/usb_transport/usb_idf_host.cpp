@@ -227,10 +227,12 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
     const bool loop=payload[0]==0x0d &&
         ((wd_==Wd::Fixed && payload[1]==1) || (wd_==Wd::Restore && !payload[1]));
 #ifdef RC_G29_WD24
-    if (payload[0]==0x0a && payload[1]!=0 && payload[1]!=100) return false;
+    const bool allowed=payload[1]==100 || payload[1]==250;
+#else
+    const bool allowed=payload[1]==50 || payload[1]==100;
 #endif
     const bool timer=payload[0]==0x0a &&
-        ((wd_==Wd::Arm && (payload[1]==50 || payload[1]==100)) ||
+        ((wd_==Wd::Arm && allowed && payload[1]==wd_trace.cycles) ||
          (wd_==Wd::Disable && !payload[1]));
     const bool refresh=wd_==Wd::Refresh && payload[0]==0x13 && payload[1]==0;
     if (!loop && !timer && !refresh) return false;
@@ -312,7 +314,7 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
       ffb_pending_ || ffb_stop_pending_ || wd_trace.cycles) return false;
   if (ffb_button_held_) return false;
 #ifdef RC_G29_WD24
-  if (!ffb_motion_safe() || command!=kWdRefresh) return false;
+  if (!ffb_motion_safe()) return false;
 #endif
   wd_trace={"running",command==kWdShort?50u:100u,unsigned(transfer_epoch_),0,false,false,false};
 #ifdef RC_G29_WD24
@@ -320,6 +322,9 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   wd_trace.baseline=unsigned(sample.bytes[4])|(unsigned(sample.bytes[5])<<8);
 #endif
   wd_trace.refresh=command==kWdRefresh;
+#ifdef RC_G29_WD24
+  if (command==kWdRefresh500) { wd_trace.cycles=250; wd_trace.refresh=true; }
+#endif
   wd_=Wd::Fixed;
   ffb_state_=1;
   return true;
@@ -373,7 +378,7 @@ void IdfHost::wd_tick() {
   }
   if (wd_==Wd::Observe) {
     wd_trace.elapsed=now_-wd_start_;
-    if (wd_trace.elapsed<1000) return; // no OUT during observation
+    if (wd_trace.elapsed<kWdObserveMs) return; // no OUT during observation
     wd_=Wd::Disable;
   }
   std::uint8_t report[7]{};
