@@ -293,8 +293,9 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 }
 void IdfHost::ffb_tick() {
 #ifdef RC_FFB_PREFLIGHT
-  // Once per native session, after the first healthy G29 report.
-  if (!session_stop_started_ && ffb_healthy()) {
+  // Stopping does not require fresh axes or a lossless HID history.
+  if (!session_stop_started_ && station_idle_ && reading_ && idle_auto_attempted_ &&
+      !closing_ && transport_.connected() && ffb_target()) {
     session_stop_started_=true;
     ffb_stop(ffb_state_==4); // keep fault latched even after successful F5
   }

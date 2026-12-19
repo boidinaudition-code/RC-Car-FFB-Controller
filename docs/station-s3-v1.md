@@ -220,7 +220,7 @@ Préflight physique confirmé : 130 GET_REPORT acceptés/130, zéro rejet/perte,
 
 La version de banc ESP32-S3 avec RC_FFB_PREFLIGHT conserve STOP, F5, préparation passive et calibration. Même après préparation, aucune impulsion ni aucun ressort ne sont autorisés. Le pilote vérifie les sept octets de chaque commande FFB avant soumission. Le simulateur natif ffb_sim_test utilise des périphériques factices et sa permission est interdite sur ESP-IDF.
 
-Après une nouvelle session native avec rapport sain, la station redemande STOP et F5 même en défaut verrouillé. L’état 4 reste verrouillé. Sans retour du transfert précédent, le tampon reste indisponible. Une déconnexion physique peut rendre tout arrêt USB impossible. STOP OK indique la fin des deux transferts et ne mesure aucun couple.
+Dès que le G29 natif est identifié et son interface disponible, la station redemande STOP et F5 même en défaut verrouillé. L’état 4 reste verrouillé. Sans retour du transfert précédent, le tampon reste indisponible. Une déconnexion physique peut rendre tout arrêt USB impossible. STOP OK indique la fin des deux transferts et ne mesure aucun couple.
 
 La perte de rappel après annulation, le blocage de la tâche USB et le retrait du câble restent incompatibles avec une garantie logicielle de coupure. Avant DEV-08 sous couple, documenter et qualifier une limite autonome du volant ou un dispositif indépendant de coupure, avec mesures de durée lors de ces pannes. Revoir séparément toute implémentation active. Le ressort exige ensuite une polarité vérifiée et une autorisation spécifique. La validation humaine reste requise.
 

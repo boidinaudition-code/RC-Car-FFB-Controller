@@ -283,11 +283,16 @@ int main() {
   // Retrait pendant OUT : aucun nouveau paquet, fermeture seulement après callbacks.
   {
     Fixture f; f.ready(); assert(f.host.ffb_request(-1)); const auto count=packets.size();
+    const auto data=sample();
+    for (unsigned i=0;i<40;++i)
+      assert(f.transport.input(f.transport.epoch(),data.data(),data.size(),f.t)==Error::None);
+    assert(f.transport.hid_dropped()>0);
     event(false); f.advance(1); assert(!closed);
     finish_out(USB_TRANSFER_STATUS_NO_DEVICE); finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
     f.advance(1); assert(closed && packets.size()==count && f.host.ffb_state()==4);
     closed=false; event(true); f.advance(1); finish_control(); f.advance(1);
-    finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); f.advance(1);
+    finish_control(USB_TRANSFER_STATUS_ERROR); f.advance(1);
+    assert(f.transport.hid_dropped()>0); // no new input yet
     assert(out); assert_packet(0x13); finish_out(); f.advance(1);
     assert_packet(0xf5); finish_out(); f.advance(1);
     assert(!out && packets.size()==count+2 && f.host.ffb_state()==4);
