@@ -29,7 +29,13 @@ esp_err_t usb_host_transfer_alloc(std::size_t n,int,usb_transfer_t** t) {
   assert(next<2); *t=&transfers[next]; (*t)->data_buffer=buffers[next++]; (*t)->data_buffer_size=n; return 0;
 }
 esp_err_t usb_host_transfer_submit_control(usb_host_client_handle_t,usb_transfer_t* t) {
-  assert(!ctrl_pending && t->bEndpointAddress==0 && t->num_bytes==72);
+  assert(!ctrl_pending && t->bEndpointAddress==0);
+  if (t->data_buffer[1]==0x0a) {
+    const std::uint8_t idle[]{0x21,0x0a,0,5,3,0,0,0};
+    assert(t->num_bytes==8 && std::memcmp(t->data_buffer,idle,8)==0);
+    control=t; ctrl_pending=true; return 0;
+  }
+  assert(t->num_bytes==72);
   const std::uint8_t setup[]{0x81,6,0,0x22,3,0,4,0};
   assert(std::memcmp(t->data_buffer,setup,8)==0); control=t; ctrl_pending=true; return 0;
 }
@@ -63,6 +69,12 @@ int main() {
   event(true); host.step(10); assert(ctrl_pending && claims==1);
   complete_control(); host.step(11); assert(in_pending && t.connected());
   complete_input(); host.step(12); assert(t.latest().valid && t.latest().bytes[0]==0x42);
+  assert(host.request_set_idle(5)); assert(ctrl_pending && host.idle_result()==1);
+  ctrl_pending=false; control->actual_num_bytes=8; control->status=USB_TRANSFER_STATUS_COMPLETED;
+  control->callback(control); assert(host.idle_result()==2 && t.connected());
+  assert(host.request_set_idle(5));
+  ctrl_pending=false; control->status=USB_TRANSFER_STATUS_ERROR;
+  control->callback(control); assert(host.idle_result()==3 && t.connected());
   auto epoch=t.epoch(); event(false); assert(!t.connected() && !t.latest().valid);
   host.step(13); assert(!closed); complete_input(USB_TRANSFER_STATUS_NO_DEVICE); host.step(14); assert(closed);
   event(true); host.step(15); complete_control(); host.step(16);
