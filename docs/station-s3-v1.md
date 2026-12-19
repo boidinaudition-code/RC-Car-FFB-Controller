@@ -1,39 +1,41 @@
-# Firmware intégré `station-s3` V1 (banc isolé)
+# Firmware intégré `station-s3` V1 / V2 (banc G29 USB + UART v5)
 
 ## 1. Statut
-
-- **Développé & testé en natif** : `components/station_core`, `components/usb_transport` (partagé avec `diag-g29`), `components/g29_input`, `firmware/station-s3`, correctif indicateurs CYD dans `components/cyd_ui/src/render.cpp`.
-- **Compilation ESP-IDF 5.4.2** : cible `esp32s3` vérifiée via CI GitHub Actions (`.github/workflows/ci.yml`) et reproductible sous Windows.
+- **V1 (19/12/2026)** : banc isolé, USB passif + UART v5, D-pad navigation, mapping manuel.
+- **V2 (19/12/2026)** : bascule native automatique, mapping par défaut, file HID robuste, ergonomie approuvée, validité v5, robustesse reconnexion.
+- **Développé & testé en natif** : `components/station_core`, `components/usb_transport` (partagé avec `diag-g29`), `components/g29_input`, `firmware/station-s3`, `components/cyd_ui/src/pages.cpp`.
+- **Compilation ESP-IDF 5.4.2** : cible `esp32s3` (station) et `esp32` (CYD) vérifiée via CI GitHub Actions (9/9 jobs verts, run `50497416338`) et reproductible sous Windows.
+- **Tests natifs** : 52/52 passent (`ctest --test-dir build --output-on-failure`).
 - **Validation physique sur banc** : à exécuter sur le matériel (`COM6` station + `COM5` CYD + G29 OTG).
 
-## 2. Sécurité impérative V1
-
+## 2. Sécurité impérative V1/V2
 - `local_state` limité à `DISARMED` (aucun `ARM` ni `ARM_PENDING`).
 - `car_state = UNKNOWN`, `RADIO_OK = 0`, `IMU_OK = 0`, `FFB_ENABLED = 0`, `FFB_COMMAND_ACTIVE = 0`, `ARM_ALLOWED = 0`, `ffb_permille = 0`.
 - Aucun ESP-NOW, aucun FFB actif, aucune commande ESC/servo/actionneur, aucune persistance NVS.
 - `CYD_OK` reflète uniquement la fraîcheur de `UiStatus` (< 1000 ms) et ne donne jamais d'autorisation de conduite.
 - Utilisable sans alimentation 24 V du G29 (`steering_qualified = false`, `steering = 0`).
+- **Contraintes V2** : pas de qualification direction sans 24 V, pas de persistance réglages non qualifiés, bascule native ≠ autorisation FFB, USB présence/qualification/fraîcheur distinctes, pas de CYD_OK comme autorisation implicite.
 
 ## 3. Fraîcheur USB HID et repos G29
-
 - Le G29 peut suspendre les rapports Interrupt IN au repos.
 - La santé USB (`USB_OK`) repose sur l'état `NativeReady` + interface 0 réclamée sans erreur de transfert.
 - Les pédales ne sont exposées dans `Snapshot` (`INPUT_AXES = 1`) qu'après confirmation explicite de leur mapping (`pedal_map <accel> <brake> [clutch]`). Avant confirmation, elles restent observables en brut dans `Diag` (Page 5 CYD) et dans la console (`decoded`).
 - Toute déconnexion USB ou changement d'epoch invalide immédiatement les entrées et exige le relâchement des boutons déjà pressés.
+- **V2** : file d'événements HID 32 entrées avec timestamp/epoch, `report_fresh` basé sur file non vide, `hid_received_` comptabilisé même en débordement, crans molette détectés (bits 21/22).
 
 ## 4. Commandes console série (`115200` bauds sur `COM6`)
-
 - `help` : liste des commandes.
-- `status` / `usb` / `g29` / `diag` : snapshot JSON USB Host (compatible `tools/g29_qualification.py`).
+- `status` / `usb` / `g29` / `diag` : snapshot JSON USB Host (compatible `tools/g29_qualification_v2.py`).
 - `capture` / `report` : dernier rapport brut 12 octets.
-- `switch_mode` : bascule manuelle contrôlée `046D:C294 -> 046D:C24F`.
+- `switch_mode` : bascule manuelle contrôlée `046D:C294 -> 046D:C24F` (ajouté à la file si non déjà demandé).
 - `desc` : VID/PID/bcdDevice et endpoints.
 - `decoded` : D-pad, masque boutons 25 bits, direction brute, 3 pédales brutes et normalisées.
-- `validity` : drapeaux de qualification partielle.
+- `validity` : drapeaux de qualification partielle (bits validity + flags BENCH).
 - `buttons` : boutons maintenus et bloqués.
 - `cyd` / `uart` / `stats` : état navigation CYD et compteurs UART v5.
 - `pedal_map <accel_ch> <brake_ch> [clutch_ch]` / `pedal_clear` : confirmation/raz du mapping pédales en RAM.
 - `btn_map <validate|cancel|home|ffb_off|disarm|arm_hold|stop|degraded> <bit>` : affectation d'un bit bouton (0..24) en RAM.
+- **V2** : `hid` (stats file + dernier événement), `map` (afficher pedal_map/button_map/auto_configured_epoch), `capture start|stop|show` (capture brute), `diag` (compteurs USB), `epoch` (usb/cyd), `validity` (détail).
 
 ## 5. Procédures de compilation et flash sous Windows (PowerShell + ESP-IDF 5.4.2)
 
@@ -43,12 +45,13 @@ Ouvrir un terminal **ESP-IDF 5.4 PowerShell** à la racine du dépôt :
 # 1. Récupérer main à jour
 git pull origin main
 
-# 2. Compiler et flasher station-s3 sur COM6 (ESP32-S3 DevKitC-1-N16R8)
+# 2. Compiler et flasher station-s3 V2 sur COM6 (ESP32-S3 DevKitC-1-N16R8)
 idf.py -C firmware/station-s3 set-target esp32s3
 idf.py -C firmware/station-s3 build
 idf.py -C firmware/station-s3 -p COM6 flash
 
-# 3. (Optionnel) Mettre à jour le CYD définitif sur COM5 (correctif indicateurs creux)
+# 3. Compiler et flasher dashboard-cyd V2 sur COM5 (ESP32-2432S028, 4 MiB flash)
+# Nécessaire car components/cyd_ui/src/pages.cpp modifié (page_drive/page_quick/page_ffb)
 idf.py -C firmware/dashboard-cyd set-target esp32
 idf.py -C firmware/dashboard-cyd build
 idf.py -C firmware/dashboard-cyd -p COM5 flash
@@ -58,6 +61,8 @@ idf.py -C firmware/diag-g29 set-target esp32s3
 idf.py -C firmware/diag-g29 build
 idf.py -C firmware/diag-g29 -p COM6 flash
 ```
+
+**Note V2** : `dashboard-cyd` DOIT être reflashé car `components/cyd_ui/src/pages.cpp` a été modifié pour la validité v5, `page_drive`, `page_quick`, `page_ffb`.
 
 ## 6. Commandes PowerShell de test console (pyserial sur COM6)
 
@@ -72,26 +77,95 @@ python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=2); s.write
 python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=1); s.write(b'decoded\r\n'); print(s.readline().decode(errors='replace'))"
 
 # Confirmer le mapping pédales en RAM (exemple : ch0=accel, ch1=brake, ch2=clutch)
+# V2 : mapping auto-configuré au NativeReady (ch0=0, ch1=1, ch2=2), mais commande manuelle possible
 python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=1); s.write(b'pedal_map 0 1 2\r\n'); print(s.readline().decode(errors='replace'))"
 
-# Consulter état CYD / UART / validités / boutons
-python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=1); s.write(b'cyd\r\n'); print(s.readline().decode(errors='replace')); s.write(b'validity\r\n'); print(s.readline().decode(errors='replace'))"
+# Consulter état CYD / UART / validités / boutons / mapping / file HID
+python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=1); s.write(b'cyd\r\n'); print(s.readline().decode(errors='replace')); s.write(b'validity\r\n'); print(s.readline().decode(errors='replace')); s.write(b'map\r\n'); print(s.readline().decode(errors='replace')); s.write(b'hid\r\n'); print(s.readline().decode(errors='replace'))"
+
+# V2 : Vérifier auto-configuration par epoch
+python -c "import serial,time; s=serial.Serial('COM6',115200,timeout=1); s.write(b'epoch\r\n'); print(s.readline().decode(errors='replace'))"
 ```
 
-## 7. Protocole d'essais physiques sur banc V1
+## 7. Protocole d'essais physiques sur banc V1/V2
 
 1. **Câblage** : Station `GPIO17 TX` -> CYD `GPIO22 RX`, Station `GPIO18 RX` <- CYD `GPIO27 TX`, GND commun. CYD sur `COM5`, Station sur `COM6`, G29 sur le port USB-C OTG de la station (sans 24 V requis pour tester boutons/pédales).
 2. **Liaison initiale** : vérifier sur le CYD l'apparition de la page 1 (`Conduite`) et l'état `DISARMED` (`car_state = UNKNOWN`, `FFB OFF`, aucune radio/actionneur).
-3. **Bascule native G29** : envoyer `status` puis `switch_mode` sur `COM6` ; vérifier le passage de `046D:C294` à `046D:C24F` et `state: native_ready`, `claimed: true`.
-4. **Observation des pédales** : appuyer successivement sur chaque pédale en interrogeant `decoded` (ou page 5 CYD `Diag`) pour relever les canaux `ch0/ch1/ch2`, puis exécuter `pedal_map <accel> <brake> [clutch]` ; vérifier la réaction des barres sur le CYD.
-5. **Navigation D-pad & boutons** : utiliser D-pad gauche/droite (changement de page) et haut/bas (sélection), observer `buttons` sur `COM6` pour qualifier les bits 0..24 (`btn_map <action> <bit>`).
-6. **Perte USB** : débrancher le G29 ; vérifier le passage immédiat de `USB_OK` à 0, invalidation des entrées/boutons et réinitialisation de l'édition en cours.
-7. **Perte UART & redémarrages** : débrancher puis rebrancher le fil TX/RX ; vérifier « Pas de snapshot frais » puis reprise automatique de la page `Conduite` ; tester le redémarrage indépendant de la station puis du CYD.
+3. **Bascule native G29 V2** : 
+   - Brancher G29 → vérifier bascule automatique `046D:C294` → `046D:C24F` sans intervention console.
+   - Envoyer `status` sur `COM6` → vérifier `state: native_ready`, `claimed: true`, `switch_attempts: 0`.
+   - Envoyer `map` → vérifier `pedal_map: 0 1 2` et `button_map` avec 18 entrées, `auto_configured_epoch` == `usb_epoch`.
+4. **Observation des pédales** : appuyer successivement sur chaque pédale → vérifier réaction barres sur CYD (page 5 `Diag` et page 1 `Conduite`). `pedal_map` déjà configuré par défaut.
+5. **Navigation D-pad & boutons (ergonomie V2 approuvée 19/12)** :
+   - D-pad gauche/droite : changement de page (1→2→3→4→5→1)
+   - D-pad haut/bas : sélection ligne (pages 2/3/4/5)
+   - **Croix OU centre molette** : entrée en édition (pages 2/3) ou validation
+   - **Rond** : annulation et retour (sortie édition, ou retour page 1)
+   - **Triangle** : accueil (page 1)
+   - **Molette horaire (CW, bit 21)** : +1 pas du paramètre en édition
+   - **Molette antihoraire (CCW, bit 22)** : -1 pas du paramètre en édition
+   - **Aucun changement** par la molette hors édition
+6. **Pages CYD V2 - correspondance paramètres** :
+   - Page 2 `Réglages rapides` : GainPct(1), ProfileId(2), BrightnessPct(4), SteeringExpoPct(13), AccelProgressPct(14), WheelRangeDeg(10)
+   - Page 3 `FFB avancé` : CenterPct(5), DampingPct(6), LateralPct(7), YawPct(8), RoadPct(9), GainPct(1)
+   - Vérifier limites/pas affichés vs `components/contracts/include/contracts/parameters.hpp`
+   - Valeurs non qualifiées → affichage `--`
+7. **File HID robuste** : 
+   - Tourner molette rapidement → vérifier `hid` stats : `cw_ticks`/`ccw_ticks` incrémentés, `dropped == 0`
+   - Envoyer `capture start`, actions rapides, `capture stop`, `capture show` → vérifier pas de perte
+8. **Perte USB / reconnexion physique V2** :
+   - Débrancher G29 → vérifier `USB_OK=0`, invalidation entrées, `expected_reconnect_=true`
+   - Rebrancher G29 → vérifier bascule auto nouvelle connexion (`switch_attempts` reset à 0), mappings conservés si même `usb_epoch` (sinon réinitialisés)
+9. **Perte UART & redémarrages indépendants** :
+   - Débrancher puis rebrancher le fil TX/RX → vérifier reprise automatique page `Conduite`
+   - Redémarrer station seule (bouton EN/RST) → CYD affiche « Pas de snapshot frais » puis reprise
+   - Redémarrer CYD seul → station détecte nouvelle `cyd_epoch`, réinitialise état CYD, renvoie HELLO
+10. **Validation outils** :
+    - Lancer `python tools/g29_qualification_v2.py --port COM6 --auto` → qualification guidée 15 étapes, export JSON.
 
-## 8. Limitations restantes V1
-
-- **Direction non qualifiée** : reste marquée invalide (`steering_qualified = false`, `steering = 0`) tant que les essais sous alimentation 24 V ne sont pas réalisés.
-- **Mapping pédales & boutons non figé** : nécessite confirmation manuelle en RAM par session (`pedal_map`, `btn_map`) tant que la qualification physique complète n'est pas enregistrée.
+## 8. Limitations restantes V2
+- **Direction non qualifiée** : reste marquée invalide (`steering_qualified = false`, `steering = 0`) tant que les essais sous alimentation 24 V ne sont pas réalisés. Flag `BENCH` (bit 10 `s.flags`) = 1 sur banc.
+- **Mapping pédales/boutons auto mais RAM** : configuré au `NativeReady` par `usb_epoch`, volatil au redémarrage station.
 - **Aucune persistance NVS** : les réglages RAM sont volontairement volatiles sur cette version de banc.
 - **Fonctions de conduite désactivées** : aucun `ARM`/`ARM_PENDING`, aucun FFB, aucun ESP-NOW, aucune commande ESC/servo.
-- **Silence HID au repos** : le G29 peut cesser d'émettre des rapports Interrupt IN lorsqu'il est immobile ; `report_fresh` passe à `false` après 1,5 s sans nouveau rapport tandis que `USB_OK` reste piloté par l'état USB Host.
+- **Alimentation 24 V absente** : direction et FFB non testés, reportés.
+- **Erreurs RX UART** : 5 erreurs observées en V1 (à investiguer) ; V2 classifie les erreurs mais ne les supprime pas.
+- **diag-g29** : conservé indépendant et manuel, pas de bascule auto.
+
+## 9. Checklist essais physiques V2 (à cocher sur banc)
+
+| # | Test | Critère d'acceptation | ✓ |
+|---|------|----------------------|---|
+| 1 | Branchement G29 à froid | Bascule auto `C294`→`C24F`, `native_ready`, `claimed=true` | |
+| 2 | `status` console | `usb_epoch > 0`, `switch_attempts=0`, `compat=false` | |
+| 3 | `map` console | `pedal_map: 0 1 2`, 18 boutons mappés, `auto_configured_epoch == usb_epoch` | |
+| 4 | Pédales (accel/brake/clutch) | Barres CYD réagissent 0-100%, valeurs `--` disparues | |
+| 5 | D-pad G/D | Pages 1→2→3→4→5→1 cyclique | |
+| 6 | D-pad H/B pages 2/3 | Sélection ligne 0..max (5 sur p2/p3) | |
+| 7 | Croix (bit 0) page 2 | Entre en édition sur ligne sélectionnée | |
+| 8 | Centre molette (bit 24) page 2 | Entre en édition (alternative Croix) | |
+| 9 | Molette CW en édition | Paramètre +1 pas, respect limite max | |
+| 10 | Molette CCW en édition | Paramètre -1 pas, respect limite min | |
+| 11 | Molette CW/CCW hors édition | **Aucun** changement paramètre | |
+| 12 | Croix/centre molette en édition | Valide, sort édition, valeur persistée RAM | |
+| 13 | Rond en édition | Annule, sort édition, valeur restaurée | |
+| 14 | Rond page 3 | Retour page 1 | |
+| 15 | Triangle n'importe où | Retour page 1 | |
+| 16 | Page 2 lignes (6) | IDs 1,2,4,13,14,10 affichés avec noms/limites/pas exacts | |
+| 17 | Page 3 lignes (6) | IDs 5,6,7,8,9,1 affichés avec noms/limites/pas exacts | |
+| 18 | Valeurs non qualifiées | Affichage `--` (pas 0) | |
+| 19 | `hid` stats après molette rapide | `cw_ticks`/`ccw_ticks` > 0, `dropped == 0`, `max_occupancy <= 32` | |
+| 20 | Déconnexion G29 physique | `USB_OK=0`, entrées invalidées, `expected_reconnect_=true` | |
+| 21 | Reconnexion G29 physique | Nouvelle bascule auto, `switch_attempts` reset, mappings conservés si epoch inchangé | |
+| 22 | Coupure TX/RX UART | CYD « Pas de snapshot frais » → page 1, reprise auto au rebranchement | |
+| 23 | Redémarrage station (EN) | CYD perte liaison → reprise, `station_boot` inchangé | |
+| 24 | Redémarrage CYD | Station détecte nouveau `cyd_epoch`, renvoie HELLO, CYD page 1 | |
+| 25 | `g29_qualification_v2.py --auto` | 15 étapes OK, JSON exporté valide | |
+
+## 10. Livrables V2
+- Firmware `station-s3` V2 : `firmware/station-s3` + composants `usb_transport`, `station_core`, `g29_input`, `cyd_ui`, `wire`, `contracts`.
+- Firmware `dashboard-cyd` V2 : reflash requis (modifications `components/cyd_ui/src/pages.cpp`).
+- Tests natifs : 52/52 passent, CI 9/9 jobs verts.
+- Outil `tools/g29_qualification_v2.py` (698 lignes).
+- Documentation : `README.md`, `docs/station-s3-v1.md`, `docs/ROADMAP.md` actualisés.
+- Commit `4fe3a7c` sur `main`.

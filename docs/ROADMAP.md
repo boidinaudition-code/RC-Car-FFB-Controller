@@ -2,6 +2,16 @@
 
 **Migration G29 (18/12/2026) :** le G29 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G29. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G29.
 
+**Station intégrée G29 V2 — LIVRÉE 19/12/2026** (commit `4fe3a7c`, CI run `50497416338` 9/9 verts) :
+- Bascule USB G29 automatique (identités strictes, machine d'états, budget par connexion physique)
+- Mapping par défaut pédales (0,1,2) + 18 boutons physiques
+- File HID 32 entrées robuste + détection crans molette (bits 21/22)
+- Ergonomie approuvée : D-pad pages/sélection, Croix+centre molette édition/validation, Rond annulation/retour, Triangle accueil, molette CW/CCW ±1 pas en édition uniquement
+- Validité v5 (bit 1 INPUT_AXES) + flag BENCH (bit 10, direction non qualifiée sans 24V)
+- Robustesse UART/reconnexion : epochs isolés, redémarrages indépendants station/CYD
+- Tests natifs 52/52, CI ESP-IDF 9/9
+- Outil `tools/g29_qualification_v2.py`
+- Reflash requis : station-s3 (COM6) ET dashboard-cyd (COM5)
 
 **Évolution demandée le 12/12/2026 :** [assistant IMU guidé sur CYD](imu-calibration-cyd.md), 10 étapes, sans PC en usage normal. Socle v4 inchangé pour reproductibilité ; extension v5 à geler/revoir avant S1. Aucun lancement d'agents ni validation matérielle.
 

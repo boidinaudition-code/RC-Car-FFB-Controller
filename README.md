@@ -4,6 +4,16 @@ Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un L
 
 **Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.6 GM3 (prototype sur platine V0.4) + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
 
+## Firmware intégré `station-s3` V2 (banc G29 USB + UART v5) — 19/12/2026
+
+- **Bascule USB G29 automatique** : détection identité stricte (VID 0x046D, PID 0xC294, bcdDevice 0x1350) → séquence native `F8 0A 00 00 00 00 00` puis `F8 09 05 01 01 00 00` → réénumération C24F/6400. Machine d'états `ModeSwitchState`, 3 tentatives max, budget par **connexion physique** (reset `switch_attempts_` sur nouvelle connexion, `expected_reconnect_` distingue réénumération interne).
+- **Mapping par défaut** : pédales (ch0=accélérateur, ch1=frein, ch2=embrayage) et 18 commandes identifiées (Croix, Rond, Carré, Triangle, L1/L2, R1/R2, L3/R3, PS/Options, Share/Create, Pouce, D-pad 4, molette CW/CCW, centre molette) configurés dès `NativeReady`, réinitialisés sur changement `usb_epoch`.
+- **File d'événements HID 32 entrées** : circulaire, timestamp/epoch, compteurs `hid_received_`/`hid_dropped_`/`hid_consumed_`/`hid_max_occupancy_`, détection crans molette bits 21/22 (CW/CCW) sans perte silencieuse.
+- **Ergonomie approuvée** (19/12) : D-pad G/D pages, H/B sélection ; Croix + centre molette entrée édition/validation ; Rond annulation/retour ; Triangle accueil ; Molette CW/CCW ±1 pas **uniquement en mode édition**.
+- **Validité v5 + flags** : `s.validity` bit 1 (`INPUT_AXES`) si pédales OU direction qualifiées ; `s.flags` bit 10 (`BENCH`) = direction non qualifiée (sans 24V). Côté CYD : `steering_qualified = raw_axes_qualified && !BENCH`. Affichage `--` pour valeurs non qualifiées.
+- **Robustesse UART/reconnexion** : epochs station/CYD isolés, redémarrages indépendants gérés, réinitialisation état CYD sur changement epoch CYD, erreur RX UART classifiée.
+- **Sécurité maintenue** : ARM/ARM_PENDING/FFB/ESP-NOW/ESC/servo/actionneurs interdits ; pas de persistance réglages non qualifiés ; diag-g29 indépendant et manuel.
+
 ## Firmware intégré `station-s3` V1 (banc isolé) — 19/12/2026
 
 - **Intégration banc** : `firmware/station-s3` réunit le pilote USB Host partagé (`components/usb_transport`, mutualisé avec `firmware/diag-g29` qui reste indépendant), le décodeur HID (`components/g29_input`), le cœur métier/sécurité (`components/station_core`), la navigation CYD par D-pad, les paramètres en RAM et la liaison UART v5 (`GPIO17 TX / GPIO18 RX`, 115200 bauds) vers `firmware/dashboard-cyd`.
