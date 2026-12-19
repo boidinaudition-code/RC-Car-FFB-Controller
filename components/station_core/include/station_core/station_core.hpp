@@ -198,6 +198,8 @@ public:
 
   bool confirm_pedal_map(std::uint8_t accel_ch, std::uint8_t brake_ch, std::uint8_t clutch_ch = 2);
   void clear_pedal_map();
+  bool enable_steering_display();
+  void disable_steering_display() { steering_display_enabled_=false; qual_.steering_qualified=false; }
   bool set_button_bit(LogicalAction action, std::uint8_t bit);
   void clear_button_map();
 
@@ -248,6 +250,8 @@ private:
   std::uint32_t last_ui_status_ms_ = 0;
   rc::contracts::UiStatus last_ui_status_{};
 
+  bool steering_display_enabled_{};
+  bool steering_identity_ok_{};
   InputQualification qual_{};
   PedalMapConfig pedal_map_{};
   ButtonMapConfig button_map_{};
