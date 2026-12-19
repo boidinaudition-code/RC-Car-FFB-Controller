@@ -200,6 +200,7 @@ void service_client_task(void*) {
   std::uint32_t report_seq = 0;
   for (;;) {
     const auto now = now_ms();
+    xSemaphoreTake(svc_mutex, portMAX_DELAY);
     if (library_failed.exchange(false)) host.abort();
     host.step(now);
 
@@ -268,10 +269,8 @@ void service_client_task(void*) {
       next.last_report_bytes.assign(r.bytes.begin(), r.bytes.begin() + r.size);
     }
 
-    if (svc_mutex && xSemaphoreTake(svc_mutex, portMAX_DELAY) == pdTRUE) {
-      svc_snapshot = std::move(next);
-      xSemaphoreGive(svc_mutex);
-    }
+    svc_snapshot = std::move(next);
+    xSemaphoreGive(svc_mutex);
     vTaskDelay(1);
   }
 }
@@ -294,6 +293,23 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot() const {
   UsbRuntimeSnapshot copy{};
   if (svc_mutex && xSemaphoreTake(svc_mutex, portMAX_DELAY) == pdTRUE) {
     copy = svc_snapshot;
+    xSemaphoreGive(svc_mutex);
+  }
+  return copy;
+}
+
+UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
+  UsbRuntimeSnapshot copy{};
+  if (svc_mutex && xSemaphoreTake(svc_mutex, portMAX_DELAY) == pdTRUE) {
+    copy = svc_snapshot;
+    copy.hid_batch_valid = true;
+    Transport::HidEvent ev{};
+    for (unsigned i=0; i<32 && transport.pop_hid_event(ev); ++i)
+      copy.hid_batch.push_back(ev);
+    copy.hid_consumed = transport.hid_consumed();
+    copy.hid_current_occupancy = transport.hid_current_occupancy();
+    svc_snapshot.hid_consumed = copy.hid_consumed;
+    svc_snapshot.hid_current_occupancy = copy.hid_current_occupancy;
     xSemaphoreGive(svc_mutex);
   }
   return copy;
