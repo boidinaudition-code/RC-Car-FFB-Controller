@@ -385,6 +385,8 @@ void test_fifo_navigation_and_loss() {
 
 namespace rc::usb {
 UsbRuntimeSnapshot UsbRuntimeService::snapshot() const { return {}; }
+bool UsbRuntimeService::request_set_idle(unsigned) { return false; }
+bool UsbRuntimeService::request_get_report() { return false; }
 bool UsbRuntimeService::hid_pop_event(Transport::HidEvent&) { return false; }
 bool UsbRuntimeService::hid_queue_empty() const { return true; }
 std::size_t UsbRuntimeService::hid_queue_size() const { return 0; }
