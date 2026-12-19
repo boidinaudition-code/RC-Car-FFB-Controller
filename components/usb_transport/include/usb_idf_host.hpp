@@ -29,6 +29,9 @@ class IdfHost {
   bool request_set_idle(std::uint8_t duration_units);
   bool request_get_report();
   void enable_station_idle() { station_idle_=true; }
+  unsigned get_accepted() const { return get_accepted_; }
+  unsigned get_superseded() const { return get_superseded_; }
+  unsigned get_invalid() const { return get_invalid_; }
   unsigned idle_result() const { return idle_result_; }
   unsigned get_report_result() const { return get_report_result_; }
   unsigned idle_attempts() const { return idle_attempts_; }
@@ -59,6 +62,10 @@ class IdfHost {
   std::uint32_t hid_control_started_{};
   unsigned idle_result_{}, get_report_result_{}, idle_attempts_{}, get_report_attempts_{};
   unsigned ep0_mps_{64};
+  std::uint32_t last_get_attempt_ms_{}, interrupt_generation_{}, get_start_generation_{};
+  bool get_attempted_{};
+  static constexpr std::uint32_t kPollMs=100;
+  unsigned get_accepted_{}, get_superseded_{}, get_invalid_{};
   bool expected_reconnect_{};  // true si on attend une réénumération C24F après bascule
 
   // État de la bascule de mode.
