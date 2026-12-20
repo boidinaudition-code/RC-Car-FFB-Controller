@@ -480,7 +480,7 @@ extern "C" void app_main() {
       if (last_phase==Pulse4::Done || (last_phase==Pulse4::Abort && trial_status.played))
         std::printf(R"({"trial_id":%u,"min_delta_raw":%d,"max_delta_raw":%d,"stop_ack":%u,"stop_ack_ms":%u})" "\n",
             trial_status.seq,trial_status.low,trial_status.high,unsigned(trial_status.stop_ack),trial_status.ack_ms);
-      if (last_phase==Pulse4::Ready) std::puts("READY 5 s | p+ / p- / center niveau ms | ffb_stop pour annuler");
+      if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ / p- / center niveau ms | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
       if (last_phase==Pulse4::Abort && trial_status.can_prepare())
         std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
       // Do not block the station on console I/O during the pulse.
