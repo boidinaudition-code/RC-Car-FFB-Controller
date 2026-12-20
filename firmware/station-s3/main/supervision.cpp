@@ -157,9 +157,21 @@ void start(bool storage) {
   ESP_ERROR_CHECK(xTaskCreate(passive_model,"ffb_zero",4096,nullptr,4,nullptr)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
   ESP_ERROR_CHECK(xTaskCreate(monitor,"ffb_watch",4096,nullptr,6,nullptr)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
 }
+#ifdef G29_FFB_SUPERVISED_V4
+static bool attempted=false;
+static unsigned expected_trial{};
+#endif
 bool latched() { return fault!=Clear || stalled; }
 // Caller owns station mutex. An absent wheel is a valid idle state, not a CPU hang.
 void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
+#ifdef G29_FFB_SUPERVISED_V4
+  if (fault==Trial && u.pulse.seq==expected_trial && u.pulse.complete() &&
+      native(u) && fresh(u,now) && u.usb_epoch==u.pulse.epoch && u.stop_epoch==u.usb_epoch &&
+      u.stop_sequence>u.pulse.baseline && !u.ffb_errors && !u.ffb_state && !stalled &&
+      !u.hid_dropped && !stop_needed) {
+    fault=Clear; attempted=false; // persistent NVS reset lock remains
+  }
+#endif
 #if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
   static StopGuard guard;
   const bool missing=guard.expired(native(u),u.usb_epoch,u.stop_epoch,u.stop_sequence,now);
@@ -208,7 +220,7 @@ std::string run(const UsbRuntimeSnapshot& u,std::uint32_t now,const char* args) 
 }
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
-static bool attempted=false;
+
 static bool eligible(const UsbRuntimeSnapshot& u,unsigned now) {
   return native(u) && fresh(u,now) && link.seen && link.epoch==u.usb_epoch &&
       confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) && !u.ffb_state &&
@@ -218,7 +230,7 @@ bool permit4(const UsbRuntimeSnapshot& u,unsigned now,int sign) {
   if (attempted || latched() || !eligible(u,now) || (sign && !u.pulse.remaining(now)) ||
       !u.pulse.can_queue(sign)) return false;
   if (sign) {
-    attempted=true;
+    attempted=true; expected_trial=u.pulse.seq+1;
     save(Reboot); // persistent reset lock also understood by V1..V3
     if (fault!=Reboot) return false;
     fault=Trial;
@@ -245,8 +257,8 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
   char msg[1024];
 #ifdef G29_FFB_SUPERVISED_V4
   const auto& p=u.pulse;
-  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_1","center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
-    p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_2","effect":"%s","config_ack":%u,"trial_id":%u,"series":%u,"level":%u,"requested_ms":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+    p.settings.spring?"center":"constant",unsigned(p.config_ack),p.seq,p.series,p.settings.level,p.settings.ms,p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
     unsigned(p.remaining(now) && u.usb_epoch==p.epoch && ok && !latched()),
     p.remaining(now),
     p.name(),labels[stalled?Deadline:fault],unsigned(ok),
