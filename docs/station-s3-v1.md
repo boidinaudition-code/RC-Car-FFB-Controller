@@ -273,3 +273,34 @@ Débrancher physiquement le 24 V avant de connecter le G29. La S3 ne mesure pas 
 Depuis firmware/station-s3, compiler avec idf.py -B build-ramp -D IDF_TARGET=esp32s3 -D G29_RAMP_QUAL=ON build. Vérifier ramp_status (idle, stops positif), centrer et relâcher les commandes. Envoyer get_report puis ramp_run + 24V_OFF ou ramp_run - 24V_OFF. Un seul essai par démarrage. Lire ramp_status après une seconde. ffb_stop interrompt la séquence.
 
 Logitech Classic v1.6 §3.2.10, tables 42–43. Boucle fixe demandée, F0, quatre pas d’une unité vers 128, T=10. Durée théorique 80 ms. STOP logiciel demandé à 120 ms du callback RAMP, puis restauration de boucle, STOP et F5. En cas de défaut, arrêt prioritaire, restauration non garantie. usb_complete valide uniquement les transferts. Les ACK et elapsed_ms ne mesurent ni le couple ni la durée interne. Aucune autorisation moteur. Le test natif g29_ramp couvre les deux signes, le débordement temporel, les refus et les interruptions.
+
+### DEV-07 — G29_RAMP24, qualification physique sur banc
+
+Profil expérimental distinct, G29 046D:C24F bcd 6401. Aucun armement véhicule. Aucun essai au démarrage. La S3 ne mesure ni la tension 24 V ni le couple. Une panne de la S3 ou du lien USB peut empêcher le STOP logiciel. L’interrupteur manuel ne garantit aucun délai de coupure.
+
+#### Préparation
+
+1. Déconnecter la traction du véhicule. Débrancher le G29 et couper le 24 V. Fixer la base, laisser la jante entièrement libre de tourner, dégager câbles, mains et objets. Vérifier la coupure physique accessible sans passer devant la jante. Prévoir une personne dédiée à la coupure pendant les commandes.
+2. Depuis firmware/station-s3 sous ESP-IDF, exécuter les commandes suivantes.
+
+```powershell
+idf.py -B build-ramp24 -D IDF_TARGET=esp32s3 -D G29_RAMP24=ON build
+idf.py -B build-ramp24 -p COM6 flash
+python -m serial.tools.miniterm COM6 115200
+```
+
+3. Vérifier ramp_status avant alimentation. Seul le profil G29_RAMP24 convient. Brancher le volant, mains dégagées, puis alimenter le 24 V. Attendre la fin de l’autocalibration et du STOP initial. Couper en cas de calibration anormale, butée persistante, mouvement inattendu ou perte de console. Ne jamais retenir la jante.
+4. Contrôler status, decoded et ramp_status. Attendre native_ready, report_valid true, direction cohérente au centre, pédales relâchées, aucun bouton, idle, state 0, stops positif et errors 0. Si nécessaire demander get_report. Ne pas forcer une entrée invalide.
+
+#### Essai unique
+
+1. Démarrer l’enregistrement avant la préparation. Envoyer ramp24_prepare puis, une seconde après, ramp_status. Attendre ready. La préparation n’envoie aucune rampe. Stabilité exigée pendant 500 ms, écart maximal de 48 unités brutes du point initial pendant toute la préparation. Délai total de 10 s depuis la préparation.
+2. Uniquement si ready et zone libre, envoyer ramp24_run + CONFIRM. Une seule rampe F0 de quatre unités vers le neutre, sans rafraîchissement. Les signes indiquent les commandes, pas le sens mécanique. Tout bouton, pédale, perte de fraîcheur ou écart observé supérieur à 365 unités brutes interrompt la séquence. Ces limites dépendent des rapports reçus. ffb_stop demande un arrêt, sans remplacer la coupure matérielle.
+3. Couper immédiatement le 24 V en cas de comportement anormal, effort persistant, bruit inhabituel ou blocage. Sinon couper le 24 V dès la fin de l’essai. Lire ramp_status sur la console en laissant l’USB connecté. Conserver le relevé et le film. Aucun nouvel essai après anomalie avant analyse.
+4. Pour l’autre signe, seulement après analyse du premier essai, couper le 24 V, débrancher le G29, redémarrer la S3 et reprendre toute la procédure avec ramp24_run - CONFIRM. Ne pas changer le gain. Ne jamais débrancher l’USB ni provoquer un plantage sous couple.
+
+#### Critères et limites
+
+- sequence_complete, fixed_ack et ramp_ack à 1, stop_request_ms proche de 120, stop_ack_ms entre la demande et 150, cleanup_ack à 1, errors 0 et state 0 décrivent uniquement la séquence USB. Les temps partent de la soumission RAMP. Un ACK tardif ne repousse pas l’échéance. late_stop, expiration, interruption ou erreur invalident l’essai.
+- samples et peak_delta_raw mesurent des rapports de position et le déplacement signé maximal observé pendant la fenêtre. Un zéro ne prouve rien sur le couple. Filmer à 120 ou 240 i/s pour le mouvement. Une absence de mouvement est non concluante.
+- Pour qualifier l’extinction, utiliser un banc instrumenté avec capteur de couple adapté, sans maintien manuel, avec protections et coupure indépendante. Enregistrer le couple à au moins 1 kHz et les trames USB sur une même base de temps. Mesurer le bruit au repos, repérer la réception RAMP puis le premier STOP. Vérifier un signal distinct du bruit, un retour durable dans la bande de repos autour de 80 ms avant STOP et une marge supérieure à l’incertitude de synchronisation. Comparer les signes. Sans signal exploitable, ou si le retour coïncide avec STOP, résultat non concluant. La présence d’un STOP ne démontre pas la sûreté lors d’une panne de la S3. Ne pas supprimer ce STOP pour tester.
