@@ -33,6 +33,10 @@ class IdfHost {
 #ifdef RC_G29_WATCHDOG
   WatchdogTrace wd_trace{};
 #endif
+#ifdef G29_FFB_SUPERVISED_V3
+  bool bench_led(unsigned epoch,bool on);
+  unsigned led_result_{};
+#endif
   unsigned stop_epoch() const { return boot_epoch_; }
   unsigned boot_count() const { return boot_count_; }
   unsigned stop_sequence() const { return stop_sequence_; }
