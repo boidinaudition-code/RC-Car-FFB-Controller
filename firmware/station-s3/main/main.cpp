@@ -137,6 +137,24 @@ void console_task(void* arg) {
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
+#ifdef G29_FFB_SUPERVISED_V4
+        if (!std::strncmp(line.data(),"pulse_",6)) {
+          const int sign=!std::strcmp(line.data(),"pulse_prepare")?0:
+            !std::strcmp(line.data(),"pulse_run + CONFIRM")?1:
+            !std::strcmp(line.data(),"pulse_run - CONFIRM")?-1:9;
+          const auto u=ctx->usb.snapshot();
+          const auto spring=ctx->app.spring();
+          const bool accepted=sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
+            !ctx->app.params().is_dirty() && ctx->app.ui_mode()==0 && ctx->app.cyd_ok(now_ms()) && spring.valid() && ctx->app.params().calibration().valid() &&
+            ctx->app.qualification().steering_qualified &&
+            rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center);
+          if (!accepted && u.pulse.active()) ctx->usb.request_ffb_bench(0);
+          xSemaphoreGive(ctx->mutex);
+          std::puts(accepted?R"({"queued":true})":R"({"queued":false})");
+          pos=0;
+          continue;
+        }
+#endif
 #ifdef G29_FFB_SUPERVISED_V1
 #ifdef G29_FFB_SUPERVISED_V2
         if (std::strncmp(line.data(),"sv_run ",7)==0) {
@@ -319,6 +337,11 @@ void console_task(void* arg) {
         }
         pos = 0;
       }
+#ifdef G29_FFB_SUPERVISED_V4
+    } else if (c<32 || c>126 || pos+1>=line.size()) {
+      // Reject malformed lines, including embedded NUL or a truncated suffix.
+      line[0]='!'; pos=1;
+#endif
     } else if (pos + 1 < line.size()) {
       line[pos++] = static_cast<char>(c);
     }
@@ -375,7 +398,9 @@ extern "C" void app_main() {
   std::array<std::uint8_t, kMaxCobsBytes + 1> tx_buf{};
   std::array<std::uint8_t, 128> rx_buf{};
 
-#ifdef G29_FFB_SUPERVISED_V3
+#ifdef G29_FFB_SUPERVISED_V4
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4 single pulse bench");
+#elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
 #else
   ESP_LOGI(kTag, "station-s3 V1 started (TX=%d RX=%d baud=%d, bench-only)",
@@ -402,6 +427,11 @@ extern "C" void app_main() {
     ctx.app.step(ms, usb_snap);
 #ifdef G29_FFB_SUPERVISED_V1
     rc::supervised::observe(usb_snap,ms);
+#ifdef G29_FFB_SUPERVISED_V4
+    if (usb_snap.pulse.active() && (!ctx.app.cyd_ok(ms) || ctx.app.ui_mode()!=0 || !ctx.storage_ok || ctx.writing ||
+        ctx.app.params().is_dirty() || ctx.app.waiting_stop() || !ctx.app.qualification().steering_qualified))
+      ctx.usb.request_ffb_bench(0);
+#endif
 #endif
     if (ctx.app.take_calibration_stop()) ctx.usb.request_ffb_bench(0);
     if (!worker) ctx.app.save_failed();
@@ -415,7 +445,7 @@ extern "C" void app_main() {
     if (epoch && elapsed_ms(ms,last_hello)<1000 && ctx.app.should_emit_snapshot(ms)) {
       auto snap = ctx.app.build_snapshot(ms);
 #ifdef G29_FFB_SUPERVISED_V1
-      if (rc::supervised::latched() && snap.reason!=Reason::Usb) snap.reason=Reason::FfbLocked;
+      if (rc::supervised::latched() && snap.reason!=Reason::Usb && usb_snap.ffb_state!=3) snap.reason=Reason::FfbLocked;
 #endif
       const UartFrame frame{{UartType::Snapshot, boot, epoch, seq}, snap};
       const auto enc = codec.encode_uart(frame, Direction::StationToCyd, {tx_buf.data(), tx_buf.size()});
