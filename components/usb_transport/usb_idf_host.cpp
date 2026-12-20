@@ -299,6 +299,7 @@ static const std::uint8_t* constant4(const Pulse4& p) {
     {254,13,0,0,1},{254,13,0,0,3},{254,13,0,0,5},{254,13,0,0,7},{254,13,0,0,9}};
   static constexpr std::uint8_t enable[7]={0x14};
   if (!p.settings.valid() || (p.sign!=1 && p.sign!=-1)) return nullptr;
+  if (p.settings.enable_only) return enable;
   if (p.settings.spring && !(p.settings.overlay && p.play_ack))
     return p.config_ack?enable:springs[p.settings.level-1];
   const unsigned level=p.settings.overlay?p.settings.overlay:p.settings.level;
@@ -317,6 +318,9 @@ bool IdfHost::safe4() const {
 }
 bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
   if (!settings.valid()) return false;
+  // Only the first trial on the first normal native session. No prior FE 0D.
+  if (settings.enable_only && (sign!=1 || !pulse.first_ready() || native_used ||
+      boot_count_!=1 || !stop_sequence_ || native_live)) return false;
   if (native_live && (!native_initialized() || settings.spring ||
       (sign && (settings.level!=1 || settings.ms!=60 || now_-native_start>=59000)))) return false;
   if (!sign && pulse.can_prepare() && center>=29768 && center<=35768) {
@@ -425,7 +429,7 @@ void IdfHost::tick4() {
     }
     if (pulse.pre<7 || now_-pulse.begin>=(pulse.configured?140u:120u) || now_-pulse.last>15 || ffb_pending_ ||
         ffb_state_ || !pulse.proof(now_)) { ffb_stop(false); return; }
-    if (pulse.settings.spring && !pulse.configured) {
+    if (pulse.settings.spring && !pulse.settings.enable_only && !pulse.configured) {
       if (!constant4(pulse) || !ffb_submit(constant4(pulse))) { ffb_fault(); return; }
       pulse.configured=true;
       return;
@@ -470,6 +474,9 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
   if (!stop_sequence) {
+    if (pulse.settings.enable_only && (native_live || native_used || boot_count_!=1 ||
+        !stop_sequence_ || pulse.seq!=1 || pulse.series!=1 || pulse.sign!=1 ||
+        pulse.configured || pulse.config_ack || pulse.overlay_sent)) return false;
     const bool starting=pulse.phase==Pulse4::Before && pulse.proof(now_) && !pulse.played && !ffb_state_;
     const bool adding=pulse.can_overlay(now_) && ffb_state_==3 && !native_live &&
         pulse.baseline==stop_sequence_ && pulse.epoch==transfer_epoch_;
