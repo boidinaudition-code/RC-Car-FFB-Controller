@@ -138,6 +138,39 @@ extern "C" bool rc_led_suspended() { return suspended; }
 #endif
 int main() {
 #ifdef G29_RAMP24
+#ifdef G29_RAMP24_V2
+  {
+    Fixture f(UINT32_MAX-570);
+    assert(f.host.ffb_request(kRampCheck));
+    for(int i=0;i<50;++i) {
+      f.advance(10); assert(ctrl); finish_control(); f.drain();
+    }
+    assert(f.host.wd_trace.ready && f.host.ffb_request(kRampPlus));
+    f.advance(10); finish_control(); finish_out();
+    f.advance(10); finish_out(); finish_control();
+    for(int i=1;i<=31;i++) {
+      f.advance(10); assert(ctrl);
+      if (i==3 || i==7) finish_input(i==3?31132:31115);
+      finish_control(); f.drain();
+      if (i==12) { assert_packet(0x13); finish_out(); }
+      if (i==13 || i==14 || i==15) finish_out();
+    }
+    const auto& cap=f.host.wd_trace.capture;
+    assert(cap.points[0].ms==100 && cap.points[9].ms==10);
+    assert(cap.before==10 && cap.during==12 && cap.after==20);
+    assert(cap.low==-7 && cap.high==10 && cap.gap==10);
+    assert(f.host.wd_trace.cleanup_ack && f.host.wd_trace.stop_ms==120);
+    f.advance(10); assert(!ctrl);
+    f.advance(90); assert(ctrl); finish_control();
+  }
+  {
+    RampCapture cap; cap.begin(0); cap.trigger(20);
+    cap.record(22,31000,31000); cap.record(23,31001,31000);
+    cap.record(63,31000,31000); cap.record(340,31001,31000);
+    assert(cap.during==2 && cap.gap==40 && cap.after==0);
+    assert(cap.due(20) && !cap.due(29) && cap.due(30));
+  }
+#endif
   static_assert(ramp_command("ramp_run + 24V_OFF")==kFfbBenchNoRequest);
   static_assert(ramp_command("ramp24_run +")==kFfbBenchNoRequest);
   static_assert(ramp_command("ramp24_run - CONFIRM")==kRampMinus);
@@ -145,7 +178,7 @@ int main() {
     assert(!f.host.ffb_request(kRampPlus));
     assert(f.host.ffb_request(kRampCheck));
     assert(!f.host.ffb_request(kRampMinus));
-    for(int i=0;i<10;i++) { f.advance(50); f.report(); assert(!out); }
+    for(int i=0;i<10;i++) { f.advance(50); if(ctrl) finish_control(); f.report(); assert(!out); }
     assert(f.host.wd_trace.ready);
   };
   for(int cmd:{kRampPlus,kRampMinus}) {
@@ -175,7 +208,7 @@ int main() {
   }
   for(int i=0;i<5;i++) {
     Fixture f; prepare(f);
-    if(i==0) { for(int j=0;j<190;j++){ f.advance(50); f.report(); } }
+    if(i==0) { for(int j=0;j<190;j++){ f.advance(50); if(ctrl) finish_control(); f.report(); } }
     if(i==1) f.advance(185);
     if(i==2) f.report(31122,100);
     if(i==3) assert(f.host.ffb_request(0));
