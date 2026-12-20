@@ -291,12 +291,17 @@ static const std::uint8_t* constant4(const Pulse4& p) {
   static constexpr std::uint8_t data[][7]={
     {17,8,122,128},{17,8,123,128},{17,8,124,128},{17,8,125,128},{17,8,126,128},{17,8,127,128},
     {17,8,129,128},{17,8,130,128},{17,8,131,128},{17,8,132,128},{17,8,133,128},{17,8,134,128}};
+  // Slot 1, download and play once. Never modify/restart a stopped slot with 0x1c.
+  static constexpr std::uint8_t single[][7]={
+    {17,0,122},{17,0,123},{17,0,124},{17,0,125},{17,0,126},{17,0,127},
+    {17,0,129},{17,0,130},{17,0,131},{17,0,132},{17,0,133},{17,0,134}};
   static constexpr std::uint8_t springs[][7]={
     {254,13,0,0,1},{254,13,0,0,3},{254,13,0,0,5},{254,13,0,0,7},{254,13,0,0,9}};
   static constexpr std::uint8_t enable[7]={0x14};
   if (!p.settings.valid() || (p.sign!=1 && p.sign!=-1)) return nullptr;
   if (p.settings.spring) return p.config_ack?enable:springs[p.settings.level-1];
-  return data[p.sign>0?5+p.settings.level:6-p.settings.level];
+  const unsigned index=p.sign>0?5+p.settings.level:6-p.settings.level;
+  return p.settings.newlg?single[index]:data[index];
 }
 bool IdfHost::safe4() const {
   if (!ffb_motion_safe() || ffb_errors_ || closing_ || !boot_epoch_ ||
@@ -1018,7 +1023,10 @@ void IdfHost::completed(usb_transfer_t* t) {
       }
       if (!h.pulse.played || h.pulse.epoch!=h.transport_.epoch() ||
           !constant4(h.pulse) || std::memcmp(t->data_buffer,constant4(h.pulse),7)) h.ffb_fault();
-      else h.pulse.play_ack=true;
+      else {
+        std::memcpy(h.pulse.play_bytes,t->data_buffer,7);
+        h.pulse.play_ack=true;
+      }
       return;
     }
 #endif
