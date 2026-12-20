@@ -85,7 +85,10 @@ class IdfHost {
     // Stop the only known active effect first. On transfer faults try F5 first.
     if (native_live && (boot_epoch_ || ffb_state_==4) && (!pulse.played || ffb_state_==4)
         && ffb_stage_<2) return 1u-ffb_stage_;
-    if (stop_sequence_ && pulse.settings.spring && pulse.played &&
+    // A failed overlay transfer may still have reached the device. Try both stops.
+    if (stop_sequence_ && pulse.overlay_sent && pulse.epoch==transfer_epoch_ && ffb_stage_<2)
+      return (ffb_stop_failures_ & 1u)?1u-ffb_stage_:ffb_stage_;
+    if (stop_sequence_ && pulse.settings.spring && pulse.played && (!pulse.overlay_sent || ffb_state_==4) &&
         pulse.epoch==transfer_epoch_ && ffb_stage_<2) return 1u-ffb_stage_;
 #endif
     return ffb_stage_;
