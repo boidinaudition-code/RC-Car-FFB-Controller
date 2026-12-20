@@ -221,6 +221,61 @@ int main() {
       assert(f.host.pulse.complete() && !f.host.pulse.follow());
     }
   }
+  {
+    Pulse4::Settings s;
+    assert(Pulse4::parse("center on",s)==1 && s.spring && s.level==1 && s.ms==60);
+    assert(Pulse4::parse("mix 1 p+ 5 60",s)==1 && s.overlay==5 && s.spring);
+    assert(Pulse4::parse("mix 4 p- 1 150 new",s)==-1 && s.newlg && s.overlay==1);
+    for (auto line:{"mix 1 p+ 6 60","mix 5 p+ 1 100","mix 1 p+ 1 50","mix 1 p+","mix 1 p+ 1 60 new extra",
+                    "mix 0 p- 1 60","mix 1 p- 1 60x","mix 1 pulse_prepare","center on 5","mix 1 p+ 1 60 "})
+      assert(Pulse4::command(line)==9);
+  }
+  for (int scenario=0;scenario<6;++scenario) {
+    Fixture f;
+    qualify(f);
+    const auto epoch=f.transport.epoch();
+    Pulse4::Settings s;
+    const int sign=Pulse4::parse(scenario==1?"mix 2 p- 2 60 new":"mix 2 p+ 2 60 linux",s);
+    assert(!f.host.request4(1,epoch,31122,{5,60,true,false,1}));
+    assert(f.host.request4(sign,epoch,31122,s));
+    for (int j=0;j<10;++j) step(f,31122);
+    const Payload config{254,13,0,0,3,0,0};
+    assert(out && packets.back()==config); finish_out();
+    step(f,31122); assert_packet(0x14);
+    if (scenario==2) {
+      assert(f.host.ffb_request(0)); finish_out(); step(f,31122);
+      assert_packet(0xf5); finish_out(); step(f,31122); assert_packet(0x13); finish_out();
+      assert(!f.host.pulse.overlay_sent && !f.host.pulse.complete()); continue;
+    }
+    if (scenario==3) {
+      finish_out(USB_TRANSFER_STATUS_ERROR);
+      assert(f.host.ffb_state()==4 && !f.host.pulse.overlay_sent); continue;
+    }
+    finish_out();
+    assert(f.host.pulse.play_ack && !f.host.pulse.overlay_ack);
+    if (scenario==4) {
+      f.report(31422);
+      assert(!f.host.pulse.overlay_sent && f.host.pulse.cancelled); continue;
+    }
+    step(f,31122);
+    if (scenario==1) {
+      const Payload neg{17,0,126,0,0,0,0}; assert(packets.back()==neg);
+    } else assert_packet(0x11,2);
+    assert(f.host.pulse.overlay_sent && f.host.pulse.overlay_delay==10);
+    if (scenario==5) {
+      finish_out(USB_TRANSFER_STATUS_ERROR);
+      assert(f.host.ffb_state()==4 && !f.host.pulse.complete());
+      f.advance(20); assert_packet(0x13); finish_out(USB_TRANSFER_STATUS_ERROR);
+      f.advance(20); assert_packet(0xf5); finish_out(USB_TRANSFER_STATUS_ERROR);
+      f.advance(20); assert_packet(0x13); finish_out(USB_TRANSFER_STATUS_ERROR);
+      assert(f.host.ffb_state()==4 && !f.host.pulse.stop_ack); continue;
+    }
+    finish_out(); assert(f.host.pulse.overlay_ack);
+    for (int j=0;j<5;++j) step(f,31122);
+    assert_packet(0x13); finish_out(); step(f,31122); assert_packet(0xf5); finish_out();
+    for (int j=0;j<23;++j) step(f,31122);
+    assert(f.host.pulse.stop_ms==60 && f.host.pulse.complete() && packets.size()==12);
+  }
   for (int scenario=0;scenario<8;++scenario) {
     Fixture f;
     const auto epoch=f.transport.epoch();
