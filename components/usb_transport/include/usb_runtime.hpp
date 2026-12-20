@@ -84,7 +84,7 @@ public:
   bool request_set_idle(unsigned ms);
   bool request_get_report();
 #ifdef G29_FFB_SUPERVISED_V4
-  bool queue4(int,unsigned,int);
+  bool queue4(int,unsigned,int,Pulse4::Settings);
 #endif
   bool request_ffb_bench(int command, BenchSpring spring={});
   ModeSwitchResult request_manual_mode_switch();
