@@ -216,7 +216,7 @@ static bool eligible(const UsbRuntimeSnapshot& u,unsigned now) {
 }
 bool permit4(const UsbRuntimeSnapshot& u,unsigned now,int sign) {
   if (attempted || latched() || !eligible(u,now) || (sign && !u.pulse.remaining(now)) ||
-      u.pulse.phase!=(sign?usb::Pulse4::Ready:usb::Pulse4::Idle)) return false;
+      !u.pulse.can_queue(sign)) return false;
   if (sign) {
     attempted=true;
     save(Reboot); // persistent reset lock also understood by V1..V3
