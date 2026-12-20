@@ -29,7 +29,18 @@ inline constexpr int kFfbBenchNoRequest=99;
 #error "Watchdog requires passive preflight"
 #endif
 inline constexpr int kWdShort=150, kWdLong=200, kWdRefresh=201;
-#ifdef RC_G29_LED_SILENCE
+#ifdef G29_RAMP_QUAL
+inline constexpr int kRampPlus=220,kRampMinus=221;
+inline constexpr unsigned kWdObserveMs=120;
+inline constexpr int ramp_command(std::string_view line) {
+  return line=="ramp_run + 24V_OFF" ? kRampPlus :
+         line=="ramp_run - 24V_OFF" ? kRampMinus : kFfbBenchNoRequest;
+}
+// Classic 3.2.10, F0 only. Four steps of one unit, T=10 loops.
+// The two directions are protocol signs, not physical wheel directions.
+inline constexpr std::array<std::uint8_t,7> ramp_plus{0x11,9,132,128,1,0xa1,0};
+inline constexpr std::array<std::uint8_t,7> ramp_minus{0x11,9,128,124,0,0xa1,0};
+#elif defined(RC_G29_LED_SILENCE)
 inline constexpr int kLedControl=210,kLed200=211,kLed500=212;
 inline constexpr unsigned kWdObserveMs=3000;
 inline constexpr int led_command(std::string_view line) {
@@ -53,7 +64,9 @@ struct WatchdogTrace {
   bool fixed_ack{}, watchdog_ack{}, cleanup_ack{};
   bool refresh{};
   unsigned stop_acks{}, max_gap_ms{};
-#ifdef RC_G29_LED_SILENCE
+#ifdef G29_RAMP_QUAL
+  bool negative{}, ramp_ack{}, stop_ack{};
+#elif defined(RC_G29_LED_SILENCE)
   bool used{}, led_ack{}, suspended{};
 #endif
 #ifdef RC_G29_WD24
@@ -62,7 +75,9 @@ struct WatchdogTrace {
 };
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
-#ifdef RC_G29_LED_SILENCE
+#ifdef G29_RAMP_QUAL
+  return c==0 || c==kRampPlus || c==kRampMinus;
+#elif defined(RC_G29_LED_SILENCE)
   return c==0 || c==kLedControl || c==kLed200 || c==kLed500;
 #elif defined(RC_G29_WD24)
   return c==0 || c==kWdRefresh || c==kWdRefresh500;
