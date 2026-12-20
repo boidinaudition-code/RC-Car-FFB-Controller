@@ -223,6 +223,56 @@ int main() {
   }
   {
     Pulse4::Settings s;
+    assert(Pulse4::parse("center native 24V_OFF",s)==1 && s.valid() && s.enable_only);
+    assert(!s.level && s.ms==60 && !s.overlay && s.spring);
+    for (auto line:{"center native","center native 24V_ON","center native 24V_OFF ",
+                    "center native 24V_OFF 60","mix 1 center native 24V_OFF"})
+      assert(Pulse4::command(line)==9);
+    for (int scenario=0;scenario<5;++scenario) {
+      Fixture f(10,scenario==4?-2:-1);
+      const auto epoch=f.transport.epoch();
+      assert(!f.host.request4(1,epoch,31122,s));
+      qualify(f);
+      assert(!f.host.request4(-1,epoch,31122,s));
+      assert(!f.host.request4(1,epoch,31122,{1,60,true,false,0,true}));
+      assert(!f.host.request4(1,epoch,31122,{0,60,true,false,1,true}));
+      assert(!f.host.request4(1,epoch,31122,{0,150,true,false,0,true}));
+      if (scenario==4) { assert(!f.host.request4(1,epoch,31122,s)); continue; }
+      assert(f.host.request4(1,epoch,31122,s));
+      for (int j=0;j<10;++j) step(f,31122);
+      assert_packet(0x14);
+      assert(packets.size()==8 && !f.host.pulse.configured && !f.host.pulse.config_ack);
+      if (scenario==1) {
+        finish_out(USB_TRANSFER_STATUS_ERROR);
+        assert(!f.host.pulse.play_ack && f.host.ffb_state()==4);
+        f.advance(20); assert_packet(0xf5); continue;
+      }
+      finish_out();
+      if (scenario==2) assert(f.host.ffb_request(0));
+      for (int j=0;j<(scenario==2?1:6);++j) step(f,31122);
+      assert_packet(0xf5);
+      if (scenario==3) {
+        finish_out(USB_TRANSFER_STATUS_ERROR);
+        assert(!f.host.pulse.stop_ack && f.host.ffb_state()==4); continue;
+      }
+      finish_out(); step(f,31122); assert_packet(0x13); finish_out();
+      for (int j=0;j<30;++j) step(f,31122);
+      assert(packets.size()==10 && !f.host.pulse.follow());
+      for (const auto& packet:packets) assert(packet[0]!=0xfe && packet[0]!=0x11);
+      assert(f.host.pulse.complete()==(scenario==0));
+      if (!scenario) {
+        assert(f.host.pulse.stop_ms==60 && f.host.pulse.stop_ack);
+        assert(f.host.request4(0,epoch,31122));
+        for (int j=0;j<4;++j) step(f,30122);
+        for (int j=0;j<4;++j) step(f,32122);
+        for (int j=0;j<52;++j) step(f,31122);
+        assert(f.host.pulse.phase==Pulse4::Ready && !f.host.request4(1,epoch,31122,s));
+        assert(f.host.request4(1,epoch,31122,{2,60,true}));
+      }
+    }
+  }
+  {
+    Pulse4::Settings s;
     assert(Pulse4::parse("center on",s)==1 && s.spring && s.level==1 && s.ms==60);
     assert(Pulse4::parse("mix 1 p+ 5 60",s)==1 && s.overlay==5 && s.spring);
     assert(Pulse4::parse("mix 4 p- 1 150 new",s)==-1 && s.newlg && s.overlay==1);
