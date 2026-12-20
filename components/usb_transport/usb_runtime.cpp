@@ -186,6 +186,10 @@ std::atomic<bool> svc_mode_switch_req{false};
 std::atomic<int> svc_idle_req{-1};
 std::atomic<bool> svc_get_req{false};
 BenchSpring svc_spring{};
+#ifdef G29_FFB_SUPERVISED_V4
+int trial=9,trial_center{};
+unsigned trial_epoch{},trial_time{};
+#endif
 int svc_ffb_request=kFfbBenchNoRequest;
 std::uint32_t svc_ffb_epoch{}, svc_ffb_ms{};
 
@@ -218,6 +222,9 @@ void service_client_task(void*) {
     if (rc::supervised::stop_needed.exchange(false)) svc_ffb_request=0;
 #endif
     if (svc_ffb_request==0) {
+#ifdef G29_FFB_SUPERVISED_V4
+      trial=9;
+#endif
       svc_ffb_request=kFfbBenchNoRequest;
 #ifdef RC_G29_WATCHDOG
       if (!host.wd_trace.cycles && std::strcmp(svc_snapshot.wd_trace.result,"queued")==0)
@@ -266,12 +273,24 @@ void service_client_task(void*) {
     const int idle=svc_idle_req.exchange(-1);
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
     if (svc_get_req.exchange(false)) host.request_get_report();
+#ifdef G29_FFB_SUPERVISED_V4
+    if (trial!=9) {
+      if (now-trial_time>=40 || transport.epoch()!=trial_epoch ||
+          !host.request4(trial,trial_epoch,trial_center)) {
+        if (host.pulse.phase==Pulse4::Ready) host.ffb_request(0);
+      }
+      trial=9;
+    }
+#endif
     UsbRuntimeSnapshot next{};
+#ifdef G29_FFB_SUPERVISED_V4
+    next.pulse=host.pulse;
+#endif
 #ifdef RC_G29_WATCHDOG
     next.wd_trace=host.wd_trace;
 #endif
     next.stop_sequence=host.stop_sequence();
-#ifdef G29_FFB_SUPERVISED_V2
+#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
     next.stop_epoch=host.stop_epoch();
     next.boot_count=host.boot_count();
 #endif
@@ -387,6 +406,18 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
   return copy;
 }
 
+#ifdef G29_FFB_SUPERVISED_V4
+bool UsbRuntimeService::queue4(int sign,unsigned epoch,int center) {
+  if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
+  const bool ok=trial==9 && svc_ffb_request==kFfbBenchNoRequest &&
+    svc_snapshot.usb_epoch==epoch && svc_snapshot.stop_epoch==epoch &&
+    svc_snapshot.pulse.phase==(sign?Pulse4::Ready:Pulse4::Idle) &&
+    !rc::supervised::stop_needed && !rc::supervised::stalled;
+  if (ok) { trial=sign; trial_center=center; trial_epoch=epoch; trial_time=now_ms(); }
+  xSemaphoreGive(svc_mutex);
+  return ok;
+}
+#endif
 bool UsbRuntimeService::request_set_idle(unsigned ms) {
   if (ms>1020 || ms%4 || state()!=UsbHostState::NativeReady) return false;
   int expected=-1;
