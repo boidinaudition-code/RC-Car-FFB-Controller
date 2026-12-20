@@ -137,7 +137,48 @@ static bool suspended=false;
 extern "C" bool rc_led_suspended() { return suspended; }
 #endif
 int main() {
-#ifdef RC_G29_LED_SILENCE
+#ifdef G29_RAMP_QUAL
+  {
+    Fixture f; assert(f.host.ffb_request(kRampPlus));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    event(false);
+    assert(f.host.ffb_state()==4 && !f.host.ffb_request(kRampMinus));
+    assert(std::strcmp(f.host.wd_trace.result,"usb_disconnect")==0);
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kRampMinus));
+    f.advance(1); finish_out(); f.advance(1); finish_out(USB_TRANSFER_STATUS_ERROR);
+    assert(f.host.ffb_state()==4 && !f.host.wd_trace.ramp_ack);
+  }
+  static_assert(ramp_command("ramp_run + 24V_OFF")==kRampPlus);
+  static_assert(ramp_command("ramp_run - 24V_OFF")==kRampMinus);
+  static_assert(ramp_command("ramp_run +")==kFfbBenchNoRequest);
+  for(int cmd:{kRampPlus,kRampMinus}) {
+    Fixture f(UINT32_MAX-60);
+    assert(!f.host.ffb_request(1) && !f.host.ffb_request(kWdShort));
+    assert(f.host.ffb_request(cmd));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1);
+    const Payload expected=cmd==kRampPlus?Payload{17,9,132,128,1,161,0}:Payload{17,9,128,124,0,161,0};
+    assert(packets.back()==expected); finish_out();
+    f.advance(119); assert(!out && f.host.wd_trace.ramp_ack);
+    f.advance(1); assert_packet(0x13); finish_out();
+    f.advance(1); assert_packet(0x0d); finish_out();
+    f.stop_end();
+    assert(f.host.wd_trace.cleanup_ack && !f.host.ffb_request(cmd));
+    assert(std::strcmp(f.host.wd_trace.result,"usb_complete")==0);
+  }
+  {
+    Fixture f; f.report(31122,100); assert(!f.host.ffb_request(kRampPlus));
+    f.report(50000); assert(!f.host.ffb_request(kRampMinus));
+  }
+  {
+    Fixture f; assert(f.host.ffb_request(kRampPlus));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    assert(f.host.ffb_request(0)); f.stop_end(4);
+    assert(!f.host.wd_trace.cleanup_ack);
+  }
+#elif defined(RC_G29_LED_SILENCE)
   for (int cmd:{kLedControl,kLed200,kLed500}) {
     Fixture f; suspended=false;
     assert(!f.host.ffb_request(1) && !f.host.ffb_request(kWdRefresh));
