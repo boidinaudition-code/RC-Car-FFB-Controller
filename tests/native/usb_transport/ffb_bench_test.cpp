@@ -172,6 +172,32 @@ int main() {
   assert(link.fault(true,true,2,0,false));
   assert(link.fault(false,false,2,0,false));
   assert(link.fault(false,false,2,1,false));
+#ifdef G29_FFB_SUPERVISED_V2
+  {
+    using rc::supervised::confirmed;
+    rc::supervised::StopGuard guard;
+    assert(!guard.expired(true,3,1,1,10));
+    assert(!guard.expired(true,3,1,1,509));
+    assert(guard.expired(true,3,1,1,510));
+    assert(!guard.expired(true,3,3,1,511));
+    Fixture f;
+    const auto old=f.transport.epoch();
+    assert(f.host.boot_count()==1 && f.host.stop_epoch()==old);
+    event(false); f.advance(1);
+    finish_input(31122,255,USB_TRANSFER_STATUS_NO_DEVICE);
+    f.advance(1); assert(closed);
+    closed=false; event(true); f.advance(1); finish_control(); f.advance(1);
+    finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); f.advance(1);
+    const auto current=f.transport.epoch();
+    assert(current!=old && !confirmed(current,old,1));
+    for (unsigned j=0;j<7;++j) {
+      assert(!f.host.stop_epoch() && !f.host.stop_sequence() && out);
+      assert(packets.at(7+j)==packets.at(j));
+      finish_out(); f.advance(1);
+    }
+    assert(f.host.boot_count()==2 && confirmed(current,f.host.stop_epoch(),f.host.stop_sequence()));
+  }
+#endif
   for (int i=0;i<5;++i) {
     Fixture failed(10,i);
     assert(!failed.host.stop_sequence() && failed.host.ffb_state()==4);
