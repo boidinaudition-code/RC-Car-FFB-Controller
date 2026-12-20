@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -67,6 +68,59 @@ inline constexpr int wd24_command(std::string_view line) {
 #else
 inline constexpr unsigned kWdObserveMs=1000;
 #endif
+#ifdef G29_RAMP24_V2
+// One actual position per 10 ms bin. Timestamps are host callback times.
+// The first ten slots are a rolling history until the RAMP submission.
+struct RampCapture {
+  struct Point { std::uint16_t ms{}, raw{}; };
+  std::array<Point,42> points{};
+  std::uint64_t valid{};
+  std::uint32_t base{}, start{}, last{}, next{};
+  unsigned before{}, during{}, after{}, gap{};
+  int low{}, high{};
+  bool sent{};
+  void begin(std::uint32_t now) { base=next=now; }
+  void trigger(std::uint32_t now) {
+    sent=true; start=last=now;
+    // Align history to the trigger. Keep the latest actual sample per bin.
+    std::array<Point,10> history{};
+    std::copy_n(points.begin(),10,history.begin());
+    const auto mask=valid;
+    valid=0;
+    for (unsigned i=0;i<10;++i) {
+      if (!(mask&(1ULL<<i))) continue;
+      const unsigned age=(now-base)-history[i].ms;
+      if (age>100 || !age) continue;
+      const unsigned bin=(100-age)/10;
+      const auto bit=1ULL<<bin;
+      if (!(valid&bit)) ++before;
+      else if (points[bin].ms<=age) continue;
+      points[bin]={static_cast<std::uint16_t>(age),history[i].raw};
+      valid|=bit;
+    }
+  }
+  bool active(std::uint32_t now) const { return !sent || now-start<320; }
+  bool due(std::uint32_t now) {
+    const auto late=std::uint32_t(now-next);
+    if (late>=0x80000000u) return false;
+    next+=10*(late/10+1); // skip missed deadlines without a burst
+    return true;
+  }
+  void record(std::uint32_t now, int raw, int origin) {
+    const unsigned t=now-(sent?start:base);
+    if (sent && t>=320) return;
+    const unsigned i=sent?10+t/10:(t/10)%10;
+    const auto bit=1ULL<<i;
+    if (sent && t<120) {
+      if (!(valid&bit)) ++during;
+      gap=std::max(gap,unsigned(now-last)); last=now;
+      low=std::min(low,raw-origin); high=std::max(high,raw-origin);
+    } else if (sent && !(valid&bit)) ++after;
+    valid|=bit;
+    points[i]={static_cast<std::uint16_t>(t),static_cast<std::uint16_t>(raw)};
+  }
+};
+#endif
 struct WatchdogTrace {
   const char* result="idle";
   unsigned cycles{}, epoch{}, elapsed{};
@@ -76,6 +130,9 @@ struct WatchdogTrace {
 #ifdef G29_RAMP_QUAL
   bool negative{}, ramp_ack{}, stop_ack{};
 #ifdef G29_RAMP24
+#ifdef G29_RAMP24_V2
+  RampCapture capture{};
+#endif
   bool checking{}, ready{};
   int origin{}, peak{};
   unsigned samples{}, last_sample{}, max_gap{}, stop_ms{};
