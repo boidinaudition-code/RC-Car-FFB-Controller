@@ -316,3 +316,24 @@ Lire ramp_status et ramp_trace après une seconde. Les 42 cases ms_raw donnent [
 Pilotes consultés pour comparaison
 - https://codebrowser.dev/linux/linux/drivers/hid/hid-lg4ff.c.html — FF_CONSTANT envoyé via le type Classic 0x08.
 - https://github.com/berarma/new-lg4ff/blob/master/hid-lg4ff.c — lg4ff_calculate_ramp et stop_at gérés par l’hôte. Aucun de ces chemins ne valide la rampe autonome 0x09 sur le firmware 6401.
+
+### DEV-07 — Initialisation G29_RAMP24_V2 après passage en C24F
+
+Comparaison des pilotes au 20 décembre 2026. La sélection du mode natif est distincte du démarrage des effets. Les deux pilotes emploient F8 09 05 01 01 00 00 pour la bascule avec détachement. Aucun changement de cette commande sur la station.
+
+| Étape | Linux hid-lg4ff | new-lg4ff | Banc V2 corrigé |
+|---|---|---|---|
+| Ressort par défaut | F5 | F5 | STOP F0 puis F5 |
+| Plage physique G29 | 900° | 900° | F8 81 84 03 00 00 00, sans toucher à la course logique du CYD |
+| Boucle | Pas de réglage dans lg4ff_init | 0D 00 par défaut, 0D 01 en option | 0D 00 au départ puis 0D 01 seulement pour la rampe |
+| Emplacements | 13 pour une consigne constante nulle | F0 constant au neutre 11 00 80 00 00 00 00 puis 23, 43, 83 | F0 arrêté, arrêt explicite F1 à F3 avant réglage de plage |
+| Gain | Pas de commande USB d’activation dans cette initialisation | Deux gains logiciels à 0xffff | Aucun gain USB ajouté |
+| Production de force | FF_CONSTANT via type 08 | Rampe calculée côté hôte et cumulée sur la constante de type 00 | Essai ponctuel du type 09 inchangé |
+
+Ordre émis au démarrage du profil uniquement, avec remplissage à zéro sur sept octets, un transfert à la fois. 13 → F5 → 23 → 43 → 83 → F8 81 84 03 → 0D 00. Aucun Download and Play au démarrage. La désactivation du ressort ne désactive pas les effets personnalisés. La normalisation des emplacements et de la plage est une précaution de reproductibilité, sans preuve qu’elle rende 09 compatible. Aucun changement des paramètres de calibration, du STOP de secours, de l’échantillonnage ou de l’amplitude.
+
+Contrôle initial avec 24 V physiquement débranché. Attendre ramp_status avec stops=1, state=0, errors=0. Le compteur stops compte une séquence complète, pas les sept transferts. Une erreur d’initialisation interdit la préparation. Les arrêts suivants gardent la paire 13 puis F5. Vérifier le test natif g29_ramp24_v2 avant reprise du protocole physique. Un acquittement USB ne qualifie pas le couple.
+
+Références de comparaison, sans reprise de code des pilotes
+- [Linux hid-lg4ff.c](https://github.com/torvalds/linux/blob/1e61db4fe7c354e8414e0ea90424301678ab0d41/drivers/hid/hid-lg4ff.c), lg4ff_init, lg4ff_set_autocenter_default, lg4ff_set_range_g25 et traitement de FF_CONSTANT.
+- [new-lg4ff](https://github.com/berarma/new-lg4ff/blob/2092db19f7b40854e0427a1b2e39eda9f8d0c3cd/hid-lg4ff.c), lg4ff_init, lg4ff_init_slots, lg4ff_update_slot, lg4ff_set_gain et lg4ff_calculate_ramp. F3 est utilisé à la déinitialisation, pas pour activer le moteur.
