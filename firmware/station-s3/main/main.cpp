@@ -2,6 +2,9 @@
 #include "ffb_model/preview.hpp"
 #include "station_core/station_core.hpp"
 #include "usb_runtime.hpp"
+#ifdef G29_FFB_SUPERVISED_V1
+#include "supervision.hpp"
+#endif
 #include "wire/codec.hpp"
 
 #include "driver/gpio.h"
@@ -134,6 +137,16 @@ void console_task(void* arg) {
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
+#ifdef G29_FFB_SUPERVISED_V1
+        if (std::strcmp(line.data(),"sv_status")==0 || std::strcmp(line.data(),"ffb_status")==0 ||
+            std::strcmp(line.data(),"sv_ack")==0) {
+          reply=rc::supervised::console(ctx->usb.snapshot(),now_ms(),std::strcmp(line.data(),"sv_ack")==0);
+          if (ctx->mutex) xSemaphoreGive(ctx->mutex);
+          std::printf("%s\n",reply.c_str());
+          pos=0;
+          continue;
+        }
+#endif
         if (std::strcmp(line.data(),"ffb_prepare")==0) ffb_cmd=kFfbBenchPrepare;
         else if (std::strcmp(line.data(),"ffb_stop")==0) ffb_cmd=0;
         else if (std::strcmp(line.data(),"ffb_center +")==0) ffb_cmd=kFfbBenchCenterPositive;
@@ -332,6 +345,9 @@ extern "C" void app_main() {
     ctx.storage_ok=false;
     ESP_LOGE(kTag,"Station storage unavailable");
   }
+#ifdef G29_FFB_SUPERVISED_V1
+  rc::supervised::start(ctx.storage_ok);
+#endif
   xTaskCreate(console_task, "station_console",
 #ifdef G29_RAMP24_V2
               10240,
@@ -355,6 +371,9 @@ extern "C" void app_main() {
 
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
+#ifdef G29_FFB_SUPERVISED_V1
+    rc::supervised::observe(usb_snap,ms);
+#endif
     if (ctx.app.take_calibration_stop()) ctx.usb.request_ffb_bench(0);
     if (!worker) ctx.app.save_failed();
     // Actual HID observations at rest, only during passive calibration.
@@ -365,7 +384,10 @@ extern "C" void app_main() {
     }
 
     if (epoch && elapsed_ms(ms,last_hello)<1000 && ctx.app.should_emit_snapshot(ms)) {
-      const auto snap = ctx.app.build_snapshot(ms);
+      auto snap = ctx.app.build_snapshot(ms);
+#ifdef G29_FFB_SUPERVISED_V1
+      if (rc::supervised::latched() && snap.reason!=Reason::Usb) snap.reason=Reason::FfbLocked;
+#endif
       const UartFrame frame{{UartType::Snapshot, boot, epoch, seq}, snap};
       const auto enc = codec.encode_uart(frame, Direction::StationToCyd, {tx_buf.data(), tx_buf.size()});
       if (enc.value.has_value()) {
@@ -417,6 +439,9 @@ extern "C" void app_main() {
       if (ctx.mutex) xSemaphoreGive(ctx.mutex);
     }
 
+#ifdef G29_FFB_SUPERVISED_V1
+    ++rc::supervised::station_cycles;
+#endif
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
