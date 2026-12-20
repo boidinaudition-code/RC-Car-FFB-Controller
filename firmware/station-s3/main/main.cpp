@@ -138,6 +138,16 @@ void console_task(void* arg) {
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
 #ifdef G29_FFB_SUPERVISED_V1
+#ifdef G29_FFB_SUPERVISED_V2
+        if (std::strncmp(line.data(),"sv_run ",7)==0) {
+          reply=rc::supervised::run(ctx->usb.snapshot(),now_ms(),line.data()+7);
+          xSemaphoreGive(ctx->mutex);
+          std::printf("%s\n",reply.c_str());
+          std::fflush(stdout);
+          pos=0;
+          continue;
+        }
+#endif
         if (std::strcmp(line.data(),"sv_status")==0 || std::strcmp(line.data(),"ffb_status")==0 ||
             std::strcmp(line.data(),"sv_ack")==0) {
           reply=rc::supervised::console(ctx->usb.snapshot(),now_ms(),std::strcmp(line.data(),"sv_ack")==0);
@@ -366,6 +376,10 @@ extern "C" void app_main() {
            kTxGpio, kRxGpio, kUartBaud);
 
   while (true) {
+#ifdef G29_FFB_SUPERVISED_V2
+    rc::supervised::checkpoint(rc::supervised::Target::Station);
+    rc::supervised::checkpoint(rc::supervised::Target::Irq);
+#endif
     const auto usb_snap = ctx.usb.snapshot_and_drain();
     const std::uint32_t ms = now_ms();
 
