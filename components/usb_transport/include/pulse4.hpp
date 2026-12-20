@@ -12,18 +12,61 @@ struct Pulse4 {
   unsigned check_start{}, last_check{}, stable_start{}, hits{}, stable_count{};
   int raw{}, anchor{};
   bool verified{};
-  static int command(std::string_view line) {
+  struct Settings {
+    unsigned level=1, ms=60;
+    bool spring=false;
+    bool valid() const { return level>=1 && level<=(spring?5u:6u) && ms>=30 && ms<=150 && ms%10==0; }
+  };
+  Settings settings{};
+  unsigned seq{}, series{}, stable_since{};
+  bool configured{}, config_ack{};
+  static bool preview(std::string_view input,unsigned& pct) {
+    constexpr std::string_view prefix="center_preview ";
+    if (input.substr(0,prefix.size())!=prefix) return false;
+    input.remove_prefix(prefix.size());
+    if (input.empty() || input.size()>2 || input.front()=='0') return false;
+    pct=0;
+    for (char c:input) {
+      if (c<'0' || c>'9') return false;
+      pct=pct*10+unsigned(c-'0');
+    }
+    return pct<=15;
+  }
+  static unsigned slope(unsigned pct) { return 6*(65535*pct/100)/43690; }
+  static unsigned gain(unsigned pct) { return 128*(65535*pct/100)/43690; }
+  static int parse(std::string_view line, Settings& out) {
+    out=Settings{};
     if (line=="pulse_prepare") return 0;
-    if (line=="p+" || line=="pulse_run + MOTOR_CONFIRM") return 1;
-    if (line=="p-" || line=="pulse_run - MOTOR_CONFIRM") return -1;
-    return 9;
+    if (line=="pulse_run + MOTOR_CONFIRM") return 1;
+    if (line=="pulse_run - MOTOR_CONFIRM") return -1;
+    if (line.substr(0,7)=="center ") {
+      line.remove_prefix(4); // same offsets as p+ N MS
+      out.spring=true;
+    }
+    if (!out.spring && (line.size()<2 || line[0]!='p' || (line[1]!='+' && line[1]!='-'))) return 9;
+    const int direction=out.spring || line[1]=='+'?1:-1;
+    if (line.size()==2) return out.spring?9:direction;
+    if ((line.size()!=7 && line.size()!=8) || line[2]!=' ' || line[4]!=' ' ||
+        line[3]<'1' || line[3]>'6' || line[5]=='0') return 9;
+    unsigned ms=0;
+    for (char c:line.substr(5)) {
+      if (c<'0' || c>'9') return 9;
+      ms=ms*10+unsigned(c-'0');
+    }
+    out={unsigned(line[3]-'0'),ms,out.spring};
+    return out.valid()?direction:9;
+  }
+  static int command(std::string_view line) { Settings s; return parse(line,s); }
+  bool complete() const {
+    return phase==Done && played && play_ack && stop_ack && !cancelled;
   }
   bool can_prepare() const {
-    return (phase==Idle || phase==Abort) && !sign && !played && !play_ack;
+    return complete() || ((phase==Idle || phase==Abort) && !sign && !played && !play_ack);
   }
+  bool follow() const { return complete() && verified && series<3; }
   bool can_queue(int direction) const {
     return direction==0 ? can_prepare() :
-        (direction==1 || direction==-1) && phase==Ready && verified && !played && !sign;
+        (direction==1 || direction==-1) && ((phase==Ready && verified && !played && !sign) || follow());
   }
   static constexpr unsigned step_ms=5000;
   const char* cause=nullptr;
@@ -45,7 +88,8 @@ struct Pulse4 {
   }
   unsigned remaining(unsigned now) const {
     const unsigned age=now-prepared;
-    return phase==Ready && proof(now) && age<5000 ? 5000-age : 0;
+    const bool subsequent=follow() && now-stable_since>=500 && now-stable_since<5000;
+    return ((phase==Ready && proof(now)) || subsequent) && age<5000 ? 5000-age : 0;
   }
   bool check_sample(unsigned now,int value) {
     const unsigned dt=now-last_check;
