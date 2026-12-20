@@ -299,8 +299,10 @@ static const std::uint8_t* constant4(const Pulse4& p) {
     {254,13,0,0,1},{254,13,0,0,3},{254,13,0,0,5},{254,13,0,0,7},{254,13,0,0,9}};
   static constexpr std::uint8_t enable[7]={0x14};
   if (!p.settings.valid() || (p.sign!=1 && p.sign!=-1)) return nullptr;
-  if (p.settings.spring) return p.config_ack?enable:springs[p.settings.level-1];
-  const unsigned index=p.sign>0?5+p.settings.level:6-p.settings.level;
+  if (p.settings.spring && !(p.settings.overlay && p.play_ack))
+    return p.config_ack?enable:springs[p.settings.level-1];
+  const unsigned level=p.settings.overlay?p.settings.overlay:p.settings.level;
+  const unsigned index=p.sign>0?5+level:6-level;
   return p.settings.newlg?single[index]:data[index];
 }
 bool IdfHost::safe4() const {
@@ -403,7 +405,7 @@ void IdfHost::tick4() {
     }
     if (stop_sequence_!=pulse.baseline && !ffb_stop_pending_) {
       pulse.stop_ack=true; pulse.ack_ms=now_-pulse.sent;
-      pulse.phase=pulse.cancelled || !pulse.play_ack || pulse.ack_ms>pulse.settings.ms+40 ? Pulse4::Abort : Pulse4::After;
+      pulse.phase=pulse.cancelled || !pulse.play_ack || (pulse.settings.overlay && !pulse.overlay_ack) || pulse.ack_ms>pulse.settings.ms+40 ? Pulse4::Abort : Pulse4::After;
     }
     return;
   }
@@ -435,6 +437,15 @@ void IdfHost::tick4() {
     pulse.played=true;
     ffb_state_=3; ffb_started_=now_;
   }
+  // One overlay only, after spring activation. Never extend the original deadline.
+  if (pulse.phase==Pulse4::Playing && pulse.settings.overlay && !pulse.overlay_sent) {
+    if (now_-pulse.sent>=30) { pulse.cause="enable_timeout"; ffb_stop(false); return; }
+    if (!pulse.play_ack) return;
+    if (!pulse.can_overlay(now_) || ffb_pending_) { ffb_stop(false); return; }
+    if (!constant4(pulse) || !ffb_submit(constant4(pulse))) { ffb_fault(); return; }
+    pulse.overlay_sent=true;
+    pulse.overlay_delay=now_-pulse.sent;
+  }
   if (pulse.phase==Pulse4::Playing && now_-pulse.sent>=pulse.settings.ms) {
     pulse.phase=Pulse4::Stopping;
     pulse.stop_ms=now_-pulse.sent;
@@ -459,9 +470,12 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
   if (!stop_sequence) {
-    if (pulse.phase!=Pulse4::Before || !pulse.proof(now_) || pulse.played || pulse.pre<7 ||
+    const bool starting=pulse.phase==Pulse4::Before && pulse.proof(now_) && !pulse.played && !ffb_state_;
+    const bool adding=pulse.can_overlay(now_) && ffb_state_==3 && !native_live &&
+        pulse.baseline==stop_sequence_ && pulse.epoch==transfer_epoch_;
+    if ((!starting && !adding) || pulse.pre<7 ||
         (pulse.sign!=1 && pulse.sign!=-1) || !pulse.settings.valid() || payload!=constant4(pulse) ||
-        !safe4() || ffb_state_ || ffb_stop_pending_) return false;
+        !safe4() || ffb_stop_pending_) return false;
   } else
 #endif
   // Last-line allowlist, independent of the console, queue and task watchdog.
@@ -1038,6 +1052,15 @@ void IdfHost::completed(usb_transfer_t* t) {
         if (h.pulse.phase!=Pulse4::Before || h.pulse.epoch!=h.transport_.epoch() ||
             !constant4(h.pulse) || std::memcmp(t->data_buffer,constant4(h.pulse),7)) h.ffb_fault();
         else h.pulse.config_ack=true;
+        return;
+      }
+      if (h.pulse.overlay_sent) {
+        if (!h.pulse.play_ack || h.pulse.overlay_ack || h.pulse.epoch!=h.transport_.epoch() ||
+            !constant4(h.pulse) || std::memcmp(t->data_buffer,constant4(h.pulse),7)) h.ffb_fault();
+        else {
+          std::memcpy(h.pulse.overlay_bytes,t->data_buffer,7);
+          h.pulse.overlay_ack=true;
+        }
         return;
       }
       if (!h.pulse.played || h.pulse.epoch!=h.transport_.epoch() ||
