@@ -9,6 +9,9 @@
 #include <cstdio>
 #ifdef G29_FFB_SUPERVISED_V2
 #include "esp_attr.h"
+#if defined(G29_FFB_SUPERVISED_V3) && CONFIG_SPIRAM_MEMTEST
+#error "V3 requires a fresh sdkconfig without PSRAM boot memtest"
+#endif
 #include <cstring>
 #endif
 
@@ -46,7 +49,7 @@ bool fresh(const UsbRuntimeSnapshot& u,std::uint32_t now) {
   return u.last_report_valid && u.last_report_bytes.size()==12 && now-u.last_report_ms<200;
 }
 #ifdef G29_FFB_SUPERVISED_V2
-constexpr const char* names[]={"none","model","usb","station","monitor","irq"};
+constexpr const char* names[]={"none","model","usb","station","monitor","irq","rtc"};
 struct Trace { unsigned magic,kind,start,delay; };
 RTC_NOINIT_ATTR volatile Trace retained;
 Trace previous{};
@@ -59,6 +62,7 @@ void inject(Target t) {
   retained.delay=0;
   retained.magic=magic;
   began.store(now);
+  if (t==Target::Rtc) return;
   if (t==Target::Irq) {
     portDISABLE_INTERRUPTS();
     for (;;) asm volatile("nop");
@@ -111,8 +115,18 @@ void monitor(void*) {
     }
     if (!stalled && progress.advance(usb_cycles.load(),station_cycles.load(),model_cycles.load(),now)) {
       ESP_ERROR_CHECK(esp_task_wdt_reset_user(user));
-      station_rtc_feed();
-      ++feeds;
+#ifdef G29_FFB_SUPERVISED_V3
+      if (requested.load()==Target::Rtc) {
+        if (!began.load()) {
+          station_rtc_feed();
+          inject(Target::Rtc);
+        }
+      } else
+#endif
+      {
+        station_rtc_feed();
+        ++feeds;
+      }
     }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
@@ -120,7 +134,7 @@ void monitor(void*) {
 }
 void start(bool storage) {
 #ifdef G29_FFB_SUPERVISED_V2
-  if (esp_reset_reason()!=ESP_RST_POWERON && retained.magic==magic && retained.kind<=5)
+  if (esp_reset_reason()!=ESP_RST_POWERON && retained.magic==magic && retained.kind<=6)
     previous={magic,retained.kind,retained.start,retained.delay};
   retained.magic=0;
   inject_hook=inject;
@@ -161,8 +175,23 @@ void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
 }
 #ifdef G29_FFB_SUPERVISED_V2
 std::string run(const UsbRuntimeSnapshot& u,std::uint32_t now,const char* args) {
-  const char* commands[]={"","model 24V_OFF","usb 24V_OFF","station 24V_OFF","monitor 24V_OFF","irq 24V_OFF"};
-  for (unsigned j=1;j<=5;++j) {
+#ifdef G29_FFB_SUPERVISED_V3
+  const bool on=!std::strcmp(args,"led 24V_OFF");
+  if (on || !std::strcmp(args,"off 24V_OFF")) {
+    if (!ready(u,now) || latched() || !available || !link.seen || link.epoch!=u.usb_epoch ||
+        led_request.load() || led_result.load()==4) return R"({"queued":false})";
+    led_epoch=u.usb_epoch;
+    led_result=4;
+    led_request=on?1:2;
+    return R"({"led_queued":true,"output_enabled":false})";
+  }
+  if (led_request.load() || led_result.load()==4) return R"({"queued":false})";
+  constexpr unsigned limit=6;
+#else
+  constexpr unsigned limit=5;
+#endif
+  const char* commands[]={"","model 24V_OFF","usb 24V_OFF","station 24V_OFF","monitor 24V_OFF","irq 24V_OFF","rtc 24V_OFF"};
+  for (unsigned j=1;j<=limit;++j) {
     if (std::strcmp(args,commands[j]) || !ready(u,now) || latched() || !available ||
         !link.seen || link.epoch!=u.usb_epoch) continue;
     save(Reboot);
@@ -186,9 +215,17 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
     return fault==Clear?R"({"ack":true,"output_enabled":false})":R"({"ack":false,"output_enabled":false})";
   }
   static constexpr const char* labels[]={"none","reset","usb","storage","deadline"};
-  char msg[640];
+  char msg[768];
 #ifdef G29_FFB_SUPERVISED_V2
-  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V2","output_enabled":false,"locked":true,"fault":"%s","reset":%u,"healthy":%u,"epoch":%u,"stop_epoch":%u,"boot_stops":%u,"stop_ok":%u,"previous":"%s","inject_ms":%u,"detect_ms":%u,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+#ifdef G29_FFB_SUPERVISED_V3
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V3","led":%u,)"
+#else
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V2",)"
+#endif
+      R"("output_enabled":false,"locked":true,"fault":"%s","reset":%u,"healthy":%u,"epoch":%u,"stop_epoch":%u,"boot_stops":%u,"stop_ok":%u,"previous":"%s","inject_ms":%u,"detect_ms":%u,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+#ifdef G29_FFB_SUPERVISED_V3
+      native(u) && u.usb_epoch==led_epoch.load()?led_result.load():0u,
+#endif
       labels[stalled?Deadline:fault],unsigned(esp_reset_reason()),unsigned(ok),
       unsigned(u.usb_epoch),u.stop_epoch,u.boot_count,
       unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence)),
