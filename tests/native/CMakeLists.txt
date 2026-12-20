@@ -200,3 +200,9 @@ target_include_directories(g29_supervised_v3_test PRIVATE usb_transport/fakes ${
 target_compile_definitions(g29_supervised_v3_test PRIVATE RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V2=1 G29_FFB_SUPERVISED_V3=1)
 target_compile_options(g29_supervised_v3_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME g29_supervised_v3 COMMAND g29_supervised_v3_test)
+add_executable(g29_supervised_v4_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_supervised_v4_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_supervised_v4_test PRIVATE RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V4=1)
+target_compile_options(g29_supervised_v4_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_supervised_v4 COMMAND g29_supervised_v4_test)
