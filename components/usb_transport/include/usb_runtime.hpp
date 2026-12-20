@@ -61,6 +61,7 @@ struct UsbRuntimeSnapshot {
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
   Pulse4 pulse;
+  bool native_wait{},native_live{},native_init{};
   unsigned prepare_rejects{};
   const char* prepare_reason="none";
 #endif
@@ -84,6 +85,7 @@ public:
   bool request_set_idle(unsigned ms);
   bool request_get_report();
 #ifdef G29_FFB_SUPERVISED_V4
+  bool arm_native();
   bool queue4(int,unsigned,int,Pulse4::Settings);
 #endif
   bool request_ffb_bench(int command, BenchSpring spring={});
