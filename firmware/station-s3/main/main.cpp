@@ -140,8 +140,8 @@ void console_task(void* arg) {
 #ifdef G29_FFB_SUPERVISED_V4
         if (!std::strncmp(line.data(),"pulse_",6)) {
           const int sign=!std::strcmp(line.data(),"pulse_prepare")?0:
-            !std::strcmp(line.data(),"pulse_run + CONFIRM")?1:
-            !std::strcmp(line.data(),"pulse_run - CONFIRM")?-1:9;
+            !std::strcmp(line.data(),"pulse_run + MOTOR_CONFIRM")?1:
+            !std::strcmp(line.data(),"pulse_run - MOTOR_CONFIRM")?-1:9;
           const auto u=ctx->usb.snapshot();
           const auto spring=ctx->app.spring();
           const bool accepted=sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
@@ -399,7 +399,7 @@ extern "C" void app_main() {
   std::array<std::uint8_t, 128> rx_buf{};
 
 #ifdef G29_FFB_SUPERVISED_V4
-  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4 single pulse bench");
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_1 single pulse bench");
 #elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
 #else
@@ -428,6 +428,15 @@ extern "C" void app_main() {
 #ifdef G29_FFB_SUPERVISED_V1
     rc::supervised::observe(usb_snap,ms);
 #ifdef G29_FFB_SUPERVISED_V4
+    static auto last_phase=Pulse4::Idle;
+    if (last_phase!=usb_snap.pulse.phase) {
+      last_phase=usb_snap.pulse.phase;
+      // Do not block the station on console I/O during the pulse.
+      if (last_phase==Pulse4::Left || last_phase==Pulse4::Right || last_phase==Pulse4::Center ||
+          last_phase==Pulse4::Ready || last_phase==Pulse4::Done || last_phase==Pulse4::Abort)
+        std::printf("{\"phase\":\"%s\",\"center_raw\":%d,\"remaining_ms\":%u}\n",
+                    usb_snap.pulse.name(),usb_snap.pulse.center,usb_snap.pulse.remaining(ms));
+    }
     if (usb_snap.pulse.active() && (!ctx.app.cyd_ok(ms) || ctx.app.ui_mode()!=0 || !ctx.storage_ok || ctx.writing ||
         ctx.app.params().is_dirty() || ctx.app.waiting_stop() || !ctx.app.qualification().steering_qualified))
       ctx.usb.request_ffb_bench(0);
