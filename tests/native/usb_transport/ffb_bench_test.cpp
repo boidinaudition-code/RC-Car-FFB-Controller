@@ -201,7 +201,7 @@ int main() {
     Pulse4 p;
     p.phase=Pulse4::Ready; p.verified=true; p.prepared=UINT32_MAX-2999;
     assert(p.proof(2999) && !p.proof(3000));
-    assert(p.remaining(2699)==1 && !p.remaining(2700));
+    assert(p.remaining(1999)==1 && !p.remaining(2000));
     Pulse4 q;
     q.phase=Pulse4::Center; q.center=q.anchor=32744;
     q.stable_count=30; q.last_check=500;
@@ -217,6 +217,19 @@ int main() {
     for (int j=0;j<90;++j) step(f,32744);
     assert(!f.host.request4(-1,f.transport.epoch(),32744));
     assert(!f.host.pulse.verified && packets.size()==7);
+  }
+  {
+    Pulse4 p;
+    p.phase=Pulse4::Left; p.center=32672;
+    for (unsigned t=10;t<=4500;t+=10) assert(p.check_sample(t,p.center));
+    for (unsigned t=4510;t<=4530;t+=10) assert(p.check_sample(t,p.center-1000));
+    assert(p.phase==Pulse4::Right && p.step_remaining(4530)==5000);
+    for (unsigned t=4540;t<=9000;t+=10) assert(p.check_sample(t,p.center));
+    for (unsigned t=9010;t<=9030;t+=10) assert(p.check_sample(t,p.center+1000));
+    assert(p.phase==Pulse4::Center && p.step_remaining(9030)==5000);
+    for (unsigned t=9040;t<14030;t+=10) assert(p.check_sample(t,p.center+300));
+    assert(!p.check_sample(14030,p.center) && !std::strcmp(p.reason(),"step_timeout"));
+    assert(!p.verified);
   }
   // After PLAY, every abort must preempt the timer and cannot replay.
   for (int reason=0;reason<5;++reason) {
