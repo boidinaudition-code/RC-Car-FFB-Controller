@@ -14,7 +14,7 @@ jobs:
         include:
           - firmware: g29-wdt-s3
             target: esp32s3
-          - firmware: station-supervised-v4
+          - firmware: station-supervised-v4-1
             project: station-s3
             target: esp32s3
           - firmware: station-supervised-v3
@@ -66,7 +66,7 @@ jobs:
           . /opt/esp/idf/export.sh
           out="$GITHUB_WORKSPACE/build/${{ matrix.firmware }}"
           args=()
-          if [[ "${{ matrix.firmware }}" == "station-supervised-v4" ]]; then args+=(-D G29_FFB_SUPERVISED_V4=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-supervised-v4-1" ]]; then args+=(-D G29_FFB_SUPERVISED_V4_1=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-supervised-v3" ]]; then args+=(-D G29_FFB_SUPERVISED_V3=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-supervised-v2" ]]; then args+=(-D G29_FFB_SUPERVISED_V2=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-supervised" ]]; then args+=(-D G29_FFB_SUPERVISED_V1=ON); fi
