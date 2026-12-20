@@ -141,7 +141,26 @@ void console_task(void* arg) {
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
 #ifdef G29_FFB_SUPERVISED_V4
-        const int sign=Pulse4::command(line.data());
+        unsigned pct=0;
+        if (Pulse4::preview(line.data(),pct)) {
+          xSemaphoreGive(ctx->mutex);
+          std::printf(R"({"sent":false,"pct":%u,"config":"FE0D%02X%02X%02X0000","enable":"14000000000000"})" "\n",
+                      pct,Pulse4::slope(pct),Pulse4::slope(pct),Pulse4::gain(pct));
+          pos=0; continue;
+        }
+        if (!std::strcmp(line.data(),"center off")) std::strcpy(line.data(),"ffb_stop");
+        Pulse4::Settings settings{};
+        const int sign=Pulse4::parse(line.data(),settings);
+        if (sign==9 && !std::strncmp(line.data(),"center ",7)) {
+          xSemaphoreGive(ctx->mutex);
+          std::puts(R"({"queued":false,"syntax":"center 1..5 30..150 ms step 10"})");
+          pos=0; continue;
+        }
+        if (sign==9 && (std::strncmp(line.data(),"p+",2)==0 || std::strncmp(line.data(),"p-",2)==0)) {
+          xSemaphoreGive(ctx->mutex);
+          std::puts(R"({"queued":false,"syntax":"p+ 1..6 30..150 ms step 10"})");
+          pos=0; continue;
+        }
         if (sign!=9 || !std::strncmp(line.data(),"pulse_",6)) {
           const auto u=ctx->usb.snapshot();
           const auto spring=ctx->app.spring();
@@ -153,8 +172,8 @@ void console_task(void* arg) {
           const bool accepted=typed_after_ready && !off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
             !ctx->app.params().is_dirty() && ctx->app.ui_mode()==0 && ctx->app.cyd_ok(now_ms()) && spring.valid() && ctx->app.params().calibration().valid() &&
             ctx->app.qualification().steering_qualified &&
-            rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center);
-          if (!accepted && u.pulse.active()) ctx->usb.request_ffb_bench(0);
+            rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center,settings);
+          if (!accepted && (u.pulse.checking() || u.pulse.phase==Pulse4::Ready)) ctx->usb.request_ffb_bench(0);
           xSemaphoreGive(ctx->mutex);
           if (off_center)
             std::printf(R"({"queued":false,"reason":"off_center","steer_raw":%d,"center_raw":%d,"delta_raw":%d,"move":"%s"})" "\n",
@@ -413,7 +432,7 @@ extern "C" void app_main() {
   std::array<std::uint8_t, 128> rx_buf{};
 
 #ifdef G29_FFB_SUPERVISED_V4
-  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_1 single pulse bench");
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_2 bench");
 #elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
 #else
@@ -447,13 +466,21 @@ extern "C" void app_main() {
       last_rejects=usb_snap.prepare_rejects;
       std::printf(R"({"prepare":false,"reason":"%s"})" "\n",usb_snap.prepare_reason);
     }
+    static bool repeat=false;
+    const bool again=usb_snap.pulse.follow() && usb_snap.pulse.remaining(ms)>0 && !rc::supervised::latched();
+    if (again && !repeat) std::printf("NEXT %u ms | p+ ou p- [niveau duree_ms]\n",usb_snap.pulse.remaining(ms));
+    if (!again && repeat && usb_snap.pulse.phase==Pulse4::Done) std::puts("Fin de fenetre | pulse_prepare");
+    repeat=again;
     static auto last_phase=Pulse4::Idle;
     static unsigned hint_ms=0;
     const auto& trial_status=usb_snap.pulse;
     if (last_phase!=trial_status.phase || (trial_status.checking() && ms-hint_ms>=1000)) {
       hint_ms=ms;
       last_phase=usb_snap.pulse.phase;
-      if (last_phase==Pulse4::Ready) std::puts("READY 5 s | p+ ou p- puis Entree | ffb_stop pour annuler");
+      if (last_phase==Pulse4::Done || (last_phase==Pulse4::Abort && trial_status.played))
+        std::printf(R"({"trial_id":%u,"min_delta_raw":%d,"max_delta_raw":%d,"stop_ack":%u,"stop_ack_ms":%u})" "\n",
+            trial_status.seq,trial_status.low,trial_status.high,unsigned(trial_status.stop_ack),trial_status.ack_ms);
+      if (last_phase==Pulse4::Ready) std::puts("READY 5 s | p+ / p- / center niveau ms | ffb_stop pour annuler");
       if (last_phase==Pulse4::Abort && trial_status.can_prepare())
         std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
       // Do not block the station on console I/O during the pulse.
@@ -464,7 +491,7 @@ extern "C" void app_main() {
                     trial_status.checking()?trial_status.step_remaining(ms):trial_status.remaining(ms),
                     trial_status.reason());
     }
-    if (usb_snap.pulse.active() && (!ctx.app.cyd_ok(ms) || ctx.app.ui_mode()!=0 || !ctx.storage_ok || ctx.writing ||
+    if ((usb_snap.pulse.active() || usb_snap.pulse.follow()) && (!ctx.app.cyd_ok(ms) || ctx.app.ui_mode()!=0 || !ctx.storage_ok || ctx.writing ||
         ctx.app.params().is_dirty() || ctx.app.waiting_stop() || !ctx.app.qualification().steering_qualified))
       ctx.usb.request_ffb_bench(0);
 #endif
