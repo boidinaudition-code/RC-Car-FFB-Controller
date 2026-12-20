@@ -146,10 +146,19 @@ void console_task(void* arg) {
             ffb_cmd=(neg?-1:1)*(*p-'0');
         }
 #ifdef RC_G29_WATCHDOG
+#ifdef G29_RAMP_QUAL
+        if (std::strcmp(line.data(),"ramp_status")==0 || std::strcmp(line.data(),"ffb_status")==0) {
+#else
         if (std::strcmp(line.data(),"wd_status")==0) {
+#endif
           const auto usb=ctx->usb.snapshot();
           const auto& w=usb.wd_trace;
-#ifdef RC_G29_LED_SILENCE
+#ifdef G29_RAMP_QUAL
+          char msg[320];
+          std::snprintf(msg,sizeof(msg),R"({"profile":"G29_RAMP_QUAL","result":"%s","fixed_ack":%u,"ramp_ack":%u,"elapsed_ms":%u,"stop_ack":%u,"cleanup_ack":%u,"state":%u,"stops":%u,"errors":%u})",
+              w.result,unsigned(w.fixed_ack),unsigned(w.ramp_ack),w.elapsed,unsigned(w.stop_ack),
+              unsigned(w.cleanup_ack),unsigned(usb.ffb_state),unsigned(usb.stop_sequence),unsigned(usb.ffb_errors));
+#elif defined(RC_G29_LED_SILENCE)
           char msg[320];
           std::snprintf(msg,sizeof(msg),R"({"profile":"led_sof","result":"%s","target_ms":%u,"fixed_ack":%u,"led_ack":%u,"timer_ack":%u,"suspended":%u,"elapsed_ms":%u,"used":%u,"stops":%u})",
               w.result,w.cycles*2u,unsigned(w.fixed_ack),unsigned(w.led_ack),unsigned(w.watchdog_ack),
@@ -167,7 +176,13 @@ void console_task(void* arg) {
               unsigned(w.cleanup_ack),w.epoch,unsigned(usb.usb_epoch),usb.ffb_state,usb.stop_sequence,w.stop_acks,w.max_gap_ms);
 #endif
           reply=msg;
-#ifdef RC_G29_LED_SILENCE
+#ifdef G29_RAMP_QUAL
+        } else if (ramp_command(line.data())!=kFfbBenchNoRequest) {
+          const auto usb=ctx->usb.snapshot();
+          const bool ok=!usb.wd_trace.cycles && usb.stop_sequence && !usb.ffb_state &&
+              !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
+              ctx->usb.request_ffb_bench(ramp_command(line.data()));
+#elif defined(RC_G29_LED_SILENCE)
         } else if (led_command(line.data())!=kFfbBenchNoRequest) {
           const auto usb=ctx->usb.snapshot();
           const bool ok=!usb.wd_trace.used && usb.stop_sequence && !usb.ffb_state &&
