@@ -8,6 +8,25 @@ inline std::atomic<bool> stop_needed{}, stalled{};
 
 // The supervisor consumes a complete set of independent heartbeats.
 // Never use a mutex shared with the USB client on this path.
+#ifdef G29_FFB_SUPERVISED_V2
+enum class Target : unsigned { None, Model, Usb, Station, Monitor, Irq };
+inline bool confirmed(unsigned epoch,unsigned ack,unsigned count) {
+  return epoch && epoch==ack && count;
+}
+inline std::atomic<Target> requested{Target::None};
+struct StopGuard {
+  unsigned epoch{}, since{};
+  bool expired(bool active,unsigned current,unsigned ack,unsigned count,unsigned now) {
+    if (!active || confirmed(current,ack,count)) { epoch=0; return false; }
+    if (!epoch || epoch!=current) { epoch=current; since=now; }
+    return now-since>=500;
+  }
+};
+inline void (*inject_hook)(Target)=nullptr;
+inline void checkpoint(Target t) {
+  if (requested.load()==t) inject_hook(t);
+}
+#endif
 struct Progress {
   unsigned usb{},station{},model{};
   std::uint32_t last{};
