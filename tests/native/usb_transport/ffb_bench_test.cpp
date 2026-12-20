@@ -191,7 +191,7 @@ int main() {
     } else {
       qualify(f);
       if (scenario==5) step(f,31422);
-      if (scenario==6) for (int j=0;j<601;++j) step(f,31122);
+      if (scenario==6) for (int j=0;j<3001;++j) step(f,31122);
       if (scenario==7) f.advance(30);
     }
     assert(!f.host.request4(1,epoch,31122) && !f.host.pulse.played);
@@ -200,8 +200,8 @@ int main() {
   {
     Pulse4 p;
     p.phase=Pulse4::Ready; p.verified=true; p.prepared=UINT32_MAX-2999;
-    assert(p.proof(2999) && !p.proof(3000));
-    assert(p.remaining(1999)==1 && !p.remaining(2000));
+    assert(p.proof(27999) && !p.proof(28000));
+    assert(p.remaining(26999)==1 && !p.remaining(27000));
     Pulse4 q;
     q.phase=Pulse4::Center; q.center=q.anchor=32744;
     q.stable_count=30; q.last_check=500;
@@ -238,7 +238,7 @@ int main() {
     Fixture f;
     const auto epoch=f.transport.epoch();
     qualify(f);
-    for (int j=0;j<501 && f.host.pulse.active();++j) step(f,31122);
+    for (int j=0;j<3001 && f.host.pulse.active();++j) step(f,31122);
     assert(f.host.pulse.phase==Pulse4::Abort && f.host.pulse.can_prepare());
     assert(!f.host.request4(0,epoch,31122)); // STOP pending
     assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
@@ -262,6 +262,7 @@ int main() {
     const auto epoch=f.transport.epoch();
     const auto start=f.host.pulse.prepared;
     for (int n=0;n<3;++n) {
+      if (n<2) for (int j=0;j<1100;++j) step(f,31122);
       unsigned ms=n==0?30:n==1?150:100;
       int sign=n==1?-1:1;
       assert(f.host.request4(sign,epoch,31122,{n==1?6u:2u,ms,n==2}));
