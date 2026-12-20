@@ -56,7 +56,7 @@ struct UsbRuntimeSnapshot {
 #ifdef RC_G29_WATCHDOG
   WatchdogTrace wd_trace{};
 #endif
-  unsigned stop_sequence{};
+  unsigned stop_sequence{}, stop_epoch{}, boot_count{};
   unsigned ffb_state{}, ffb_completed{}, ffb_errors{};
   bool hid_batch_valid{};
   std::vector<Transport::HidEvent> hid_batch{};
