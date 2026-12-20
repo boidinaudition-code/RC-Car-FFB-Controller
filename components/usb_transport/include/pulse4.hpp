@@ -16,8 +16,10 @@ struct Pulse4 {
     unsigned level=1, ms=60;
     bool spring=false, newlg=false;
     unsigned overlay=0; // constant level on top of a configured spring
-    const char* method() const { return spring && !overlay?"center":newlg?"new-lg4ff":"linux"; }
+    bool enable_only=false; // 0x14 with unknown stored gain, motor supply disconnected
+    const char* method() const { return enable_only?"enable_only":spring && !overlay?"center":newlg?"new-lg4ff":"linux"; }
     bool valid() const {
+      if (enable_only) return spring && !level && ms==60 && !newlg && !overlay;
       if (!level || level>(spring?5u:6u) || ms<30 || ms>150 || ms%10) return false;
       if (!overlay) return !(spring && newlg);
       // Conservative budget in command units, not measured shaft torque.
@@ -51,6 +53,10 @@ struct Pulse4 {
   static unsigned gain(unsigned pct) { return 128*(65535*pct/100)/43690; }
   static int parse(std::string_view line, Settings& out) {
     out=Settings{};
+    if (line=="center native 24V_OFF") {
+      out={0,60,true,false,0,true};
+      return 1;
+    }
     if (line=="center on") line="center 1 60";
     if (line.substr(0,4)!="mix ") return parse_single(line,out);
     // mix S p+ N T [linux|new]. A malformed line never falls back to a pulse.
@@ -99,7 +105,10 @@ struct Pulse4 {
   bool can_prepare() const {
     return complete() || ((phase==Idle || phase==Abort) && !sign && !played && !play_ack);
   }
-  bool follow() const { return complete() && verified && series<3; }
+  bool follow() const { return !settings.enable_only && complete() && verified && series<3; }
+  bool first_ready() const {
+    return phase==Ready && verified && !seq && !series && !sign && !played;
+  }
   bool can_queue(int direction) const {
     return direction==0 ? can_prepare() :
         (direction==1 || direction==-1) && ((phase==Ready && verified && !played && !sign) || follow());
