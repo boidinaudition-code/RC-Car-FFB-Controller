@@ -293,6 +293,8 @@ void service_client_task(void*) {
     UsbRuntimeSnapshot next{};
 #ifdef G29_FFB_SUPERVISED_V4
     next.pulse=host.pulse;
+    next.native_wait=host.native_wait; next.native_live=host.native_live;
+    next.native_init=host.native_initialized();
     next.prepare_rejects=rejected;
     next.prepare_reason=reject_reason;
 #endif
@@ -417,6 +419,13 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
 }
 
 #ifdef G29_FFB_SUPERVISED_V4
+bool UsbRuntimeService::arm_native() {
+  if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
+  const bool ok=svc_ffb_request==kFfbBenchNoRequest && trial==9 && !rc::supervised::stalled &&
+      !rc::supervised::stop_needed && host.arm_native(now_ms());
+  xSemaphoreGive(svc_mutex);
+  return ok;
+}
 bool UsbRuntimeService::queue4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
   if (!settings.valid()) return false;
   if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
