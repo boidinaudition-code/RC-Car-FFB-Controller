@@ -72,7 +72,7 @@ struct Fixture {
   IdfHost host{transport};
   std::uint32_t t;
   explicit Fixture(std::uint32_t initial=10
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
                    , int fail_at=-1
 #endif
                    ):t(initial) {
@@ -83,12 +83,12 @@ struct Fixture {
     assert(host.ffb_state()==1 && host.stop_sequence()==0);
     assert_packet(0x13); finish_out(); advance(1);
     assert_packet(0xf5); assert(!host.stop_sequence()); finish_out();
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
     const Payload init[]={{0x23},{0x43},{0x83},{0xf8,0x81,0x84,0x03},{0x0d}};
     for (int i=0;i<5;++i) {
       advance(1);
       assert(out && packets.back()==init[i] && !host.stop_sequence());
-      assert(!host.ffb_request(kRampCheck));
+      assert(!host.ffb_request(222));
       if (fail_at==i) {
         finish_out(USB_TRANSFER_STATUS_ERROR);
         assert(!host.stop_sequence() && host.ffb_state()==4);
@@ -155,8 +155,42 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 static bool suspended=false;
 extern "C" bool rc_led_suspended() { return suspended; }
 #endif
+#ifdef G29_FFB_SUPERVISED_V1
+#include "supervised_progress.hpp"
+#endif
 int main() {
-#ifdef G29_RAMP24
+#ifdef G29_FFB_SUPERVISED_V1
+  rc::supervised::Progress p;
+  assert(p.advance(1,1,1,UINT32_MAX-50));
+  assert(!p.advance(1,2,2,20) && !p.advance(2,1,2,20) && !p.advance(2,2,1,20));
+  assert(!p.overdue(48) && p.overdue(49));
+  rc::supervised::Link link;
+  assert(!link.fault(false,false,0,0,false));
+  assert(!link.fault(true,true,1,0,false));
+  assert(link.fault(true,false,1,0,false));
+  assert(!link.fault(true,true,1,0,false));
+  assert(link.fault(true,true,2,0,false));
+  assert(link.fault(false,false,2,0,false));
+  assert(link.fault(false,false,2,1,false));
+  for (int i=0;i<5;++i) {
+    Fixture failed(10,i);
+    assert(!failed.host.stop_sequence() && failed.host.ffb_state()==4);
+  }
+  {
+    Fixture f;
+    for (int cmd=-256;cmd<=256;++cmd) {
+      if (!cmd) continue;
+      assert(!ffb_bench_command_valid(cmd));
+      assert(!f.host.ffb_request(cmd));
+    }
+    assert(!out && packets.size()==7);
+    assert(f.host.ffb_request(0)); f.stop_end();
+    assert(packets.size()==9 && f.host.stop_sequence()==2);
+    assert(f.host.ffb_request(0)); f.advance(1);
+    f.advance(29); assert(f.host.ffb_state()==1);
+    f.advance(1); assert(f.host.ffb_state()==4);
+  }
+#elif defined(G29_RAMP24)
 #ifdef G29_RAMP24_V2
   {
     for(int stage=0;stage<5;++stage) {
