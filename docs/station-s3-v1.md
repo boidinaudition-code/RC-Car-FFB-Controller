@@ -265,3 +265,11 @@ Profil expérimental RC_G29_LED_SILENCE=ON, incompatible avec les deux autres op
 Après STOP initial, vérifier wd_status (led_sof, idle, stops positif). Envoyer une seule commande parmi led_run 0 24V_OFF, led_run 200 24V_OFF et led_run 500 24V_OFF. Le premier essai désactive explicitement le watchdog. Pour tous les essais, arrêter les lectures IN, attendre le drainage EP0 et IN, activer la boucle fixe et les cinq paires de LED (F8 12 1F), attendre 750 ms puis envoyer 0A avec 0, 100 ou 250 cycles. Après le dernier ACK, laisser le port actif pour les SOF, sans relancer IN, OUT ou contrôle HID. Après 5 s lire wd_status. Débrancher le G29, redémarrer la station et rebrancher le G29 avant le prochain essai. Garder le 24 V débranché jusqu’au retrait du profil.
 
 window_complete indique trois secondes sans suspension détectée. unexpected_suspend invalide la mesure. Le contrôleur génère les SOF normalement, sans mesure électrique du bus. Filmer les LED et comparer les durées au témoin en tenant compte des 750 ms initiales. Aucun résultat LED ne valide une coupure de couple.
+
+### DEV-07 — G29_RAMP_QUAL, transport seul
+
+Débrancher physiquement le 24 V avant de connecter le G29. La S3 ne mesure pas cette tension. Le profil envoie une vraie commande Download and Play. Ne jamais remettre le 24 V avec ce profil ou une session USB encore active. Débrancher aussi le G29 après chaque essai.
+
+Depuis firmware/station-s3, compiler avec idf.py -B build-ramp -D IDF_TARGET=esp32s3 -D G29_RAMP_QUAL=ON build. Vérifier ramp_status (idle, stops positif), centrer et relâcher les commandes. Envoyer get_report puis ramp_run + 24V_OFF ou ramp_run - 24V_OFF. Un seul essai par démarrage. Lire ramp_status après une seconde. ffb_stop interrompt la séquence.
+
+Logitech Classic v1.6 §3.2.10, tables 42–43. Boucle fixe demandée, F0, quatre pas d’une unité vers 128, T=10. Durée théorique 80 ms. STOP logiciel demandé à 120 ms du callback RAMP, puis restauration de boucle, STOP et F5. En cas de défaut, arrêt prioritaire, restauration non garantie. usb_complete valide uniquement les transferts. Les ACK et elapsed_ms ne mesurent ni le couple ni la durée interne. Aucune autorisation moteur. Le test natif g29_ramp couvre les deux signes, le débordement temporel, les refus et les interruptions.
