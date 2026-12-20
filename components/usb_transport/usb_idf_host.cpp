@@ -11,7 +11,7 @@ namespace rc::usb {
 
 // Séquences de bascule G29 compat→natif.
 // Source : faits documentaires de new-lg4ff/hid-lg4ff.c (GPL, non copiés).
-// HYPOTHESIS : byte[4]=0x01 dans CMD2 — à confirmer via DEV-08 capture physique.
+// CMD2 identique à la bascule avec détachement des deux pilotes lg4ff.
 static const std::uint8_t kSwitchCmd1[7] = {0xf8,0x0a,0x00,0x00,0x00,0x00,0x00};
 static const std::uint8_t kSwitchCmd2[7] = {0xf8,0x09,0x05,0x01,0x01,0x00,0x00};
 
@@ -255,6 +255,16 @@ bool IdfHost::ffb_motion_safe() const {
   return std::abs(raw-kG29BenchCenterRaw)<=6000 && std::abs(raw-spring_.center)<=6000 &&
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 }
+#ifdef G29_RAMP24_V2
+// Native C24F only. Never play a constant, even at neutral, at power-up.
+// Preserve the original F0 STOP/F5 pair for emergency and post-test stops.
+static constexpr std::uint8_t kRampInit[][7] = {
+    {0x13}, {0xf5}, {0x23}, {0x43}, {0x83}, // F0 off, spring off, F1..F3 off
+    {0xf8,0x81,0x84,0x03},                  // 900 degrees, little endian
+    {0x0d,0x00}                             // normal loop until explicit RAMP
+};
+static constexpr unsigned kRampInitCount=sizeof(kRampInit)/sizeof(kRampInit[0]);
+#endif
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #ifndef RC_FFB_FAKE_MOTOR
   // Last-line allowlist, independent of the console, queue and task watchdog.
@@ -292,8 +302,15 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   } else
 #endif
   {
+#ifdef G29_RAMP24_V2
+  if (!stop_sequence || !ffb_stop_pending_ || ffb_stage_>=kRampInitCount ||
+      (ffb_stage_>=2 && (stop_sequence_ || !session_stop_started_ || closing_ ||
+                         ffb_state_!=1 || wd_!=Wd::Idle || wd_trace.cycles)) ||
+      std::memcmp(payload,kRampInit[ffb_stage_],7)!=0) return false;
+#else
   if (!stop_sequence || (payload[0]!=0x13 && payload[0]!=0xf5)) return false;
   for (int i=1;i<7;++i) if (payload[i]) return false;
+#endif
   }
 #endif
   if (!ffb_target() || ffb_pending_ || (!stop_sequence && closing_)) return false;
@@ -612,9 +629,13 @@ void IdfHost::ffb_tick() {
     }
     if (ffb_pending_) return;
     if (ffb_stop_failures_>=3) { ffb_stop_pending_=false; return; }
+#ifdef G29_RAMP24_V2
+    if (ffb_stage_>=kRampInitCount || !ffb_submit(kRampInit[ffb_stage_],true)) {
+#else
     const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
     const std::uint8_t off[]{0xf5,0,0,0,0,0,0};
     if (!ffb_submit(ffb_stage_==0?stop:off,true)) {
+#endif
       ++ffb_stop_failures_; ffb_fault();
     }
     return;
@@ -830,8 +851,21 @@ void IdfHost::completed(usb_transfer_t* t) {
     }
 #endif
     if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
+#ifdef G29_RAMP24_V2
+      const bool boot=!h.stop_sequence_ && h.session_stop_started_ &&
+          h.ffb_state_==1 && !h.closing_ && !h.wd_trace.cycles;
+      if (h.ffb_stage_>=kRampInitCount ||
+          std::memcmp(t->data_buffer,kRampInit[h.ffb_stage_],7)!=0) {
+        h.ffb_fault();
+        return;
+      }
+      if (!boot && h.ffb_stage_>=2) { h.ffb_stage_=0; return; }
+      if (++h.ffb_stage_ < (boot?kRampInitCount:2u)) return;
+      {
+#else
       if (h.ffb_stage_==0 && t->data_buffer[0]==0x13) h.ffb_stage_=1;
       else if (h.ffb_stage_==1 && t->data_buffer[0]==0xf5) {
+#endif
         h.ffb_stop_pending_=false; h.ffb_stage_=0;
 #ifdef RC_G29_WD24
         if (h.wd_trace.cycles && h.transfer_epoch_!=h.wd_trace.epoch)
@@ -848,7 +882,12 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
           }
 #endif
+#ifdef G29_RAMP24_V2
+          // An early user STOP before automatic initialization cannot grant readiness.
+          if (boot || h.stop_sequence_) ++h.stop_sequence_;
+#else
           ++h.stop_sequence_;
+#endif
           h.ffb_state_=h.ffb_prepare_pending_ && h.ffb_motion_safe()?2:0;
           h.ffb_ready_ms_=h.now_;
         }
