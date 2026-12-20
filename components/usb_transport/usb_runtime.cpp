@@ -1,4 +1,7 @@
 #include "usb_runtime.hpp"
+#ifdef G29_FFB_SUPERVISED_V1
+#include "supervised_progress.hpp"
+#endif
 #include "usb_diagnostic.hpp"
 #include "usb_idf_host.hpp"
 #include "board_profile.hpp"
@@ -208,6 +211,9 @@ void service_client_task(void*) {
     xSemaphoreTake(svc_mutex, portMAX_DELAY);
     const auto now = now_ms();
     // STOP déjà reçu : révoquer avant de pomper les événements/actualiser l'effet.
+#ifdef G29_FFB_SUPERVISED_V1
+    if (rc::supervised::stop_needed.exchange(false)) svc_ffb_request=0;
+#endif
     if (svc_ffb_request==0) {
       svc_ffb_request=kFfbBenchNoRequest;
 #ifdef RC_G29_WATCHDOG
@@ -309,6 +315,9 @@ void service_client_task(void*) {
 
     svc_snapshot = std::move(next);
     xSemaphoreGive(svc_mutex);
+#ifdef G29_FFB_SUPERVISED_V1
+    ++rc::supervised::usb_cycles;
+#endif
     vTaskDelay(1);
   }
 }
