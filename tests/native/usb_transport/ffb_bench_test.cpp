@@ -159,6 +159,24 @@ extern "C" bool rc_led_suspended() { return suspended; }
 #include "supervised_progress.hpp"
 #endif
 int main() {
+#ifdef G29_FFB_SUPERVISED_V3
+  {
+    Fixture f;
+    auto epoch=f.transport.epoch();
+    assert(!f.host.bench_led(epoch+1,true));
+    assert(f.host.bench_led(epoch,true));
+    assert(!f.host.bench_led(epoch,false));
+    const Payload on{0xf8,0x12,31,0,0,0,0},off{0xf8,0x12,0,0,0,0,0};
+    assert(packets.back()==on && !f.host.led_result_);
+    finish_out(); assert(f.host.led_result_==1);
+    assert(f.host.bench_led(epoch,false) && packets.back()==off);
+    finish_out(); assert(f.host.led_result_==2);
+    assert(f.host.boot_count()==1 && f.host.stop_sequence()==1);
+    assert(f.host.bench_led(epoch,true));
+    finish_out(USB_TRANSFER_STATUS_COMPLETED,6);
+    assert(!f.host.led_result_ && f.host.ffb_errors() && !f.host.bench_led(epoch,true));
+  }
+#endif
 #ifdef G29_FFB_SUPERVISED_V1
   rc::supervised::Progress p;
   assert(p.advance(1,1,1,UINT32_MAX-50));
