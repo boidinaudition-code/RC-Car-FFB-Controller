@@ -34,6 +34,15 @@ class IdfHost {
   // Explicit bench-only request, serviced by USB task.
 #ifdef G29_FFB_SUPERVISED_V4
   Pulse4 pulse;
+  bool arm_native(unsigned now) {
+    if (device_ || transport_.epoch() || boot_count_ || native_used || ffb_errors_ || ffb_state_) return false;
+    native_used=native_wait=true; native_start=now; return true;
+  }
+  bool native_wait{},native_used{},native_live{},native_cancel{};
+  unsigned native_start{};
+  bool native_initialized() const {
+    return native_live && !native_cancel && boot_epoch_ && boot_epoch_==transport_.epoch() && !stop_sequence_;
+  }
   bool request4(int,unsigned,int,Pulse4::Settings settings={});
   bool safe4() const;
   void sample4(const std::uint8_t*);
@@ -73,6 +82,9 @@ class IdfHost {
 
   unsigned stop_index() const {
 #ifdef G29_FFB_SUPERVISED_V4
+    // Stop the only known active effect first. On transfer faults try F5 first.
+    if (native_live && (boot_epoch_ || ffb_state_==4) && (!pulse.played || ffb_state_==4)
+        && ffb_stage_<2) return 1u-ffb_stage_;
     if (stop_sequence_ && pulse.settings.spring && pulse.played &&
         pulse.epoch==transfer_epoch_ && ffb_stage_<2) return 1u-ffb_stage_;
 #endif
