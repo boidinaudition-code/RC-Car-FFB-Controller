@@ -175,3 +175,10 @@ target_compile_definitions(g29_ramp24_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WAT
 target_compile_options(g29_ramp24_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME g29_ramp24 COMMAND g29_ramp24_test)
 
+add_executable(g29_ramp24_v2_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_ramp24_v2_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_ramp24_v2_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 G29_RAMP_QUAL=1 G29_RAMP24=1 G29_RAMP24_V2=1)
+target_compile_options(g29_ramp24_v2_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_ramp24_v2 COMMAND g29_ramp24_v2_test)
+
