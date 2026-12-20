@@ -324,7 +324,7 @@ bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings setti
     return true;
   }
   if (!sign || !pulse.can_queue(sign) || epoch!=pulse.epoch ||
-      center!=pulse.center || now_-pulse.prepared>=5800 || !pulse.remaining(now_) || now_-pulse.last_check>=30 || !safe4() || ffb_pending_ || ffb_state_) return false;
+      center!=pulse.center || !pulse.remaining(now_) || now_-pulse.last_check>=30 || !safe4() || ffb_pending_ || ffb_state_) return false;
   const auto& r=transport_.latest();
   const int raw=r.bytes[4]+256*r.bytes[5];
   if (std::abs(raw-center)>200 || std::abs(raw-pulse.anchor)>48 || ffb_stop_pending_) return false;
@@ -387,7 +387,7 @@ void IdfHost::sample4(const std::uint8_t* p) {
   }
 }
 void IdfHost::tick4() {
-  if (pulse.follow() && (!safe4() || now_-pulse.prepared>=5000 ||
+  if (pulse.follow() && (!safe4() || now_-pulse.prepared>=Pulse4::ready_ms ||
       now_-pulse.last_check>=30)) pulse.verified=false;
   if (!pulse.active()) return;
   if (pulse.phase==Pulse4::Stopping) {
