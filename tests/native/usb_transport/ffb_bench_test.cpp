@@ -71,7 +71,11 @@ struct Fixture {
   Transport transport;
   IdfHost host{transport};
   std::uint32_t t;
-  explicit Fixture(std::uint32_t initial=10):t(initial) {
+  explicit Fixture(std::uint32_t initial=10
+#ifdef G29_RAMP24_V2
+                   , int fail_at=-1
+#endif
+                   ):t(initial) {
     allocations=0; ctrl=in=out=nullptr; halted=flushed=closed=false; clears=0; packets.clear();
     host.enable_station_idle(); assert(host.start()==ESP_OK && allocations==3);
     event(true); host.step(t); finish_control(); host.step(++t);
@@ -79,6 +83,21 @@ struct Fixture {
     assert(host.ffb_state()==1 && host.stop_sequence()==0);
     assert_packet(0x13); finish_out(); advance(1);
     assert_packet(0xf5); assert(!host.stop_sequence()); finish_out();
+#ifdef G29_RAMP24_V2
+    const Payload init[]={{0x23},{0x43},{0x83},{0xf8,0x81,0x84,0x03},{0x0d}};
+    for (int i=0;i<5;++i) {
+      advance(1);
+      assert(out && packets.back()==init[i] && !host.stop_sequence());
+      assert(!host.ffb_request(kRampCheck));
+      if (fail_at==i) {
+        finish_out(USB_TRANSFER_STATUS_ERROR);
+        assert(!host.stop_sequence() && host.ffb_state()==4);
+        return;
+      }
+      finish_out();
+    }
+    assert(packets.size()==7);
+#endif
     assert(host.stop_sequence()==1);
     drain(); assert(host.ffb_state()==0 && transport.connected());
   }
@@ -140,6 +159,11 @@ int main() {
 #ifdef G29_RAMP24
 #ifdef G29_RAMP24_V2
   {
+    for(int stage=0;stage<5;++stage) {
+      Fixture failed(10,stage);
+      assert(!failed.host.ffb_request(kRampCheck));
+      assert(!failed.host.ffb_request(kRampPlus));
+    }
     Fixture f(UINT32_MAX-570);
     assert(f.host.ffb_request(kRampCheck));
     for(int i=0;i<50;++i) {
