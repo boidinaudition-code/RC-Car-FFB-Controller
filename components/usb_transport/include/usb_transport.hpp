@@ -32,10 +32,19 @@ inline constexpr int kWdShort=150, kWdLong=200, kWdRefresh=201;
 #ifdef G29_RAMP_QUAL
 inline constexpr int kRampPlus=220,kRampMinus=221;
 inline constexpr unsigned kWdObserveMs=120;
+#ifdef G29_RAMP24
+inline constexpr int kRampCheck=222;
+inline constexpr int ramp_command(std::string_view line) {
+  return line=="ramp24_prepare" ? kRampCheck :
+         line=="ramp24_run + CONFIRM" ? kRampPlus :
+         line=="ramp24_run - CONFIRM" ? kRampMinus : kFfbBenchNoRequest;
+}
+#else
 inline constexpr int ramp_command(std::string_view line) {
   return line=="ramp_run + 24V_OFF" ? kRampPlus :
          line=="ramp_run - 24V_OFF" ? kRampMinus : kFfbBenchNoRequest;
 }
+#endif
 // Classic 3.2.10, F0 only. Four steps of one unit, T=10 loops.
 // The two directions are protocol signs, not physical wheel directions.
 inline constexpr std::array<std::uint8_t,7> ramp_plus{0x11,9,132,128,1,0xa1,0};
@@ -66,6 +75,11 @@ struct WatchdogTrace {
   unsigned stop_acks{}, max_gap_ms{};
 #ifdef G29_RAMP_QUAL
   bool negative{}, ramp_ack{}, stop_ack{};
+#ifdef G29_RAMP24
+  bool checking{}, ready{};
+  int origin{}, peak{};
+  unsigned samples{}, last_sample{}, max_gap{}, stop_ms{};
+#endif
 #elif defined(RC_G29_LED_SILENCE)
   bool used{}, led_ack{}, suspended{};
 #endif
@@ -76,6 +90,9 @@ struct WatchdogTrace {
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
 #ifdef G29_RAMP_QUAL
+#ifdef G29_RAMP24
+  if (c==kRampCheck) return true;
+#endif
   return c==0 || c==kRampPlus || c==kRampMinus;
 #elif defined(RC_G29_LED_SILENCE)
   return c==0 || c==kLedControl || c==kLed200 || c==kLed500;
