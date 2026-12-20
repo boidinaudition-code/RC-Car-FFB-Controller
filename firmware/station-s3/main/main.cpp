@@ -107,6 +107,9 @@ void storage_task(void* arg) {
 void console_task(void* arg) {
   auto* ctx = static_cast<AppContext*>(arg);
   std::array<char, 128> line{};
+#ifdef G29_FFB_SUPERVISED_V4
+  unsigned line_start=0;
+#endif
   std::size_t pos = 0;
   while (true) {
     const int c = fgetc(stdin);
@@ -138,17 +141,16 @@ void console_task(void* arg) {
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
 #ifdef G29_FFB_SUPERVISED_V4
-        if (!std::strncmp(line.data(),"pulse_",6)) {
-          const int sign=!std::strcmp(line.data(),"pulse_prepare")?0:
-            !std::strcmp(line.data(),"pulse_run + MOTOR_CONFIRM")?1:
-            !std::strcmp(line.data(),"pulse_run - MOTOR_CONFIRM")?-1:9;
+        const int sign=Pulse4::command(line.data());
+        if (sign!=9 || !std::strncmp(line.data(),"pulse_",6)) {
           const auto u=ctx->usb.snapshot();
           const auto spring=ctx->app.spring();
           const bool valid_raw=u.last_report_valid && u.last_report_bytes.size()==12;
           const int raw=valid_raw?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1;
           const int delta=raw-spring.center;
           const bool off_center=sign==0 && valid_raw && (delta< -200 || delta>200);
-          const bool accepted=!off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
+          const bool typed_after_ready=!sign || (u.pulse.remaining(line_start) && u.pulse.remaining(now_ms()));
+          const bool accepted=typed_after_ready && !off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
             !ctx->app.params().is_dirty() && ctx->app.ui_mode()==0 && ctx->app.cyd_ok(now_ms()) && spring.valid() && ctx->app.params().calibration().valid() &&
             ctx->app.qualification().steering_qualified &&
             rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center);
@@ -352,6 +354,9 @@ void console_task(void* arg) {
       line[0]='!'; pos=1;
 #endif
     } else if (pos + 1 < line.size()) {
+#ifdef G29_FFB_SUPERVISED_V4
+      if (!pos) line_start=now_ms();
+#endif
       line[pos++] = static_cast<char>(c);
     }
   }
@@ -448,6 +453,9 @@ extern "C" void app_main() {
     if (last_phase!=trial_status.phase || (trial_status.checking() && ms-hint_ms>=1000)) {
       hint_ms=ms;
       last_phase=usb_snap.pulse.phase;
+      if (last_phase==Pulse4::Ready) std::puts("READY 5 s | p+ ou p- puis Entree | ffb_stop pour annuler");
+      if (last_phase==Pulse4::Abort && trial_status.can_prepare())
+        std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
       // Do not block the station on console I/O during the pulse.
       if (last_phase==Pulse4::Left || last_phase==Pulse4::Right || last_phase==Pulse4::Center ||
           last_phase==Pulse4::Ready || last_phase==Pulse4::Done || last_phase==Pulse4::Abort)
