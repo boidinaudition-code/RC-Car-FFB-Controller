@@ -239,7 +239,24 @@ void console_task(void* arg) {
 #endif
         if (std::strcmp(line.data(),"sv_status")==0 || std::strcmp(line.data(),"ffb_status")==0 ||
             std::strcmp(line.data(),"sv_ack")==0) {
+#ifdef G29_FFB_DRIVE_V5_3
+          const auto snap=ctx->usb.snapshot();
+          const auto stamp=now_ms();
+          const bool ack=std::strcmp(line.data(),"sv_ack")==0;
+          reply=rc::supervised::console(snap,stamp,ack);
+          if (!ack && !reply.empty() && reply.back()=='}') {
+            const auto& cal=ctx->app.params().calibration();
+            const center53::Axis axis{cal.left,cal.right};
+            const auto& bytes=snap.last_report_bytes;
+            const int raw=bytes.size()==12?int(bytes[4])+256*bytes[5]:-1;
+            reply.pop_back();
+            reply+=",\"qualified\":"+std::to_string(DriveConsole::station(*ctx,stamp))+
+                   ",\"angle10\":"+std::to_string(axis.angle10(int(cal.center),raw))+
+                   ",\"axis_center\":"+std::to_string(cal.center)+"}";
+          }
+#else
           reply=rc::supervised::console(ctx->usb.snapshot(),now_ms(),std::strcmp(line.data(),"sv_ack")==0);
+#endif
           if (ctx->mutex) xSemaphoreGive(ctx->mutex);
           std::printf("%s\n",reply.c_str());
           pos=0;
@@ -450,7 +467,12 @@ extern "C" void app_main() {
     BenchRecord data{};
     size_t size=0;
     const auto found=nvs_get_blob(ctx.nvs,kBenchKey,nullptr,&size);
+#ifdef G29_FFB_DRIVE_V5_3
+    // A missing record must not silently select the historical center.
+    ctx.storage_ok=
+#else
     ctx.storage_ok=found==ESP_ERR_NVS_NOT_FOUND ||
+#endif
         (found==ESP_OK && read_record(ctx.nvs,data) && ctx.app.restore(data));
     if (!ctx.storage_ok)
       ESP_LOGW(kTag,"Invalid station settings, using defaults");
@@ -478,7 +500,9 @@ extern "C" void app_main() {
   std::array<std::uint8_t, kMaxCobsBytes + 1> tx_buf{};
   std::array<std::uint8_t, 128> rx_buf{};
 
-#ifdef G29_FFB_DRIVE_V5_2
+#ifdef G29_FFB_DRIVE_V5_3
+  ESP_LOGI(kTag, "G29_FFB_DRIVE_V5_3 centered native spring bench");
+#elif defined(G29_FFB_DRIVE_V5_2)
   ESP_LOGI(kTag, "G29_FFB_DRIVE_V5_2 bench");
 #elif defined(G29_FFB_DRIVE_V5_1)
   ESP_LOGI(kTag, "G29_FFB_DRIVE_V5_1 bench");
@@ -545,7 +569,12 @@ extern "C" void app_main() {
             R"("peak":%u,"peak_permille":%u,"updates":%u,"play_ack":%u,"stop_ack":%u,)"
             R"("stop_request_ms":%u,"stop_ack_ms":%u,"samples":%u,"max_gap_ms":%u,"origin_raw":%d,)"
             R"("min_delta_raw":%d,"max_delta_raw":%d,"errors":%u,"reason":"%s","limits":[%u,%u,%u,%u]})" "\n",
-            t.seq,t.settings.method(),t.name(),t.epoch,t.settings.cap,
+            t.seq,t.settings.method(),t.name(),t.epoch,
+#ifdef G29_FFB_DRIVE_V5_3
+            t.requested_gain(),
+#else
+            t.settings.cap,
+#endif
 #ifdef G29_FFB_DRIVE_V5_2
             t.settings.tune.k,t.settings.tune.damping,t.settings.tune.friction,
 #endif
@@ -578,8 +607,10 @@ extern "C" void app_main() {
         std::puts("READY NATIVE | p+ 1 60 linux ou new | limite globale 60 s | ffb_stop");
       else if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ ou p- niveau ms [linux|new] | center on | mix S p+ N T [linux|new] | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
 #endif
+#ifndef G29_FFB_DRIVE_V5_3
       if (last_phase==Pulse4::Abort && trial_status.can_prepare())
         std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
+#endif
       // Do not block the station on console I/O during the pulse.
       if (last_phase==Pulse4::Left || last_phase==Pulse4::Right || last_phase==Pulse4::Center ||
           last_phase==Pulse4::Ready || last_phase==Pulse4::Done || last_phase==Pulse4::Abort)

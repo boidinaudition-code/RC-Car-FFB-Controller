@@ -13,6 +13,7 @@ bool permit4(const usb::UsbRuntimeSnapshot& u,unsigned now,int sign) {
 namespace {
 using namespace rc::usb;
 struct Station {
+  unsigned left=0,right=65535;
   bool steering_qualified=true, cyd=true;
   const Station& params() const { return *this; }
   const Station& calibration() const { return *this; }
@@ -45,6 +46,7 @@ struct Service {
       assert(drive5::direction(s.mode)==sign && drive5::held(epoch,s.first,s.first));
       ++starts; settings=s;
     } else {
+      u.pulse.center=center;
       u.pulse.phase=Pulse4::Ready;
       u.pulse.prepared=u.last_report_ms;
       u.pulse.verified=true; u.pulse.epoch=epoch;
@@ -90,6 +92,47 @@ struct Rig {
 }
 int main() {
   constexpr auto refused=R"({"drive":"refused"})";
+#ifdef G29_FFB_DRIVE_V5_3
+  for (auto mode:{"check","spring 10%","offset 10%","positive 10%","negative 10%","return 530 10%",
+                 "center","center 00","center 0","center 101","center 9%","center -1","center 3 "}) {
+    Rig r;
+    assert(r.send("pulse_prepare")==R"({"queued":true})");
+    assert(r.send(std::string("drive prepare ")+mode)==refused);
+    assert(!r.usb.starts);
+  }
+  for (unsigned fault=0;fault<9;++fault) {
+    Rig r;
+    assert(r.send("pulse_prepare")==R"({"queued":true})");
+    r.confirm("center 10");
+    const auto line="drive hold "+r.token+" ";
+    if (fault==1) { assert(r.send(line+"1 100")==refused && !r.usb.starts); continue; }
+    assert(r.send(line+"1 10")==R"({"drive":"active","seq":1,"angle10":0,"live":0,"clip":0})");
+    assert(r.usb.starts==1 && r.usb.settings.cap==100 && r.usb.settings.mode==DriveMode::Spring);
+    auto& p=r.usb.u.pulse;
+    p.phase=Pulse4::Playing; p.settings=r.usb.settings;
+    p.drive.native.live=true; p.drive.native.acknowledged=10;
+    rc::supervised::locked=true; r.usb.u.ffb_state=3;
+    r.now+=50;
+    if (fault==2) ++r.usb.u.usb_epoch;
+    if (fault==3) r.app.cyd=false;
+    if (fault==4) r.now+=200;
+    if (fault==5) ++r.app.right;
+    if (fault==6) ++p.settings.first;
+    if (fault) {
+      assert(r.send(line+(fault==7?"2 0":fault==8?"3 100":"2 25"))==refused);
+      assert(r.usb.stops && drive5::gate==drive5::Closed);
+    } else {
+      assert(r.send(line+"2 100")==R"({"drive":"held","seq":2,"angle10":0,"live":1,"clip":10})");
+      assert(center53::requested==1000);
+      for (unsigned i=3;i<570;++i) {
+        r.now+=50;
+        assert(r.send(line+std::to_string(i)+" 1").find("held")!=std::string::npos);
+      }
+      assert(center53::requested==10);
+      assert(r.send("STOP")==R"({"drive":"stopped"})" && drive5::gate==drive5::Released);
+    }
+  }
+#else
   {
     Rig r;
     assert(r.send("drive prepare positive")==refused);
@@ -171,4 +214,5 @@ int main() {
     if (fault==3) assert(r.send("drive hold "+r.token+" 2",250)==refused);
     assert(drive5::gate==drive5::Closed && r.usb.stops==1);
   }
+#endif
 }

@@ -165,7 +165,12 @@ bool latched() { return fault!=Clear || stalled; }
 // Caller owns station mutex. An absent wheel is a valid idle state, not a CPU hang.
 void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
 #ifdef G29_FFB_SUPERVISED_V4
-  if (fault==Trial && u.pulse.seq==expected_trial && u.pulse.complete() &&
+  if (fault==Trial && u.pulse.seq==expected_trial &&
+#ifdef G29_FFB_DRIVE_V5_3
+      (u.pulse.complete() || u.pulse.stopped_before_play()) &&
+#else
+      u.pulse.complete() &&
+#endif
       native(u) && fresh(u,now) && u.usb_epoch==u.pulse.epoch && u.stop_epoch==u.usb_epoch &&
       u.stop_sequence>u.pulse.baseline && !u.ffb_errors && !u.ffb_state && !stalled &&
       !u.hid_dropped && !stop_needed) {
@@ -265,7 +270,9 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
 #ifdef G29_FFB_DRIVE_V5
   std::snprintf(msg,sizeof(msg),
 #ifdef G29_FFB_DRIVE_V5_1
-#ifdef G29_FFB_DRIVE_V5_2
+#ifdef G29_FFB_DRIVE_V5_3
+    R"({"profile":"G29_FFB_DRIVE_V5_3",)"
+#elif defined(G29_FFB_DRIVE_V5_2)
     R"({"profile":"G29_FFB_DRIVE_V5_2",)"
 #else
     R"({"profile":"G29_FFB_DRIVE_V5_1",)"
@@ -287,7 +294,13 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
     p.drive.peak_permille(p.settings.mode),
 #endif
     unsigned(u.usb_epoch && usb::drive5::checked_epoch.load()==u.usb_epoch),
-    p.drive.updates,p.drive.peak,p.reason(),p.sign?p.settings.cap:0u,p.settings.method(),p.seq,p.center,
+    p.drive.updates,p.drive.peak,p.reason(),
+#ifdef G29_FFB_DRIVE_V5_3
+    p.sign?p.requested_gain():0u,
+#else
+    p.sign?p.settings.cap:0u,
+#endif
+    p.settings.method(),p.seq,p.center,
     u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
 #else
   std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_6","enable_only":%u,"overlay_level":%u,"overlay_ack":%u,"overlay_delay_ms":%u,"native_wait":%u,"native_live":%u,"native_init":%u,"method":"%s","effect":"%s","config_ack":%u,"trial_id":%u,"series":%u,"level":%u,"requested_ms":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",

@@ -25,7 +25,11 @@ inline bool recent(unsigned now, unsigned at, unsigned limit) {
 }
 inline bool held(unsigned epoch,unsigned start,unsigned now) {
   return epoch && epoch==checked_epoch.load() && start==first.load() &&
+#ifdef G29_FFB_DRIVE_V5_3
+      recent(now,start,center53::sessionMs) &&
+#else
       recent(now,prepared.load(),10000) && recent(now,start,5000) &&
+#endif
       recent(now,last.load(),250) && gate.load()==Live;
 }
 inline bool spring(DriveMode mode) { return mode==DriveMode::Spring || mode==DriveMode::SpringOffset; }
@@ -60,7 +64,11 @@ struct Limits {
   // Volatile, local to the USB owner and copied to the station snapshot.
   // Never transfer qualification between sign, effect or device sessions.
   unsigned max_for(DriveMode mode) const {
+#ifdef G29_FFB_DRIVE_V5_3
+    return mode==DriveMode::Spring ? 1000 : 0;
+#else
     return direction(mode)?levels_[index(mode)]:0;
+#endif
   }
   bool allows(DriveMode mode,unsigned cap) const {
     return validDriveCap(cap) && cap<=max_for(mode);
@@ -83,6 +91,9 @@ struct Limits {
 struct Run {
   using Packet=std::array<std::uint8_t,7>;
   Packet tx{};
+#ifdef G29_FFB_DRIVE_V5_3
+  center53::Spring native{};
+#endif
 #ifdef G29_FFB_DRIVE_V5_2
   int previous{}, velocity{}, command{};
   // Positive Logitech code moves left. Position increases to the right.
@@ -127,6 +138,7 @@ struct Run {
   unsigned updated{}, updates{}, peak{};
   // Slot F0 only. Protocol v1.6 high resolution spring, D1=D2 in 11 bits.
   // Never rely on whatever default spring parameters were left in the wheel.
+#ifndef G29_FFB_DRIVE_V5_3
   static Packet encode(DriveMode mode,int center,unsigned cap,bool refresh,unsigned elapsed) {
     if (!direction(mode) || !validDriveCap(cap) || center<29768 || center>35768 ||
         elapsed>=5000 || (!refresh && elapsed)) return {};
@@ -169,6 +181,7 @@ struct Run {
     }
     return p;
   }
+#endif
   unsigned magnitude() const {
     return tx[1]==0x0b?tx[6]:(tx[2]>=128?tx[2]-128:128-tx[2]);
   }

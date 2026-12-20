@@ -1,5 +1,8 @@
 #pragma once
 
+#ifdef G29_FFB_DRIVE_V5_3
+#include "center53.hpp"
+#endif
 #include <array>
 #include <limits>
 #include <string_view>
@@ -9,7 +12,10 @@ namespace rc::usb {
 enum class DriveMode : unsigned { None, Check, Spring, SpringOffset, Positive, Negative };
 
 // Propriétaire unique : tâche console. Les délais emploient l'horloge locale en ms.
-#ifdef G29_FFB_DRIVE_V5_1
+#ifdef G29_FFB_DRIVE_V5_3
+inline constexpr unsigned defaultDriveCap=100;
+inline constexpr bool validDriveCap(unsigned n) { return n>=10 && n<=1000 && n%10==0; }
+#elif defined(G29_FFB_DRIVE_V5_1)
 // Explicit on-wire units avoid interpreting a legacy raw level as a percentage.
 inline constexpr unsigned defaultDriveCap=50;
 inline constexpr bool validDriveCap(unsigned n) { return n>=25 && n<=300 && n%25==0; }
@@ -42,9 +48,14 @@ struct DriveLease {
 
   bool expired(unsigned now) const {
     if (idle()) return false;
+#ifdef G29_FFB_DRIVE_V5_3
+    if (!active()) return now-prepared_>=250u;
+    return now-last>=250u || now-first>=center53::sessionMs;
+#else
     if (now - prepared_ >= 10000u) return true;
     if (phase_ == Phase::Confirmed) return now - confirmed_ >= 250u;
     return active() && (now - last >= 250u || now - first >= 5000u);
+#endif
   }
 
   Result line(std::string_view input, unsigned now, std::string_view random_hex) {
@@ -67,6 +78,12 @@ struct DriveLease {
     }
 
     if (idle()) {
+#ifdef G29_FFB_DRIVE_V5_3
+      constexpr std::string_view prefix="drive prepare center ";
+      if (input.substr(0,prefix.size())!=prefix || !center53::gain(input.substr(prefix.size()),cap))
+        return finish(Result::Refused);
+      mode=DriveMode::Spring;
+#else
 #ifdef G29_FFB_DRIVE_V5_1
       const bool custom=input!="drive prepare check";
       if (custom) {
@@ -105,6 +122,7 @@ struct DriveLease {
       else if (input == "drive prepare negative") mode = DriveMode::Negative;
       else return finish(Result::Refused);
 
+#endif
       if (random_hex.size() != token_.size()) return finish(Result::Refused);
       bool nonzero = false;
       for (char c : random_hex) {
@@ -135,7 +153,15 @@ struct DriveLease {
         input.substr(prefix.size(), token.size()) != token || input[separator] != ' ')
       return finish(Result::Refused);
 
-    const auto digits = input.substr(separator + 1);
+    auto digits = input.substr(separator + 1);
+#ifdef G29_FFB_DRIVE_V5_3
+    const auto split=digits.find(' ');
+    unsigned target=0;
+    if (split==std::string_view::npos || !split || !center53::gain(digits.substr(split+1),target) ||
+        (!active() && target!=cap)) return finish(Result::Refused);
+    cap=target;
+    digits=digits.substr(0,split);
+#endif
     if (digits.front() == '0') return finish(Result::Refused);
     unsigned seq = 0;
     for (char c : digits) {

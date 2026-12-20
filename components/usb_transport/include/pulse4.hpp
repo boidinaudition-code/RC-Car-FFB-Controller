@@ -30,6 +30,9 @@ struct Pulse4 {
 #ifdef G29_FFB_DRIVE_V5_2
     Tuning tune{};
 #endif
+#ifdef G29_FFB_DRIVE_V5_3
+    center53::Axis axis{};
+#endif
     DriveMode mode=DriveMode::None;
     unsigned first{}, cap=defaultDriveCap;
     const char* method() const { return drive5::name(mode); }
@@ -41,6 +44,9 @@ struct Pulse4 {
       return !spring && !enable_only && !newlg && !overlay && level==1 && ms==60 &&
 #ifdef G29_FFB_DRIVE_V5_2
              tune.valid() &&
+#endif
+#ifdef G29_FFB_DRIVE_V5_3
+             (mode==DriveMode::None || mode==DriveMode::Spring) &&
 #endif
              validDriveCap(cap) && (mode==DriveMode::None || drive5::direction(mode)!=0);
 #else
@@ -125,15 +131,31 @@ struct Pulse4 {
     return out.valid()?direction:9;
   }
   static int command(std::string_view line) { Settings s; return parse(line,s); }
+#ifdef G29_FFB_DRIVE_V5_3
+  unsigned requested_gain() const { return played?drive.native.demand:settings.cap; }
+  bool stopped_before_play() const {
+    return phase==Abort && drive.manual && !played && !play_ack && stop_ack && !cause && !cancelled;
+  }
+#endif
   bool complete() const {
     return phase==Done && played && play_ack && stop_ack && !cancelled && (!settings.overlay || overlay_ack);
   }
   bool can_prepare() const {
+#ifdef G29_FFB_DRIVE_V5_3
+    if (stopped_before_play()) return true;
+#endif
     return complete() || ((phase==Idle || phase==Abort) && !sign && !played && !play_ack);
   }
 #ifdef G29_FFB_DRIVE_V5
   bool follow() const { return false; }
+#ifdef G29_FFB_DRIVE_V5_3
+  bool inside(int value) const {
+    if (played) return settings.axis.inside(center,value);
+    return value>=center-200 && value<=center+200;
+  }
+#else
   int travel() const { return checking()?2500:(!played?200:(drive5::spring(settings.mode)?1800:800)); }
+#endif
 #else
   bool follow() const { return !settings.enable_only && complete() && verified && series<3; }
 #endif
@@ -145,7 +167,11 @@ struct Pulse4 {
         (direction==1 || direction==-1) && ((phase==Ready && verified && !played && !sign) || follow());
   }
   static constexpr unsigned step_ms=5000;
+#ifdef G29_FFB_DRIVE_V5_3
+  static constexpr unsigned ready_ms=1500;
+#else
   static constexpr unsigned ready_ms=30000;
+#endif
   const char* cause=nullptr;
   const char* reason() const {
     return cause?cause:(phase==Abort?"stop_or_interlock":"none");

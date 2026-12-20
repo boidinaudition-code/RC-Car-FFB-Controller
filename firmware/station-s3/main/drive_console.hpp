@@ -36,7 +36,18 @@ struct DriveConsole {
     const auto u=c.usb.snapshot();
     const unsigned now=now_ms();
     if (now-started>=250) return reject();
+#ifdef G29_FFB_DRIVE_V5_3
+    const auto& cal=c.app.params().calibration();
+    const center53::Axis axis{cal.left,cal.right};
+    const int center=c.app.spring().center;
+    if (!axis.valid(center)) return reject();
+#endif
     if (input=="pulse_prepare" && lease.idle()) {
+#ifdef G29_FFB_DRIVE_V5_3
+      // Only a passive 500 ms stability check. Native spring gain cannot
+      // rise until actual steering movement is seen in this session.
+      drive5::checked_epoch=u.usb_epoch;
+#endif
       if (!station(c,now) || !u.usb_epoch || drive5::checked_epoch.load()!=u.usb_epoch ||
           !u.last_report_valid || u.last_report_bytes.size()!=12 ||
           std::abs(int(u.last_report_bytes[4]+256*u.last_report_bytes[5])-c.app.spring().center)>200 ||
@@ -78,10 +89,31 @@ struct DriveConsole {
         !epoch || epoch!=u.usb_epoch || u.stop_epoch!=epoch || !u.stop_sequence ||
         u.ffb_errors || u.hid_dropped || rc::supervised::stalled || rc::supervised::stop_needed ||
         !u.last_report_valid || now-u.last_report_ms>=200) return reject();
+#ifdef G29_FFB_DRIVE_V5_3
+    const auto response=[&](const char* event) {
+      const auto& b=u.last_report_bytes;
+      const int angle=axis.angle10(center,int(b[4])+256*b[5]);
+      const auto& spring=u.pulse.drive.native;
+      const bool current=u.pulse.settings.first==lease.first && u.pulse.phase==Pulse4::Playing;
+      return std::string("{\"drive\":\"")+event+"\",\"seq\":"+std::to_string(lease.sequence())+
+        ",\"angle10\":"+std::to_string(angle)+",\"live\":"+std::to_string(current && spring.live)+
+        ",\"clip\":"+std::to_string(current?spring.acknowledged:0u)+"}";
+    };
+    if (u.last_report_bytes.size()!=12) return reject();
+#endif
     if (result==R::Held && running) {
       if (!drive5::held(epoch,lease.first,now)) return reject();
+#ifdef G29_FFB_DRIVE_V5_3
+      if (u.pulse.center!=center || u.pulse.epoch!=epoch || (u.pulse.phase!=Pulse4::Ready &&
+          (u.pulse.settings.first!=lease.first || u.pulse.settings.axis.left!=axis.left ||
+           u.pulse.settings.axis.right!=axis.right))) return reject();
+      center53::requested=lease.cap;
+      drive5::last=now;
+      return response("held");
+#else
       drive5::last=now;
       return held_reply();
+#endif
     }
     if (rc::supervised::latched() || u.ffb_state) return reject();
     if (result==R::Checked) {
@@ -101,12 +133,20 @@ struct DriveConsole {
         #ifdef G29_FFB_DRIVE_V5_2
         cfg.tune=lease.tune;
 #endif
+#ifdef G29_FFB_DRIVE_V5_3
+        cfg.axis=axis;
+        center53::requested=lease.cap;
+#endif
         cfg.first=lease.first; cfg.mode=lease.mode; cfg.cap=lease.cap;
         if (!sign || !rc::supervised::permit4(u,now,sign)) return reject();
         drive5::begin(cfg.first,issued);
         if (!c.usb.queue4(sign,epoch,c.app.spring().center,cfg)) return reject();
       }
+#ifdef G29_FFB_DRIVE_V5_3
+      return response("active");
+#else
       return R"({"drive":"active","seq":1})";
+#endif
     }
     return result==R::Held ? held_reply() : std::string{};
   }

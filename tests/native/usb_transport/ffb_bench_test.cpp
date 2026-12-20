@@ -183,9 +183,11 @@ int main() {
     const auto before=packets.size();
 #endif
     assert(f.host.request4(0,epoch,31122));
+#ifndef G29_FFB_DRIVE_V5_3
     for (int j=0;j<4;++j) step(f,30122);
     assert(f.host.pulse.phase==Pulse4::Right);
     for (int j=0;j<4;++j) step(f,32122);
+#endif
     assert(f.host.pulse.phase==Pulse4::Center);
     for (int j=0;j<52;++j) step(f,31122);
     assert(f.host.pulse.phase==Pulse4::Ready && f.host.pulse.proof(f.t));
@@ -195,7 +197,9 @@ int main() {
     assert(packets.size()==(f.host.native_live?6u:7u));
 #endif
   };
-#ifdef G29_FFB_DRIVE_V5_2
+#ifdef G29_FFB_DRIVE_V5_3
+#include "drive53_bench.inc"
+#elif defined(G29_FFB_DRIVE_V5_2)
 #include "drive52_bench.inc"
 #elif defined(G29_FFB_DRIVE_V5_1)
 #include "drive51_bench.inc"
