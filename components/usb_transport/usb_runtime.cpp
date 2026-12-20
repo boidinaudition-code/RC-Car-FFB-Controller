@@ -448,6 +448,10 @@ bool UsbRuntimeService::request_get_report() {
   return !svc_get_req.exchange(true);
 }
 bool UsbRuntimeService::request_ffb_bench(int command, BenchSpring spring) {
+#ifdef G29_FFB_DRIVE_V5
+  if (command) return false;
+  drive5::cancel();
+#endif
   if (command && !spring.valid()) return false;
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;

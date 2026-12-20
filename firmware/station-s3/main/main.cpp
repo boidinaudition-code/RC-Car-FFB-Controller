@@ -19,6 +19,9 @@
 #include "freertos/task.h"
 
 #include <array>
+#ifdef G29_FFB_DRIVE_V5
+#include "drive_console.hpp"
+#endif
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -105,6 +108,9 @@ void storage_task(void* arg) {
 }
 
 void console_task(void* arg) {
+#ifdef G29_FFB_DRIVE_V5
+  DriveConsole drive;
+#endif
   auto* ctx = static_cast<AppContext*>(arg);
   std::array<char, 128> line{};
 #ifdef G29_FFB_SUPERVISED_V4
@@ -112,6 +118,12 @@ void console_task(void* arg) {
 #endif
   std::size_t pos = 0;
   while (true) {
+#ifdef G29_FFB_DRIVE_V5
+    if (drive.lease.expired(now_ms())) {
+      drive.lease.cancel(); ctx->usb.request_ffb_bench(0);
+      std::puts(R"({"drive":"expired"})");
+    }
+#endif
     const int c = fgetc(stdin);
     if (c == EOF) {
       vTaskDelay(pdMS_TO_TICKS(20));
@@ -122,6 +134,17 @@ void console_task(void* arg) {
         line[pos] = '\0';
         bool req_switch = false;
         std::string reply;
+#ifdef G29_FFB_DRIVE_V5
+        const std::string_view cmd(line.data(),pos);
+        if (!drive.lease.idle() || cmd.substr(0,5)=="drive" || cmd=="STOP" ||
+            cmd=="ffb_stop" || cmd=="pulse_prepare") {
+          xSemaphoreTake(ctx->mutex,portMAX_DELAY);
+          reply=drive.command(*ctx,cmd,line_start,now_ms,esp_fill_random);
+          xSemaphoreGive(ctx->mutex);
+          if (!reply.empty()) { std::puts(reply.c_str()); std::fflush(stdout); }
+          pos=0; continue;
+        }
+#endif
         if (std::strcmp(line.data(),"ffb_sim")==0) {
           xSemaphoreTake(ctx->mutex,portMAX_DELAY);
           const auto& params=ctx->app.params();
@@ -140,7 +163,7 @@ void console_task(void* arg) {
         if (ctx->mutex) xSemaphoreTake(ctx->mutex, portMAX_DELAY);
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
-#ifdef G29_FFB_SUPERVISED_V4
+#if defined(G29_FFB_SUPERVISED_V4) && !defined(G29_FFB_DRIVE_V5)
         if (!std::strcmp(line.data(),"native_once CONFIRM")) {
           const bool ok=!rc::supervised::latched() && ctx->storage_ok && !ctx->writing &&
             ctx->app.cyd_ok(now_ms()) && ctx->app.ui_mode()==0 && !ctx->app.params().is_dirty() &&
@@ -388,6 +411,12 @@ void console_task(void* arg) {
 #ifdef G29_FFB_SUPERVISED_V4
     } else if (c<32 || c>126 || pos+1>=line.size()) {
       // Reject malformed lines, including embedded NUL or a truncated suffix.
+#ifdef G29_FFB_DRIVE_V5
+      if (!drive.lease.idle()) {
+        drive.lease.cancel(); ctx->usb.request_ffb_bench(0);
+        std::puts(R"({"drive":"refused"})");
+      }
+#endif
       line[0]='!'; pos=1;
 #endif
     } else if (pos + 1 < line.size()) {
@@ -436,7 +465,7 @@ extern "C" void app_main() {
   rc::supervised::start(ctx.storage_ok);
 #endif
   xTaskCreate(console_task, "station_console",
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_DRIVE_V5)
               10240,
 #else
               6144,
@@ -449,7 +478,9 @@ extern "C" void app_main() {
   std::array<std::uint8_t, kMaxCobsBytes + 1> tx_buf{};
   std::array<std::uint8_t, 128> rx_buf{};
 
-#ifdef G29_FFB_SUPERVISED_V4
+#ifdef G29_FFB_DRIVE_V5
+  ESP_LOGI(kTag, "G29_FFB_DRIVE_V5 bench");
+#elif defined(G29_FFB_SUPERVISED_V4)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_6 bench");
 #elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
@@ -501,6 +532,12 @@ extern "C" void app_main() {
       hint_ms=ms;
       last_phase=usb_snap.pulse.phase;
       if (last_phase==Pulse4::Done || (last_phase==Pulse4::Abort && trial_status.played)) {
+#ifdef G29_FFB_DRIVE_V5
+        std::printf(R"({"trial_id":%u,"method":"%s","min_delta_raw":%d,"max_delta_raw":%d,"stop_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"updates":%u,"peak":%u,"reason":"%s"})" "\n",
+            trial_status.seq,trial_status.settings.method(),trial_status.low,trial_status.high,
+            unsigned(trial_status.stop_ack),trial_status.stop_ms,trial_status.ack_ms,
+            trial_status.drive.updates,trial_status.drive.peak,trial_status.reason());
+#else
         if (trial_status.overlay_ack) {
           const auto& b=trial_status.overlay_bytes;
           std::printf(R"({"overlay_tx":"%02X%02X%02X%02X%02X%02X%02X","delay_ms":%u})" "\n",
@@ -513,10 +550,13 @@ extern "C" void app_main() {
         }
         std::printf(R"({"trial_id":%u,"min_delta_raw":%d,"max_delta_raw":%d,"stop_ack":%u,"stop_ack_ms":%u})" "\n",
             trial_status.seq,trial_status.low,trial_status.high,unsigned(trial_status.stop_ack),trial_status.ack_ms);
+#endif
       }
+#ifndef G29_FFB_DRIVE_V5
       if (last_phase==Pulse4::Ready && usb_snap.native_live)
         std::puts("READY NATIVE | p+ 1 60 linux ou new | limite globale 60 s | ffb_stop");
       else if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ ou p- niveau ms [linux|new] | center on | mix S p+ N T [linux|new] | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
+#endif
       if (last_phase==Pulse4::Abort && trial_status.can_prepare())
         std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
       // Do not block the station on console I/O during the pulse.

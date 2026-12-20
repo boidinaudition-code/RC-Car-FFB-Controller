@@ -35,8 +35,12 @@ class IdfHost {
 #ifdef G29_FFB_SUPERVISED_V4
   Pulse4 pulse;
   bool arm_native(unsigned now) {
+#ifdef G29_FFB_DRIVE_V5
+    (void)now; return false;
+#else
     if (device_ || transport_.epoch() || boot_count_ || native_used || ffb_errors_ || ffb_state_) return false;
     native_used=native_wait=true; native_start=now; return true;
+#endif
   }
   bool native_wait{},native_used{},native_live{},native_cancel{};
   unsigned native_start{};

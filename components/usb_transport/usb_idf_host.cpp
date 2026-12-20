@@ -287,6 +287,7 @@ bool IdfHost::bench_led(unsigned epoch,bool on) {
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
 static_assert(kFfbBenchMaxLevel==6);
+#ifndef G29_FFB_DRIVE_V5
 static const std::uint8_t* constant4(const Pulse4& p) {
   static constexpr std::uint8_t data[][7]={
     {17,8,122,128},{17,8,123,128},{17,8,124,128},{17,8,125,128},{17,8,126,128},{17,8,127,128},
@@ -306,6 +307,7 @@ static const std::uint8_t* constant4(const Pulse4& p) {
   const unsigned index=p.sign>0?5+level:6-level;
   return p.settings.newlg?single[index]:data[index];
 }
+#endif
 bool IdfHost::safe4() const {
   if (!ffb_motion_safe() || ffb_errors_ || closing_ || !boot_epoch_ ||
       boot_epoch_!=transport_.epoch() || boot_epoch_!=pulse.epoch ||
@@ -314,10 +316,20 @@ bool IdfHost::safe4() const {
   const auto& r=transport_.latest();
   const int raw=r.bytes[4]+256*r.bytes[5];
   return r.bytes[0]==8 && !r.bytes[1] && !r.bytes[2] && !r.bytes[3] &&
+#ifdef G29_FFB_DRIVE_V5
+      std::abs(raw-pulse.center)<=pulse.travel();
+#else
       std::abs(raw-pulse.center)<=(pulse.checking()?2500:(pulse.played?800:200));
+#endif
 }
 bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
   if (!settings.valid()) return false;
+#ifdef G29_FFB_DRIVE_V5
+  if (native_live || native_wait || !stop_sequence_ ||
+      (sign ? (sign!=drive5::direction(settings.mode) ||
+               !drive5::held(epoch,settings.first,now_) || now_-settings.first>=100) :
+              settings.mode!=DriveMode::None)) return false;
+#endif
   // Only the first trial on the first normal native session. No prior FE 0D.
   if (settings.enable_only && (sign!=1 || !pulse.first_ready() || native_used ||
       boot_count_!=1 || !stop_sequence_ || native_live)) return false;
@@ -349,6 +361,9 @@ bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings setti
   pulse.sign=sign;
   pulse.origin=r.bytes[4]+256*r.bytes[5];
   pulse.last=pulse.begin=now_;
+#ifdef G29_FFB_DRIVE_V5
+  pulse.raw=pulse.origin;
+#endif
   pulse.phase=Pulse4::Before;
   return true;
 }
@@ -362,10 +377,17 @@ void IdfHost::sample4(const std::uint8_t* p) {
     pulse.last_check=now_;
     return;
   }
+#ifdef G29_FFB_DRIVE_V5
+  if (pulse.played && std::abs(raw-pulse.raw)>300) pulse.cause="step_limit";
+#endif
   pulse.raw=raw;
   if (p[0]!=8 || p[1] || p[2] || p[3]) pulse.cause="button";
   else if (p[6]<250 || p[7]<250 || p[8]<250) pulse.cause="pedal";
+#ifdef G29_FFB_DRIVE_V5
+  else if (std::abs(raw-pulse.center)>pulse.travel())
+#else
   else if (std::abs(raw-pulse.center)>(pulse.checking()?2500:(pulse.played?800:200)))
+#endif
     pulse.cause=pulse.checking()?"travel_limit":"off_center";
   if (pulse.cause) {
     if (pulse.phase==Pulse4::Stopping) { pulse.cancelled=true; return; }
@@ -386,7 +408,12 @@ void IdfHost::sample4(const std::uint8_t* p) {
   const int d=raw-pulse.origin;
   const unsigned gap=now_-pulse.last;
   pulse.gap=std::max(gap,pulse.gap);
+#ifdef G29_FFB_DRIVE_V5
+  if (gap>=30 || std::abs(d)>(pulse.played?(drive5::spring(pulse.settings.mode)?2000:180):32)) {
+    pulse.cause=gap>=30?"hid_gap":"travel_limit";
+#else
   if (gap>=30 || std::abs(d)>(pulse.played?180:32)) {
+#endif
     pulse.low=std::min(d,pulse.low); pulse.high=std::max(d,pulse.high);
     if (pulse.phase==Pulse4::Stopping) { pulse.cancelled=true; return; }
     ffb_stop(false); return;
@@ -409,7 +436,12 @@ void IdfHost::tick4() {
     }
     if (stop_sequence_!=pulse.baseline && !ffb_stop_pending_) {
       pulse.stop_ack=true; pulse.ack_ms=now_-pulse.sent;
+#ifdef G29_FFB_DRIVE_V5
+      if (pulse.ack_ms-pulse.stop_ms>40) { pulse.cause="late_stop"; pulse.cancelled=true; }
+      pulse.phase=pulse.cancelled || !pulse.play_ack ? Pulse4::Abort : Pulse4::After;
+#else
       pulse.phase=pulse.cancelled || !pulse.play_ack || (pulse.settings.overlay && !pulse.overlay_ack) || pulse.ack_ms>pulse.settings.ms+40 ? Pulse4::Abort : Pulse4::After;
+#endif
     }
     return;
   }
@@ -422,6 +454,50 @@ void IdfHost::tick4() {
     if (pulse.phase==Pulse4::Ready) pulse.cause=pulse.remaining(now_)?"hid_gap":"ready_expired";
     ffb_stop(false); return;
   }
+#ifdef G29_FFB_DRIVE_V5
+  if (pulse.phase==Pulse4::After) {
+    if (now_-pulse.sent>=pulse.ack_ms+200) {
+      pulse.phase=pulse.post>=12?Pulse4::Done:Pulse4::Abort;
+      pulse.verified=false;
+    }
+    return;
+  }
+  if (pulse.phase!=Pulse4::Before && pulse.phase!=Pulse4::Playing) return;
+  const auto& cfg=pulse.settings;
+  if (!drive5::held(pulse.epoch,cfg.first,now_)) {
+    const bool released=drive5::gate.load()==drive5::Released;
+    if (pulse.played && released) {
+      pulse.stop_ms=now_-pulse.sent;
+      pulse.phase=Pulse4::Stopping;
+    }
+    if (!released) pulse.cause="hold_lost";
+    ffb_stop(false);
+    return;
+  }
+  auto& run=pulse.drive;
+  const bool refresh=pulse.phase==Pulse4::Playing;
+  if (!refresh) {
+    if (now_-pulse.begin<100) return;
+    if (pulse.pre<7 || now_-pulse.begin>=120 || now_-pulse.last>15 || ffb_pending_ ||
+        ffb_state_ || !pulse.proof(now_)) { pulse.cause="precheck"; ffb_stop(false); return; }
+    pulse.sent=now_;
+    pulse.baseline=stop_sequence_;
+  } else {
+    if (now_-run.updated>=40) { pulse.cause="update_gap"; ffb_stop(false); return; }
+    if (ffb_pending_ || !pulse.play_ack || now_-run.updated<20) return;
+  }
+  run.tx=drive5::Run::encode(cfg.mode,pulse.center,cfg.cap,refresh,now_-pulse.sent);
+  if (!ffb_submit(run.tx.data())) {
+    if (!drive5::held(pulse.epoch,cfg.first,now_)) ffb_stop(false);
+    else ffb_fault();
+    return;
+  }
+  run.updated=now_;
+  if (!refresh) {
+    pulse.phase=Pulse4::Playing; pulse.played=true;
+    ffb_state_=3; ffb_started_=now_;
+  }
+#else
   if (pulse.phase==Pulse4::Before && now_-pulse.begin>=100) {
     if (pulse.configured && !pulse.config_ack) {
       if (now_-pulse.begin>=140) ffb_stop(false);
@@ -462,6 +538,7 @@ void IdfHost::tick4() {
     if (std::abs(pulse.raw-pulse.anchor)>48 || std::abs(pulse.raw-pulse.center)>200)
       pulse.verified=false;
   }
+#endif
 }
 #endif
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
@@ -474,6 +551,20 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
   if (!stop_sequence) {
+#ifdef G29_FFB_DRIVE_V5
+    const auto& cfg=pulse.settings;
+    const bool refresh=pulse.phase==Pulse4::Playing && pulse.played && pulse.play_ack &&
+                       ffb_state_==3 && now_-pulse.drive.updated>=20 && now_-pulse.drive.updated<40;
+    const bool start=pulse.phase==Pulse4::Before && pulse.proof(now_) && !pulse.played &&
+                     !ffb_state_ && now_==pulse.sent && now_-pulse.begin>=100;
+    if ((!start && !refresh) || pulse.cancelled || !cfg.valid() || !pulse.sign ||
+        drive5::direction(cfg.mode)!=pulse.sign || !pulse.verified || pulse.pre<7 ||
+        pulse.epoch!=transfer_epoch_ || !stop_sequence_ || pulse.baseline!=stop_sequence_ ||
+        ffb_stop_pending_ || now_-pulse.last>=30 || !safe4() || native_live ||
+        payload!=pulse.drive.tx.data() || !payload[0] ||
+        pulse.drive.tx!=drive5::Run::encode(cfg.mode,pulse.center,cfg.cap,refresh,now_-pulse.sent) ||
+        !drive5::held(pulse.epoch,cfg.first,now_)) return false;
+#else
     if (pulse.settings.enable_only && (native_live || native_used || boot_count_!=1 ||
         !stop_sequence_ || pulse.seq!=1 || pulse.series!=1 || pulse.sign!=1 ||
         pulse.configured || pulse.config_ack || pulse.overlay_sent)) return false;
@@ -483,6 +574,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
     if ((!starting && !adding) || pulse.pre<7 ||
         (pulse.sign!=1 && pulse.sign!=-1) || !pulse.settings.valid() || payload!=constant4(pulse) ||
         !safe4() || ffb_stop_pending_) return false;
+#endif
   } else
 #endif
   // Last-line allowlist, independent of the console, queue and task watchdog.
@@ -547,6 +639,9 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   return true;
 }
 void IdfHost::ffb_stop(bool fault) {
+#ifdef G29_FFB_DRIVE_V5
+  drive5::cancel();
+#endif
 #ifdef G29_FFB_SUPERVISED_V4
   native_wait=false;
   if (native_live) native_cancel=true;
@@ -609,6 +704,9 @@ bool IdfHost::ffb_out_recover() {
 }
 
 bool IdfHost::ffb_request(int command, BenchSpring spring) {
+#ifdef G29_FFB_DRIVE_V5
+  if (command) return false;
+#endif
 #ifdef G29_FFB_SUPERVISED_V4
   if (!command) native_wait=false;
 #endif
@@ -862,7 +960,11 @@ void IdfHost::ffb_tick() {
   tick4();
 #endif
   if (ffb_state_==3 && (!ffb_motion_safe() ||
+#ifdef G29_FFB_DRIVE_V5
+      now_-ffb_started_>=5000 || !drive5::held(pulse.epoch,pulse.settings.first,now_))) {
+#else
       std::uint32_t(now_-ffb_started_) >= (ffb_center_polarity_?3000u:250u))) {
+#endif
     // Défaut de santé = verrouillage ; fin de lease ou pédale = arrêt sans réactivation.
     ffb_stop(!ffb_healthy());
   }
@@ -921,6 +1023,9 @@ void IdfHost::ffb_tick() {
 }
 
 void IdfHost::open(std::uint8_t address) {
+#ifdef G29_FFB_DRIVE_V5
+  drive5::cancel(); drive5::checked_epoch=0;
+#endif
 #ifdef G29_FFB_SUPERVISED_V4
   native_live=native_cancel=false;
   if (pulse.active()) pulse.phase=Pulse4::Abort;
@@ -1055,6 +1160,18 @@ void IdfHost::completed(usb_transfer_t* t) {
     ++h.ffb_completed_;
 #ifdef G29_FFB_SUPERVISED_V4
     if (!h.ffb_tx_stop_) {
+#ifdef G29_FFB_DRIVE_V5
+      auto& p=h.pulse;
+      if (!p.played || p.epoch!=h.transport_.epoch() || p.epoch!=h.transfer_epoch_ ||
+          (p.phase!=Pulse4::Playing && p.phase!=Pulse4::Stopping) ||
+          t->data_buffer[0]!=(p.play_ack?0x1c:0x11) ||
+          std::memcmp(t->data_buffer,p.drive.tx.data(),7)) h.ffb_fault();
+      else {
+        if (p.play_ack) ++p.drive.updates;
+        else { std::memcpy(p.play_bytes,t->data_buffer,7); p.play_ack=true; }
+        p.drive.peak=std::max(p.drive.peak,p.drive.magnitude());
+      }
+#else
       if (h.pulse.settings.spring && h.pulse.configured && !h.pulse.config_ack) {
         if (h.pulse.phase!=Pulse4::Before || h.pulse.epoch!=h.transport_.epoch() ||
             !constant4(h.pulse) || std::memcmp(t->data_buffer,constant4(h.pulse),7)) h.ffb_fault();
@@ -1076,6 +1193,7 @@ void IdfHost::completed(usb_transfer_t* t) {
         std::memcpy(h.pulse.play_bytes,t->data_buffer,7);
         h.pulse.play_ack=true;
       }
+#endif
       return;
     }
 #endif

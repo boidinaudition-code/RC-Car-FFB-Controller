@@ -188,6 +188,9 @@ int main() {
     assert(f.host.pulse.phase==Pulse4::Ready && f.host.pulse.proof(f.t));
     assert(packets.size()==(f.host.native_live?6u:7u));
   };
+#ifdef G29_FFB_DRIVE_V5
+#include "drive5_bench.inc"
+#else
   {
     Fixture f(10,-2);
     assert(f.host.ffb_request(0)); f.advance(1); assert_packet(0xf5);
@@ -522,6 +525,7 @@ int main() {
     assert(!f.host.pulse.played && !f.host.pulse.active());
     for (const auto& packet:packets) assert(packet[0]!=0x11);
   }
+#endif
 #endif
 #ifdef G29_FFB_SUPERVISED_V3
   {

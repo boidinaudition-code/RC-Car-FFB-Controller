@@ -1,4 +1,7 @@
 #pragma once
+#ifdef G29_FFB_DRIVE_V5
+#include "drive5.hpp"
+#endif
 #include <cstdint>
 #include <string_view>
 namespace rc::usb {
@@ -12,18 +15,32 @@ struct Pulse4 {
   unsigned check_start{}, last_check{}, stable_start{}, hits{}, stable_count{};
   int raw{}, anchor{};
   bool verified{};
+#ifdef G29_FFB_DRIVE_V5
+  drive5::Run drive{};
+#endif
   struct Settings {
     unsigned level=1, ms=60;
     bool spring=false, newlg=false;
     unsigned overlay=0; // constant level on top of a configured spring
     bool enable_only=false; // 0x14 with unknown stored gain, motor supply disconnected
+#ifdef G29_FFB_DRIVE_V5
+    DriveMode mode=DriveMode::None;
+    unsigned first{}, cap=6;
+    const char* method() const { return drive5::name(mode); }
+#else
     const char* method() const { return enable_only?"enable_only":spring && !overlay?"center":newlg?"new-lg4ff":"linux"; }
+#endif
     bool valid() const {
+#ifdef G29_FFB_DRIVE_V5
+      return !spring && !enable_only && !newlg && !overlay && level==1 && ms==60 &&
+             cap && cap<=6 && (mode==DriveMode::None || drive5::direction(mode)!=0);
+#else
       if (enable_only) return spring && !level && ms==60 && !newlg && !overlay;
       if (!level || level>(spring?5u:6u) || ms<30 || ms>150 || ms%10) return false;
       if (!overlay) return !(spring && newlg);
       // Conservative budget in command units, not measured shaft torque.
       return spring && ms>=60 && overlay<=6 && 127*level+100*overlay<=5*127;
+#endif
     }
   };
   Settings settings{};
@@ -105,7 +122,12 @@ struct Pulse4 {
   bool can_prepare() const {
     return complete() || ((phase==Idle || phase==Abort) && !sign && !played && !play_ack);
   }
+#ifdef G29_FFB_DRIVE_V5
+  bool follow() const { return false; }
+  int travel() const { return checking()?2500:(!played?200:(drive5::spring(settings.mode)?1800:800)); }
+#else
   bool follow() const { return !settings.enable_only && complete() && verified && series<3; }
+#endif
   bool first_ready() const {
     return phase==Ready && verified && !seq && !series && !sign && !played;
   }
