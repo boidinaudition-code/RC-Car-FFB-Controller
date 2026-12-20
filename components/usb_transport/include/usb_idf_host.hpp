@@ -34,7 +34,7 @@ class IdfHost {
   // Explicit bench-only request, serviced by USB task.
 #ifdef G29_FFB_SUPERVISED_V4
   Pulse4 pulse;
-  bool request4(int,unsigned,int);
+  bool request4(int,unsigned,int,Pulse4::Settings settings={});
   bool safe4() const;
   void sample4(const std::uint8_t*);
   void tick4();
@@ -71,6 +71,13 @@ class IdfHost {
   // Envoi d'une commande de bascule via SET_REPORT (EP0) ou OUT endpoint.
   bool submit_switch_cmd(const std::uint8_t* payload, std::size_t len);
 
+  unsigned stop_index() const {
+#ifdef G29_FFB_SUPERVISED_V4
+    if (stop_sequence_ && pulse.settings.spring && pulse.played &&
+        pulse.epoch==transfer_epoch_ && ffb_stage_<2) return 1u-ffb_stage_;
+#endif
+    return ffb_stage_;
+  }
   bool ffb_submit(const std::uint8_t* payload, bool stop_sequence=false);
   bool ffb_target() const;
   bool ffb_button_held_{};
