@@ -250,6 +250,13 @@ int main() {
   }
   {
     Pulse4::Settings s;
+    assert(Pulse4::parse("p+ 1 60 new",s)==1 && s.newlg && s.valid());
+    assert(Pulse4::parse("p- 6 150 linux",s)==-1 && !s.newlg);
+    assert(Pulse4::parse("p- 6 150 new",s)==-1 && s.newlg);
+    assert(Pulse4::parse("p+",s)==1 && !s.newlg);
+    for (auto line:{"p+ 7 60 new","p+ 6 160 new","p+ 6 60 NEW","p- 6 60 new ","center 1 60 new","p+ new","p+ 6 60 new linux"})
+      assert(Pulse4::command(line)==9);
+    s={1,60,true,true}; assert(!s.valid());
     unsigned pct=0;
     assert(Pulse4::preview("center_preview 10",pct) && pct==10);
     assert(Pulse4::slope(10)==0 && Pulse4::gain(10)==19 && Pulse4::slope(12)==1);
@@ -257,15 +264,17 @@ int main() {
     assert(Pulse4::parse("p- 6 150",s)==-1 && !s.spring && s.level==6 && s.ms==150);
     for (auto line:{"p+ 0 60","p- 7 30","p+ 1 32","p+ 1 160","p+ 6 150x","center 10 100","center 6 100","center 0 30","p+ 2 -1"})
       assert(Pulse4::command(line)==9);
+    for (unsigned modes=0;modes<4;++modes) {
     Fixture f;
     qualify(f);
     const auto epoch=f.transport.epoch();
     const auto start=f.host.pulse.prepared;
     for (int n=0;n<3;++n) {
+      const bool alternate=(modes & (1u<<n))!=0;
       if (n<2) for (int j=0;j<1100;++j) step(f,31122);
       unsigned ms=n==0?30:n==1?150:100;
       int sign=n==1?-1:1;
-      assert(f.host.request4(sign,epoch,31122,{n==1?6u:2u,ms,n==2}));
+      assert(f.host.request4(sign,epoch,31122,{n==1?6u:2u,ms,n==2,alternate && n!=2}));
       assert(!f.host.request4(sign,epoch,31122));
       unsigned sent=100+(n==2?10:0);
       for (unsigned j=10;j<=sent+ms+220;j+=10) {
@@ -274,8 +283,13 @@ int main() {
           const Payload expected{254,13,0,0,3,0,0};
           assert(out && packets.back()==expected); finish_out();
         } else if (j==sent) {
-          if (n==2) assert_packet(0x14); else assert_packet(0x11,n==0?2:-6);
+          if (n==2) assert_packet(0x14); else if (alternate) {
+            const Payload expected{17,0,std::uint8_t(n==0?130:122),0,0,0,0};
+            assert(out && packets.back()==expected);
+          } else assert_packet(0x11,n==0?2:-6);
           finish_out();
+          assert(f.host.pulse.play_ack);
+          for (int k=0;k<7;++k) assert(f.host.pulse.play_bytes[k]==packets.back()[k]);
         } else if (j==sent+ms) { assert_packet(n==2?0xf5:0x13); finish_out(); }
         else if (j==sent+ms+10) { assert_packet(n==2?0x13:0xf5); finish_out(); }
         else assert(!out);
@@ -287,6 +301,7 @@ int main() {
     }
     assert(!f.host.request4(1,epoch,31122));
     assert(f.host.request4(0,epoch,31122));
+    }
   }
   {
     Fixture f;
