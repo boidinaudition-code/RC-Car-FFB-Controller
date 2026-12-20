@@ -306,7 +306,7 @@ static const std::uint8_t* constant4(const Pulse4& p) {
 bool IdfHost::safe4() const {
   if (!ffb_motion_safe() || ffb_errors_ || closing_ || !boot_epoch_ ||
       boot_epoch_!=transport_.epoch() || boot_epoch_!=pulse.epoch ||
-      !stop_sequence_ || ffb_state_==4 || rc::supervised::stalled.load() ||
+      (!stop_sequence_ && !native_initialized()) || ffb_state_==4 || rc::supervised::stalled.load() ||
       rc::supervised::stop_needed.load()) return false;
   const auto& r=transport_.latest();
   const int raw=r.bytes[4]+256*r.bytes[5];
@@ -315,6 +315,8 @@ bool IdfHost::safe4() const {
 }
 bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
   if (!settings.valid()) return false;
+  if (native_live && (!native_initialized() || settings.spring ||
+      (sign && (settings.level!=1 || settings.ms!=60 || now_-native_start>=59000)))) return false;
   if (!sign && pulse.can_prepare() && center>=29768 && center<=35768) {
     if (ffb_pending_ || ffb_state_ || ffb_stop_pending_ || ffb_errors_ ||
         !epoch || epoch!=boot_epoch_ || epoch!=transport_.epoch()) return false;
@@ -525,6 +527,8 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 }
 void IdfHost::ffb_stop(bool fault) {
 #ifdef G29_FFB_SUPERVISED_V4
+  native_wait=false;
+  if (native_live) native_cancel=true;
   if (pulse.follow()) pulse.verified=false;
   if (pulse.active() && pulse.phase!=Pulse4::Stopping) {
     pulse.cancelled=true;
@@ -584,6 +588,9 @@ bool IdfHost::ffb_out_recover() {
 }
 
 bool IdfHost::ffb_request(int command, BenchSpring spring) {
+#ifdef G29_FFB_SUPERVISED_V4
+  if (!command) native_wait=false;
+#endif
   if (command && !spring.valid()) return false;
 #ifndef RC_FFB_PREFLIGHT
   (void)command; return false;
@@ -813,13 +820,24 @@ void IdfHost::ffb_tick() {
   if (!session_stop_started_ && station_idle_ && reading_ && idle_auto_attempted_ &&
       !closing_ && transport_.connected() && ffb_target()) {
     session_stop_started_=true;
-    ffb_stop(ffb_state_==4); // keep fault latched even after successful F5
+#ifdef G29_FFB_SUPERVISED_V4
+    const bool preserve=native_wait && now_-native_start<20000 && !ffb_state_ && !ffb_errors_ &&
+        !ffb_stop_pending_ && !ffb_pending_ && !rc::supervised::stalled && !rc::supervised::stop_needed;
+#endif
+    ffb_stop(ffb_state_==4);
+#ifdef G29_FFB_SUPERVISED_V4
+    if (preserve) { native_live=true; native_start=now_; }
+#endif
   }
   if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=kOutDeadline) ffb_fault();
 #ifdef RC_G29_WATCHDOG
   if (wd_!=Wd::Idle) { wd_tick(); return; }
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
+  if (native_wait && now_-native_start>=20000) native_wait=false;
+  if (native_live && !native_cancel && (now_-native_start>=60000 || closing_ ||
+      !transport_.connected() || rc::supervised::stalled || rc::supervised::stop_needed ||
+      (boot_epoch_ && now_-native_start>=1000 && !ffb_healthy()))) ffb_stop(false);
   tick4();
 #endif
   if (ffb_state_==3 && (!ffb_motion_safe() ||
@@ -883,6 +901,7 @@ void IdfHost::ffb_tick() {
 
 void IdfHost::open(std::uint8_t address) {
 #ifdef G29_FFB_SUPERVISED_V4
+  native_live=native_cancel=false;
   if (pulse.active()) pulse.phase=Pulse4::Abort;
 #endif
   session_stop_started_=false;
@@ -1101,7 +1120,7 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
     if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
 #if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
-      const bool boot=!h.stop_sequence_ && h.session_stop_started_ &&
+      const bool boot=!h.stop_sequence_ && !h.boot_epoch_ && h.session_stop_started_ &&
           h.ffb_state_==1 && !h.closing_
 #ifdef G29_RAMP24_V2
           && !h.wd_trace.cycles
@@ -1113,6 +1132,16 @@ void IdfHost::completed(usb_transfer_t* t) {
         return;
       }
       if (!boot && h.ffb_stage_>=2) { h.ffb_stage_=0; return; }
+#ifdef G29_FFB_SUPERVISED_V4
+      if (boot && h.native_live) {
+        if (h.native_cancel && h.ffb_stage_>=2) {
+          // A STOP arrived after skipping F5. Restart with the full sequence.
+          h.native_live=false; h.ffb_stage_=0; return;
+        }
+        if (h.native_cancel) h.native_live=false;
+        else if (!h.ffb_stage_) ++h.ffb_stage_; // omit only F5
+      }
+#endif
       if (++h.ffb_stage_ < (boot?kRampInitCount:2u)) return;
       {
 #else
@@ -1147,7 +1176,14 @@ void IdfHost::completed(usb_transfer_t* t) {
             ++h.boot_count_;
           }
 #endif
+#ifdef G29_FFB_SUPERVISED_V4
+          if (!boot && h.native_live) {
+            h.native_live=false; h.pulse.verified=false;
+            ++h.stop_sequence_;
+          } else if (!h.native_live && (boot || h.stop_sequence_)) ++h.stop_sequence_;
+#else
           if (boot || h.stop_sequence_) ++h.stop_sequence_;
+#endif
 #else
           ++h.stop_sequence_;
 #endif
@@ -1320,7 +1356,11 @@ void IdfHost::step(std::uint32_t now) {
   if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
-      transport_.latest().valid && poll) {
+      (transport_.latest().valid
+#ifdef G29_FFB_SUPERVISED_V4
+       || native_live
+#endif
+      ) && poll) {
     request_get_report();
   }
   if (reading_ && !closing_ && !input_pending_) {
