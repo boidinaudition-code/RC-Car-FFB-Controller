@@ -274,9 +274,16 @@ void service_client_task(void*) {
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
     if (svc_get_req.exchange(false)) host.request_get_report();
 #ifdef G29_FFB_SUPERVISED_V4
+    static unsigned rejected=0;
+    static const char* reject_reason="none";
     if (trial!=9) {
       if (now-trial_time>=40 || transport.epoch()!=trial_epoch ||
           !host.request4(trial,trial_epoch,trial_center)) {
+        if (!trial) {
+          ++rejected;
+          reject_reason=now-trial_time>=40?"queue_timeout":
+            transport.epoch()!=trial_epoch?"epoch_changed":"check_center_inputs_or_usb";
+        }
         if (host.pulse.phase==Pulse4::Ready) host.ffb_request(0);
       }
       trial=9;
@@ -285,6 +292,8 @@ void service_client_task(void*) {
     UsbRuntimeSnapshot next{};
 #ifdef G29_FFB_SUPERVISED_V4
     next.pulse=host.pulse;
+    next.prepare_rejects=rejected;
+    next.prepare_reason=reject_reason;
 #endif
 #ifdef RC_G29_WATCHDOG
     next.wd_trace=host.wd_trace;
