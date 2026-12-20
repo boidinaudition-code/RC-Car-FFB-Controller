@@ -231,6 +231,23 @@ int main() {
     assert(!p.check_sample(14030,p.center) && !std::strcmp(p.reason(),"step_timeout"));
     assert(!p.verified);
   }
+  assert(Pulse4::command("p+")==1 && Pulse4::command("p-")==-1);
+  assert(Pulse4::command("p")==9 && Pulse4::command("+")==9 && Pulse4::command("p++")==9);
+  assert(Pulse4::command("pulse_prepare")==0 && Pulse4::command("p+ ")==9);
+  {
+    Fixture f;
+    const auto epoch=f.transport.epoch();
+    qualify(f);
+    for (int j=0;j<501 && f.host.pulse.active();++j) step(f,31122);
+    assert(f.host.pulse.phase==Pulse4::Abort && f.host.pulse.can_prepare());
+    assert(!f.host.request4(0,epoch,31122)); // STOP pending
+    assert_packet(0x13); finish_out(); f.advance(1); assert_packet(0xf5); finish_out();
+    assert(f.host.request4(0,epoch,31122));
+    assert(f.host.pulse.phase==Pulse4::Left && !f.host.pulse.verified && !f.host.pulse.cause);
+    assert(!f.host.request4(1,epoch,31122));
+    assert(!f.host.pulse.prepared && !f.host.pulse.stable_count);
+    for (const auto& packet:packets) assert(packet[0]!=0x11);
+  }
   // After PLAY, every abort must preempt the timer and cannot replay.
   for (int reason=0;reason<5;++reason) {
     Fixture f;
@@ -252,6 +269,7 @@ int main() {
     }
     finish_out(); f.advance(1); assert_packet(0xf5); finish_out(); f.advance(1);
     assert(f.host.pulse.phase==Pulse4::Abort && f.host.pulse.stop_ack);
+    assert(!f.host.pulse.can_prepare());
     assert(!f.host.request4(0,epoch,31122));
   }
   for (int sign:{-1,1}) {
