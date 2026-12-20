@@ -1,4 +1,7 @@
 #pragma once
+#ifdef G29_FFB_SUPERVISED_V4
+#include "pulse4.hpp"
+#endif
 #include "usb_transport.hpp"
 #include "usb/usb_host.h"
 
@@ -29,6 +32,13 @@ class IdfHost {
   bool request_set_idle(std::uint8_t duration_units);
   bool request_get_report();
   // Explicit bench-only request, serviced by USB task.
+#ifdef G29_FFB_SUPERVISED_V4
+  Pulse4 pulse;
+  bool request4(int,unsigned,int);
+  bool safe4() const;
+  void sample4(const std::uint8_t*);
+  void tick4();
+#endif
   bool ffb_request(int command, BenchSpring spring={});
 #ifdef RC_G29_WATCHDOG
   WatchdogTrace wd_trace{};
