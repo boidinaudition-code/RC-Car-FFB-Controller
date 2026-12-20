@@ -30,7 +30,7 @@ namespace {
 using usb::UsbRuntimeSnapshot;
 nvs_handle_t nv{};
 bool available=false;
-enum Fault : unsigned char { Clear, Reboot, Input, Storage, Deadline };
+enum Fault : unsigned char { Clear, Reboot, Input, Storage, Deadline, Trial };
 Fault fault=Clear;
 Link link;
 std::uint32_t now_ms() { return static_cast<std::uint32_t>(esp_timer_get_time()/1000); }
@@ -160,7 +160,7 @@ void start(bool storage) {
 bool latched() { return fault!=Clear || stalled; }
 // Caller owns station mutex. An absent wheel is a valid idle state, not a CPU hang.
 void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
-#ifdef G29_FFB_SUPERVISED_V2
+#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
   static StopGuard guard;
   const bool missing=guard.expired(native(u),u.usb_epoch,u.stop_epoch,u.stop_sequence,now);
 #else
@@ -168,6 +168,11 @@ void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
 #endif
   const bool bad=link.fault(native(u),fresh(u,now),u.usb_epoch,u.ffb_errors,
                             u.ffb_state>=2 || u.hid_dropped!=0);
+#ifdef G29_FFB_SUPERVISED_V4
+  if (fault==Trial && (bad || missing || stalled) &&
+      (u.ffb_state!=3 || !native(u) || !fresh(u,now) || u.hid_dropped || u.ffb_errors || stalled ||
+       u.pulse.epoch!=u.usb_epoch)) stop_needed=true;
+#endif
   if (fault==Clear && (bad || missing || stalled)) {
     stop_needed=true;
     save(stalled?Deadline:Input);
@@ -202,8 +207,30 @@ std::string run(const UsbRuntimeSnapshot& u,std::uint32_t now,const char* args) 
   return R"({"queued":false,"output_enabled":false})";
 }
 #endif
+#ifdef G29_FFB_SUPERVISED_V4
+static bool attempted=false;
+static bool eligible(const UsbRuntimeSnapshot& u,unsigned now) {
+  return native(u) && fresh(u,now) && link.seen && link.epoch==u.usb_epoch &&
+      confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) && !u.ffb_state &&
+      !u.hid_dropped && !u.ffb_errors && !stalled && !stop_needed && feeds.load()>0 && available;
+}
+bool permit4(const UsbRuntimeSnapshot& u,unsigned now,int sign) {
+  if (attempted || latched() || !eligible(u,now) ||
+      u.pulse.phase!=(sign?usb::Pulse4::Ready:usb::Pulse4::Idle)) return false;
+  if (sign) {
+    attempted=true;
+    save(Reboot); // persistent reset lock also understood by V1..V3
+    if (fault!=Reboot) return false;
+    fault=Trial;
+  }
+  return true;
+}
+#endif
 std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
-#ifdef G29_FFB_SUPERVISED_V2
+#ifdef G29_FFB_SUPERVISED_V4
+  const bool ok=eligible(u,now);
+  if (ack && (attempted || u.pulse.active())) return R"({"ack":false})";
+#elif defined(G29_FFB_SUPERVISED_V2)
   const bool ok=ready(u,now) && link.seen && link.epoch==u.usb_epoch;
 #else
   const bool ok=native(u) && fresh(u,now) && u.stop_sequence && !u.ffb_state &&
@@ -214,9 +241,20 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
     if (fault!=Clear) save(Clear);
     return fault==Clear?R"({"ack":true,"output_enabled":false})":R"({"ack":false,"output_enabled":false})";
   }
-  static constexpr const char* labels[]={"none","reset","usb","storage","deadline"};
+  static constexpr const char* labels[]={"none","reset","usb","storage","deadline","trial"};
   char msg[768];
-#ifdef G29_FFB_SUPERVISED_V2
+#ifdef G29_FFB_SUPERVISED_V4
+  const auto& p=u.pulse;
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4","phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+    p.name(),labels[stalled?Deadline:fault],unsigned(ok),
+    (p.phase==usb::Pulse4::Ready || p.phase==usb::Pulse4::Before || (p.played && !p.stop_ack))?"false":"true",
+    p.played && !p.stop_ack?"true":"false",unsigned(u.usb_epoch),u.stop_epoch,
+    unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence)),
+    unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) &&
+      (!p.played || (p.stop_ack && p.epoch==u.usb_epoch))),
+    p.sign,unsigned(p.play_ack),p.stop_ms,p.ack_ms,unsigned(p.stop_ack),p.pre,p.samples,p.post,p.gap,
+    p.origin,p.low,p.high,
+#elif defined(G29_FFB_SUPERVISED_V2)
 #ifdef G29_FFB_SUPERVISED_V3
   std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V3","led":%u,)"
 #else
