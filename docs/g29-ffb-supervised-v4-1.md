@@ -19,12 +19,16 @@ Fixer la base, laisser la jante dégagée, voiture hors tension, CYD sur Conduit
 3. Revenir à ±200 du centre, stabiliser au moins 500 ms dans ±48 de la position de référence, au moins 20 échantillons. Relâcher complètement. Vérifier ready puis sv_status, sensor_ok=1, remaining_ms positif, output_enabled=false. Aucune commande automatique de force. Pour le premier contrôle laisser expirer les cinq secondes. Attendre abort et vérifier play_ack=0 et locked=true. ffb_stop annule également.
 4. Si le capteur se fige, si le 24 V est interrompu, en cas de perte USB ou d'erreur, ne pas lancer de commande. Couper le 24 V, débrancher le volant USB puis redémarrer la S3 pour un nouvel essai. Ne jamais restaurer le 24 V sur une session conservée.
 
+## Refaire une préparation
+
+Après expiration ou interruption avant toute confirmation moteur acceptée, attendre la fin du STOP et vérifier sv_status (healthy=1, stop_ok=1, errors=0, fault=none, output_enabled=false). Recentrer et relancer pulse_prepare sans redémarrage. Chaque tentative exige le parcours complet. Une confirmation acceptée consomme la tentative moteur même si la suite échoue. En cas de défaut, ne pas réessayer avant diagnostic.
+
 ## Fonctions de banc motorisé
 
-Après validation du contrôle précédent, sur une nouvelle session et après une nouvelle vérification complète, une seule commande explicite est admise. Ne jamais envoyer les deux ni préparer un collage de plusieurs lignes. Les anciennes commandes CONFIRM sont rejetées.
+Après validation du contrôle précédent, après une nouvelle vérification complète, une seule commande explicite est admise. Ne jamais envoyer les deux ni préparer un collage de plusieurs lignes. Commencer la saisie après READY, puis valider par Entrée dans les cinq secondes. Ne rien pré-saisir. Sans confirmation, aucune impulsion. Les anciennes commandes CONFIRM sont rejetées.
 
-- pulse_run + MOTOR_CONFIRM sélectionne le niveau brut 129.
-- pulse_run - MOTOR_CONFIRM sélectionne le niveau brut 127.
+- `p+` ou `pulse_run + MOTOR_CONFIRM` sélectionne le niveau brut 129.
+- `p-` ou `pulse_run - MOTOR_CONFIRM` sélectionne le niveau brut 127.
 
 Le neutre vaut 128. Le signe ne garantit pas le sens mécanique. Jante libre et mains éloignées, opérateur à la coupure 24 V. En cas de doute ou de mouvement persistant, couper immédiatement le 24 V. La fenêtre de saisie est de 5000 ms après ready, le reste des 6000 ms est réservé à la file et au contrôle final. Avant envoi, contrôle sur 100 ms avec au moins 7 observations, écart maximal 32 unités. Une perte de rapport de 30 ms en phase prête ou de capture entraîne l'arrêt. Interruption si déplacement supérieur à 180 unités après envoi, bouton ou pédale. STOP demandé à 60 ms par la S3. Une constante Logitech peut persister en cas de perte USB. Aucun délai mécanique garanti. Le watchdog ne remplace pas la coupure physique.
 
