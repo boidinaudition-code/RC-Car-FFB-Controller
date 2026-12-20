@@ -61,6 +61,8 @@ struct UsbRuntimeSnapshot {
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
   Pulse4 pulse;
+  unsigned prepare_rejects{};
+  const char* prepare_reason="none";
 #endif
   unsigned stop_sequence{}, stop_epoch{}, boot_count{};
   unsigned ffb_state{}, ffb_completed{}, ffb_errors{};
