@@ -151,7 +151,7 @@ void console_task(void* arg) {
           const auto& w=usb.wd_trace;
 #ifdef RC_G29_LED_SILENCE
           char msg[320];
-          std::snprintf(msg,sizeof(msg),R"({"profile":"led_silence","result":"%s","target_ms":%u,"fixed_ack":%u,"led_ack":%u,"timer_ack":%u,"suspended":%u,"elapsed_ms":%u,"used":%u,"stops":%u})",
+          std::snprintf(msg,sizeof(msg),R"({"profile":"led_sof","result":"%s","target_ms":%u,"fixed_ack":%u,"led_ack":%u,"timer_ack":%u,"suspended":%u,"elapsed_ms":%u,"used":%u,"stops":%u})",
               w.result,w.cycles*2u,unsigned(w.fixed_ack),unsigned(w.led_ack),unsigned(w.watchdog_ack),
               unsigned(w.suspended),w.elapsed,unsigned(w.used),usb.stop_sequence);
 #elif defined(RC_G29_WD24)
