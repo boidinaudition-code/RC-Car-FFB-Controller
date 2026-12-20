@@ -308,7 +308,7 @@ bool IdfHost::request4(int sign,unsigned epoch,int center) {
     return true;
   }
   if ((sign!=1 && sign!=-1) || pulse.phase!=Pulse4::Ready || epoch!=pulse.epoch ||
-      center!=pulse.center || now_-pulse.prepared>=5800 || !pulse.proof(now_) || now_-pulse.last_check>=30 || !safe4() || ffb_pending_ || ffb_state_) return false;
+      center!=pulse.center || now_-pulse.prepared>=5800 || !pulse.remaining(now_) || now_-pulse.last_check>=30 || !safe4() || ffb_pending_ || ffb_state_) return false;
   const auto& r=transport_.latest();
   pulse.sign=sign;
   pulse.origin=r.bytes[4]+256*r.bytes[5];
@@ -319,17 +319,24 @@ bool IdfHost::request4(int sign,unsigned epoch,int center) {
 void IdfHost::sample4(const std::uint8_t* p) {
   if (!pulse.active()) return;
   const int raw=p[4]+256*p[5];
-  if (p[0]!=8 || p[1] || p[2] || p[3] || p[6]<250 || p[7]<250 || p[8]<250 ||
-      std::abs(raw-pulse.center)>(pulse.checking()?2500:(pulse.played?800:200))) {
+  pulse.raw=raw;
+  if (p[0]!=8 || p[1] || p[2] || p[3]) pulse.cause="button";
+  else if (p[6]<250 || p[7]<250 || p[8]<250) pulse.cause="pedal";
+  else if (std::abs(raw-pulse.center)>(pulse.checking()?2500:(pulse.played?800:200)))
+    pulse.cause=pulse.checking()?"travel_limit":"off_center";
+  if (pulse.cause) {
+    if (pulse.phase==Pulse4::Stopping) { pulse.cancelled=true; return; }
     ffb_stop(false); return;
   }
   if (pulse.checking()) {
     if (!pulse.check_sample(now_,raw)) ffb_stop(false);
     return;
   }
-  pulse.raw=raw;
   if (pulse.phase==Pulse4::Ready) {
-    if (now_-pulse.last_check>=30 || std::abs(raw-pulse.anchor)>48) { ffb_stop(false); return; }
+    if (now_-pulse.last_check>=30 || std::abs(raw-pulse.anchor)>48) {
+      pulse.cause=now_-pulse.last_check>=30?"hid_gap":"center_moved";
+      ffb_stop(false); return;
+    }
     pulse.last_check=now_;
   }
   if (!pulse.collecting()) return;
@@ -360,9 +367,13 @@ void IdfHost::tick4() {
     }
     return;
   }
-  if (!safe4() || (pulse.collecting() && now_-pulse.last>=30)) { ffb_stop(false); return; }
-  if ((pulse.checking() && (now_-pulse.check_start>=20000 || now_-pulse.last_check>=60)) ||
-      (pulse.phase==Pulse4::Ready && (!pulse.proof(now_) || now_-pulse.last_check>=30))) {
+  if (!safe4() || (pulse.collecting() && now_-pulse.last>=30)) {
+    pulse.cause=pulse.collecting() && now_-pulse.last>=30?"hid_gap":"usb_or_interlock";
+    ffb_stop(false); return;
+  }
+  if ((pulse.checking() && !pulse.timely(now_)) ||
+      (pulse.phase==Pulse4::Ready && (!pulse.remaining(now_) || now_-pulse.last_check>=30))) {
+    if (pulse.phase==Pulse4::Ready) pulse.cause=pulse.remaining(now_)?"hid_gap":"ready_expired";
     ffb_stop(false); return;
   }
   if (pulse.phase==Pulse4::Before && now_-pulse.begin>=100) {
