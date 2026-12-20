@@ -137,7 +137,58 @@ static bool suspended=false;
 extern "C" bool rc_led_suspended() { return suspended; }
 #endif
 int main() {
-#ifdef G29_RAMP_QUAL
+#ifdef G29_RAMP24
+  static_assert(ramp_command("ramp_run + 24V_OFF")==kFfbBenchNoRequest);
+  static_assert(ramp_command("ramp24_run +")==kFfbBenchNoRequest);
+  static_assert(ramp_command("ramp24_run - CONFIRM")==kRampMinus);
+  auto prepare=[](Fixture& f) {
+    assert(!f.host.ffb_request(kRampPlus));
+    assert(f.host.ffb_request(kRampCheck));
+    assert(!f.host.ffb_request(kRampMinus));
+    for(int i=0;i<10;i++) { f.advance(50); f.report(); assert(!out); }
+    assert(f.host.wd_trace.ready);
+  };
+  for(int cmd:{kRampPlus,kRampMinus}) {
+    Fixture f(UINT32_MAX-200); prepare(f);
+    assert(f.host.ffb_request(cmd)); assert(!f.host.ffb_request(cmd));
+    f.advance(1); assert_packet(0x0d,1); finish_out();
+    f.advance(1); assert(packets.back()==(cmd==kRampPlus?ramp_plus:ramp_minus)); finish_out();
+    f.advance(60); f.report(31132);
+    f.advance(59); assert(!out);
+    f.advance(1); assert_packet(0x13); finish_out();
+    f.advance(1); assert_packet(0x0d); finish_out(); f.stop_end();
+    assert(f.host.wd_trace.peak==10 && f.host.wd_trace.stop_ms==120);
+    assert(f.host.wd_trace.cleanup_ack && !f.host.ffb_request(kRampCheck));
+  }
+  {
+    Fixture f; prepare(f); assert(f.host.ffb_request(kRampPlus));
+    f.advance(1); finish_out(); f.advance(1); f.advance(30); finish_out();
+    f.advance(89); assert(!out); f.advance(1); assert_packet(0x13);
+    f.advance(32); finish_out(); f.advance(1); finish_out(); f.stop_end();
+    assert(std::strcmp(f.host.wd_trace.result,"late_stop")==0);
+  }
+  {
+    Fixture f; prepare(f); assert(f.host.ffb_request(kRampMinus));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    assert(f.host.ffb_request(0)); f.stop_end(4);
+    assert(!f.host.ffb_request(kRampCheck));
+  }
+  for(int i=0;i<5;i++) {
+    Fixture f; prepare(f);
+    if(i==0) { for(int j=0;j<190;j++){ f.advance(50); f.report(); } }
+    if(i==1) f.advance(185);
+    if(i==2) f.report(31122,100);
+    if(i==3) assert(f.host.ffb_request(0));
+    if(i==4) event(false);
+    assert(!f.host.ffb_request(kRampPlus) && !f.host.wd_trace.ready);
+  }
+  {
+    Fixture f; prepare(f); assert(f.host.ffb_request(kRampPlus));
+    f.advance(1); finish_out(); f.advance(1); finish_out();
+    f.report(31500); assert(f.host.ffb_state()==4);
+    assert_packet(0x13);
+  }
+#elif defined(G29_RAMP_QUAL)
   {
     Fixture f; assert(f.host.ffb_request(kRampPlus));
     f.advance(1); finish_out(); f.advance(1); finish_out();
