@@ -69,6 +69,7 @@ struct Pulse4 {
         (direction==1 || direction==-1) && ((phase==Ready && verified && !played && !sign) || follow());
   }
   static constexpr unsigned step_ms=5000;
+  static constexpr unsigned ready_ms=30000;
   const char* cause=nullptr;
   const char* reason() const {
     return cause?cause:(phase==Abort?"stop_or_interlock":"none");
@@ -84,12 +85,12 @@ struct Pulse4 {
   }
   bool checking() const { return phase>=Left && phase<=Center; }
   bool proof(unsigned now) const {
-    return verified && (phase==Ready || phase==Before) && now-prepared<6000;
+    return verified && (phase==Ready || phase==Before) && now-prepared<ready_ms+1000;
   }
   unsigned remaining(unsigned now) const {
     const unsigned age=now-prepared;
-    const bool subsequent=follow() && now-stable_since>=500 && now-stable_since<5000;
-    return ((phase==Ready && proof(now)) || subsequent) && age<5000 ? 5000-age : 0;
+    const bool subsequent=follow() && now-stable_since>=500 && now-stable_since<ready_ms;
+    return ((phase==Ready && proof(now)) || subsequent) && age<ready_ms ? ready_ms-age : 0;
   }
   bool check_sample(unsigned now,int value) {
     const unsigned dt=now-last_check;
