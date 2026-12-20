@@ -286,7 +286,18 @@ bool IdfHost::bench_led(unsigned epoch,bool on) {
 }
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
-static constexpr std::uint8_t constant4[][7]={{0x11,8,127,128,0,0,0},{0x11,8,129,128,0,0,0}};
+static_assert(kFfbBenchMaxLevel==6);
+static const std::uint8_t* constant4(const Pulse4& p) {
+  static constexpr std::uint8_t data[][7]={
+    {17,8,122,128},{17,8,123,128},{17,8,124,128},{17,8,125,128},{17,8,126,128},{17,8,127,128},
+    {17,8,129,128},{17,8,130,128},{17,8,131,128},{17,8,132,128},{17,8,133,128},{17,8,134,128}};
+  static constexpr std::uint8_t springs[][7]={
+    {254,13,0,0,1},{254,13,0,0,3},{254,13,0,0,5},{254,13,0,0,7},{254,13,0,0,9}};
+  static constexpr std::uint8_t enable[7]={0x14};
+  if (!p.settings.valid() || (p.sign!=1 && p.sign!=-1)) return nullptr;
+  if (p.settings.spring) return p.config_ack?enable:springs[p.settings.level-1];
+  return data[p.sign>0?5+p.settings.level:6-p.settings.level];
+}
 bool IdfHost::safe4() const {
   if (!ffb_motion_safe() || ffb_errors_ || closing_ || !boot_epoch_ ||
       boot_epoch_!=transport_.epoch() || boot_epoch_!=pulse.epoch ||
@@ -297,12 +308,13 @@ bool IdfHost::safe4() const {
   return r.bytes[0]==8 && !r.bytes[1] && !r.bytes[2] && !r.bytes[3] &&
       std::abs(raw-pulse.center)<=(pulse.checking()?2500:(pulse.played?800:200));
 }
-bool IdfHost::request4(int sign,unsigned epoch,int center) {
+bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
+  if (!settings.valid()) return false;
   if (!sign && pulse.can_prepare() && center>=29768 && center<=35768) {
     if (ffb_pending_ || ffb_state_ || ffb_stop_pending_ || ffb_errors_ ||
         !epoch || epoch!=boot_epoch_ || epoch!=transport_.epoch()) return false;
     const auto previous=pulse;
-    pulse=Pulse4{};
+    pulse=Pulse4{}; pulse.seq=previous.seq;
     pulse.center=center; pulse.epoch=epoch;
     if (!safe4()) { pulse=previous; return false; }
     pulse.phase=Pulse4::Left;
@@ -311,9 +323,16 @@ bool IdfHost::request4(int sign,unsigned epoch,int center) {
     pulse.raw=r.bytes[4]+256*r.bytes[5];
     return true;
   }
-  if ((sign!=1 && sign!=-1) || pulse.phase!=Pulse4::Ready || epoch!=pulse.epoch ||
+  if (!sign || !pulse.can_queue(sign) || epoch!=pulse.epoch ||
       center!=pulse.center || now_-pulse.prepared>=5800 || !pulse.remaining(now_) || now_-pulse.last_check>=30 || !safe4() || ffb_pending_ || ffb_state_) return false;
   const auto& r=transport_.latest();
+  const int raw=r.bytes[4]+256*r.bytes[5];
+  if (std::abs(raw-center)>200 || std::abs(raw-pulse.anchor)>48 || ffb_stop_pending_) return false;
+  const auto prev=pulse;
+  pulse=Pulse4{};
+  pulse.seq=prev.seq+1; pulse.series=prev.series+1;
+  pulse.center=center; pulse.epoch=epoch; pulse.verified=true;
+  pulse.prepared=prev.prepared; pulse.anchor=prev.anchor; pulse.settings=settings;
   pulse.sign=sign;
   pulse.origin=r.bytes[4]+256*r.bytes[5];
   pulse.last=pulse.begin=now_;
@@ -321,8 +340,15 @@ bool IdfHost::request4(int sign,unsigned epoch,int center) {
   return true;
 }
 void IdfHost::sample4(const std::uint8_t* p) {
-  if (!pulse.active()) return;
+  if (!pulse.active() && !pulse.follow()) return;
   const int raw=p[4]+256*p[5];
+  if (pulse.follow()) {
+    if (now_-pulse.last_check>=30 || std::abs(raw-pulse.center)>200 ||
+        std::abs(raw-pulse.anchor)>48 || p[0]!=8 || p[1] || p[2] || p[3] ||
+        p[6]<250 || p[7]<250 || p[8]<250) pulse.verified=false;
+    pulse.last_check=now_;
+    return;
+  }
   pulse.raw=raw;
   if (p[0]!=8 || p[1] || p[2] || p[3]) pulse.cause="button";
   else if (p[6]<250 || p[7]<250 || p[8]<250) pulse.cause="pedal";
@@ -349,6 +375,7 @@ void IdfHost::sample4(const std::uint8_t* p) {
   pulse.gap=std::max(gap,pulse.gap);
   if (gap>=30 || std::abs(d)>(pulse.played?180:32)) {
     pulse.low=std::min(d,pulse.low); pulse.high=std::max(d,pulse.high);
+    if (pulse.phase==Pulse4::Stopping) { pulse.cancelled=true; return; }
     ffb_stop(false); return;
   }
   if (!gap) return;
@@ -360,6 +387,8 @@ void IdfHost::sample4(const std::uint8_t* p) {
   }
 }
 void IdfHost::tick4() {
+  if (pulse.follow() && (!safe4() || now_-pulse.prepared>=5000 ||
+      now_-pulse.last_check>=30)) pulse.verified=false;
   if (!pulse.active()) return;
   if (pulse.phase==Pulse4::Stopping) {
     if (pulse.epoch!=transport_.epoch() || !transport_.connected() || ffb_state_==4) {
@@ -367,7 +396,7 @@ void IdfHost::tick4() {
     }
     if (stop_sequence_!=pulse.baseline && !ffb_stop_pending_) {
       pulse.stop_ack=true; pulse.ack_ms=now_-pulse.sent;
-      pulse.phase=pulse.cancelled || !pulse.play_ack || pulse.ack_ms>100 ? Pulse4::Abort : Pulse4::After;
+      pulse.phase=pulse.cancelled || !pulse.play_ack || pulse.ack_ms>pulse.settings.ms+40 ? Pulse4::Abort : Pulse4::After;
     }
     return;
   }
@@ -381,23 +410,36 @@ void IdfHost::tick4() {
     ffb_stop(false); return;
   }
   if (pulse.phase==Pulse4::Before && now_-pulse.begin>=100) {
-    if (pulse.pre<7 || now_-pulse.begin>=120 || now_-pulse.last>15 || ffb_pending_ ||
+    if (pulse.configured && !pulse.config_ack) {
+      if (now_-pulse.begin>=140) ffb_stop(false);
+      return;
+    }
+    if (pulse.pre<7 || now_-pulse.begin>=(pulse.configured?140u:120u) || now_-pulse.last>15 || ffb_pending_ ||
         ffb_state_ || !pulse.proof(now_)) { ffb_stop(false); return; }
+    if (pulse.settings.spring && !pulse.configured) {
+      if (!constant4(pulse) || !ffb_submit(constant4(pulse))) { ffb_fault(); return; }
+      pulse.configured=true;
+      return;
+    }
     pulse.sent=now_;
     pulse.baseline=stop_sequence_;
-    if (!ffb_submit(constant4[pulse.sign>0])) { ffb_fault(); return; }
+    if (!constant4(pulse) || !ffb_submit(constant4(pulse))) { ffb_fault(); return; }
     pulse.phase=Pulse4::Playing;
     pulse.played=true;
     ffb_state_=3; ffb_started_=now_;
   }
-  if (pulse.phase==Pulse4::Playing && now_-pulse.sent>=60) {
+  if (pulse.phase==Pulse4::Playing && now_-pulse.sent>=pulse.settings.ms) {
     pulse.phase=Pulse4::Stopping;
     pulse.stop_ms=now_-pulse.sent;
-    if (pulse.stop_ms>=80) pulse.cancelled=true;
+    if (pulse.stop_ms>=pulse.settings.ms+20) pulse.cancelled=true;
     ffb_stop(false);
   }
-  if (pulse.phase==Pulse4::After && now_-pulse.sent>=280)
+  if (pulse.phase==Pulse4::After && now_-pulse.sent>=pulse.settings.ms+220) {
     pulse.phase=pulse.post>=12 ? Pulse4::Done : Pulse4::Abort;
+    pulse.last_check=pulse.stable_since=now_;
+    if (std::abs(pulse.raw-pulse.anchor)>48 || std::abs(pulse.raw-pulse.center)>200)
+      pulse.verified=false;
+  }
 }
 #endif
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
@@ -411,7 +453,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #ifdef G29_FFB_SUPERVISED_V4
   if (!stop_sequence) {
     if (pulse.phase!=Pulse4::Before || !pulse.proof(now_) || pulse.played || pulse.pre<7 ||
-        (pulse.sign!=1 && pulse.sign!=-1) || payload!=constant4[pulse.sign>0] ||
+        (pulse.sign!=1 && pulse.sign!=-1) || !pulse.settings.valid() || payload!=constant4(pulse) ||
         !safe4() || ffb_state_ || ffb_stop_pending_) return false;
   } else
 #endif
@@ -457,7 +499,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #ifdef G29_RAMP24_V2
       (ffb_stage_>=2 && (wd_!=Wd::Idle || wd_trace.cycles)) ||
 #endif
-      std::memcmp(payload,kRampInit[ffb_stage_],7)!=0) return false;
+      std::memcmp(payload,kRampInit[stop_index()],7)!=0) return false;
 #else
   if (!stop_sequence || (payload[0]!=0x13 && payload[0]!=0xf5)) return false;
   for (int i=1;i<7;++i) if (payload[i]) return false;
@@ -478,6 +520,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 }
 void IdfHost::ffb_stop(bool fault) {
 #ifdef G29_FFB_SUPERVISED_V4
+  if (pulse.follow()) pulse.verified=false;
   if (pulse.active() && pulse.phase!=Pulse4::Stopping) {
     pulse.cancelled=true;
     if (pulse.phase==Pulse4::Playing) {
@@ -554,6 +597,9 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   if (!ffb_bench_command_valid(command) || !ffb_target()) return false;
 #endif
   if (command==0) {
+#ifdef G29_FFB_SUPERVISED_V4
+    if (pulse.phase==Pulse4::Stopping) pulse.cancelled=true;
+#endif
     ffb_stop(false);
     return true;
   }
@@ -793,7 +839,7 @@ void IdfHost::ffb_tick() {
     if (ffb_pending_) return;
     if (ffb_stop_failures_>=3) { ffb_stop_pending_=false; return; }
 #if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
-    if (ffb_stage_>=kRampInitCount || !ffb_submit(kRampInit[ffb_stage_],true)) {
+    if (ffb_stage_>=kRampInitCount || !ffb_submit(kRampInit[stop_index()],true)) {
 #else
     const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
     const std::uint8_t off[]{0xf5,0,0,0,0,0,0};
@@ -964,8 +1010,14 @@ void IdfHost::completed(usb_transfer_t* t) {
     ++h.ffb_completed_;
 #ifdef G29_FFB_SUPERVISED_V4
     if (!h.ffb_tx_stop_) {
+      if (h.pulse.settings.spring && h.pulse.configured && !h.pulse.config_ack) {
+        if (h.pulse.phase!=Pulse4::Before || h.pulse.epoch!=h.transport_.epoch() ||
+            !constant4(h.pulse) || std::memcmp(t->data_buffer,constant4(h.pulse),7)) h.ffb_fault();
+        else h.pulse.config_ack=true;
+        return;
+      }
       if (!h.pulse.played || h.pulse.epoch!=h.transport_.epoch() ||
-          std::memcmp(t->data_buffer,constant4[h.pulse.sign>0],7)) h.ffb_fault();
+          !constant4(h.pulse) || std::memcmp(t->data_buffer,constant4(h.pulse),7)) h.ffb_fault();
       else h.pulse.play_ack=true;
       return;
     }
@@ -1048,7 +1100,7 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
           ;
       if (h.ffb_stage_>=kRampInitCount ||
-          std::memcmp(t->data_buffer,kRampInit[h.ffb_stage_],7)!=0) {
+          std::memcmp(t->data_buffer,kRampInit[h.stop_index()],7)!=0) {
         h.ffb_fault();
         return;
       }
@@ -1252,7 +1304,7 @@ void IdfHost::step(std::uint32_t now) {
 #else
   const bool poll=
 #ifdef G29_FFB_SUPERVISED_V4
-      pulse.active() ? (!get_attempted_ || now-last_get_attempt_ms_>=10) :
+      (pulse.active() || pulse.follow()) ? (!get_attempted_ || now-last_get_attempt_ms_>=10) :
 #endif
 #endif
       std::uint32_t(now-transport_.latest().local_ms)>=kPollMs &&
