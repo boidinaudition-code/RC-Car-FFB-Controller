@@ -174,7 +174,11 @@ void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
 #endif
 #if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
   static StopGuard guard;
-  const bool missing=guard.expired(native(u),u.usb_epoch,u.stop_epoch,u.stop_sequence,now);
+  const bool missing=guard.expired(native(u)
+#ifdef G29_FFB_SUPERVISED_V4
+      && !u.native_init
+#endif
+      ,u.usb_epoch,u.stop_epoch,u.stop_sequence,now);
 #else
   constexpr bool missing=false;
 #endif
@@ -223,7 +227,8 @@ std::string run(const UsbRuntimeSnapshot& u,std::uint32_t now,const char* args) 
 
 static bool eligible(const UsbRuntimeSnapshot& u,unsigned now) {
   return native(u) && fresh(u,now) && link.seen && link.epoch==u.usb_epoch &&
-      confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) && !u.ffb_state &&
+      (confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) ||
+       (u.native_init && u.usb_epoch && u.stop_epoch==u.usb_epoch)) && !u.ffb_state &&
       !u.hid_dropped && !u.ffb_errors && !stalled && !stop_needed && feeds.load()>0 && available;
 }
 bool permit4(const UsbRuntimeSnapshot& u,unsigned now,int sign) {
@@ -241,7 +246,7 @@ bool permit4(const UsbRuntimeSnapshot& u,unsigned now,int sign) {
 std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
 #ifdef G29_FFB_SUPERVISED_V4
   const bool ok=eligible(u,now);
-  if (ack && (attempted || u.pulse.active())) return R"({"ack":false})";
+  if (ack && (u.native_live || attempted || u.pulse.active())) return R"({"ack":false})";
 #elif defined(G29_FFB_SUPERVISED_V2)
   const bool ok=ready(u,now) && link.seen && link.epoch==u.usb_epoch;
 #else
@@ -257,13 +262,13 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
   char msg[1024];
 #ifdef G29_FFB_SUPERVISED_V4
   const auto& p=u.pulse;
-  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_3","method":"%s","effect":"%s","config_ack":%u,"trial_id":%u,"series":%u,"level":%u,"requested_ms":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
-    p.settings.method(),p.settings.spring?"center":"constant",unsigned(p.config_ack),p.seq,p.series,p.settings.level,p.settings.ms,p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_4","native_wait":%u,"native_live":%u,"native_init":%u,"method":"%s","effect":"%s","config_ack":%u,"trial_id":%u,"series":%u,"level":%u,"requested_ms":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+    unsigned(u.native_wait),unsigned(u.native_live),unsigned(u.native_init),p.settings.method(),p.settings.spring?"center":"constant",unsigned(p.config_ack),p.seq,p.series,p.settings.level,p.settings.ms,p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
     unsigned(p.remaining(now) && u.usb_epoch==p.epoch && ok && !latched()),
     p.remaining(now),
     p.name(),labels[stalled?Deadline:fault],unsigned(ok),
     ((p.remaining(now) && ok && !latched()) || p.phase==usb::Pulse4::Before || (p.played && !p.stop_ack))?"false":"true",
-    p.played && !p.stop_ack?"true":"false",unsigned(u.usb_epoch),u.stop_epoch,
+    u.native_live || (p.played && !p.stop_ack)?"true":"false",unsigned(u.usb_epoch),u.stop_epoch,
     unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence)),
     unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) &&
       (!p.played || (p.stop_ack && p.epoch==u.usb_epoch))),
