@@ -677,6 +677,7 @@ void IdfHost::ffb_tick() {
 
 void IdfHost::open(std::uint8_t address) {
   session_stop_started_=false;
+  boot_epoch_=0;
   stop_sequence_=0;
   if (ffb_state_!=4) ffb_state_=0;
   ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false;
@@ -896,6 +897,16 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
 #if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
           // An early user STOP before automatic initialization cannot grant readiness.
+#ifdef G29_FFB_SUPERVISED_V2
+          if (boot) {
+            if (!h.transport_.connected() || h.transfer_epoch_!=h.transport_.epoch()) {
+              h.ffb_fault();
+              return;
+            }
+            h.boot_epoch_=h.transfer_epoch_;
+            ++h.boot_count_;
+          }
+#endif
           if (boot || h.stop_sequence_) ++h.stop_sequence_;
 #else
           ++h.stop_sequence_;
