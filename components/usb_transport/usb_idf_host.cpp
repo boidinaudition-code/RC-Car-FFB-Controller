@@ -1259,7 +1259,14 @@ void IdfHost::open(std::uint8_t address) {
 #endif
   boot_epoch_=0;
   stop_sequence_=0;
+#ifdef RC_PROTOTYPE
+  // Keep the latched fault across reconnects, but never let that prevent a
+  // fresh STOP of all slots. prototype_ok() and station both check errors.
+  if (ffb_state_==4 && !ffb_errors_) ++ffb_errors_;
+  ffb_state_=0;
+#else
   if (ffb_state_!=4) ffb_state_=0;
+#endif
   ffb_pending_=ffb_stop_pending_=ffb_prepare_pending_=false;
   ffb_recover_=ffb_cancelled_=ffb_tx_stop_=device_gone_=false;
   ffb_stage_=ffb_stop_failures_=0; ffb_center_polarity_=ffb_level_=0;
@@ -1598,6 +1605,11 @@ void IdfHost::completed(usb_transfer_t* t) {
           ++h.get_invalid_; h.get_report_result_=3;
         } else if (h.get_start_generation_!=h.interrupt_generation_) {
           ++h.get_superseded_;
+#ifdef RC_PROTOTYPE
+          // A superseded EP0 position must never replace fresher interrupt
+          // data, but its emergency button can still revoke the USB lease.
+          if (proto::stop_button(p)) h.ffb_buttons(p);
+#endif
         } else {
           h.ffb_buttons(p);
 #ifdef RC_PROTOTYPE

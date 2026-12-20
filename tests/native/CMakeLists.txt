@@ -278,3 +278,5 @@ target_compile_options(g29_drive_v53_console_test PRIVATE -Wall -Wextra -Werror 
 add_test(NAME g29_drive_v53_console COMMAND g29_drive_v53_console_test)
 add_test(NAME g29_center_panel
   COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_g29_center.py)
+
+add_subdirectory(prototype)

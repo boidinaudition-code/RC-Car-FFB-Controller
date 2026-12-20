@@ -101,22 +101,20 @@ bool draw_special(Canvas& c, SnapshotView input) {
                         (car_valid && s.car_state == State::Failsafe);
   const bool lost = wire::known_link_loss(s) ||
       (!car_valid && (s.local_state == State::Armed || s.local_state == State::ArmPending));
-  // Only the station can admit an IMU transaction. In the initial repairable
-  // failsafe, keep both red states and fault masks on the System page while
-  // allowing the operator to reach the calibration instructions.
+  // The dashboard never grants permission. Keep the actual red state and
+  // fault masks in the chrome during setup, including before radio pairing
+  // for the two local G29 calibrations. STOP and link faults always win.
   const unsigned faults = s.local_fault | s.car_fault;
-  constexpr unsigned imu_faults = unsigned(Fault::ImuInvalid) | unsigned(Fault::ConfigInvalid);
+  constexpr unsigned setup_faults = unsigned(Fault::ImuInvalid) | unsigned(Fault::ConfigInvalid);
   const auto safe = [](State state) { return state == State::Disarmed || state == State::Failsafe; };
-  const bool repair = failsafe && !stop && !lost && car_valid && safe(s.local_state) &&
-      safe(s.car_state) && faults && !(faults & ~imu_faults) &&
+  const bool local_only = !car_valid && s.car_state == State::Unknown && !s.car_fault &&
+      s.local_fault == unsigned(Fault::ConfigInvalid) && s.subpage != 5;
+  const bool repair = failsafe && !stop && !lost && safe(s.local_state) &&
+      (local_only || (car_valid && safe(s.car_state))) && faults && !(faults & ~setup_faults) &&
       s.operating_mode == OperatingMode::Normal && !(s.flags & (8u | 16u | 1024u | 4096u)) &&
-      (s.reason == Reason::None || s.reason == Reason::Config || s.reason == Reason::Imu ||
-       s.reason == Reason::NotCalibrated || s.reason == Reason::FfbLocked ||
-       ((s.subpage == 2 || s.subpage == 3) && (s.reason == Reason::Busy ||
-        s.reason == Reason::NotNeutral || s.reason == Reason::OutOfRange ||
-        s.reason == Reason::SaveFailed)));
-  if (repair && s.page == 5 && (s.subpage == 0 || s.subpage == 2 || s.subpage == 3 || s.subpage == 5) &&
-      s.ui_mode != unsigned(UiMode::Fault)) return false;
+      s.reason != Reason::PwmPower && s.reason != Reason::Cyd &&
+      s.reason != Reason::Usb && s.reason != Reason::Internal;
+  if (repair && s.ui_mode != unsigned(UiMode::Fault)) return false;
 
   if (stop || failsafe || lost || View{s, nullptr, input.is_demo, input.cyd_version}.mode() == UiMode::Fault) {
     header_alert(c, kRed, stop ? "STOP" : (failsafe ? "Defaut / FAILSAFE" : "Defaut"), input.is_demo);
@@ -198,11 +196,16 @@ void draw_chrome(Canvas& c, const View& view) {
   c.hline(0, kFooter.y - 1, kWidth, kBorder);
 
   if (s.local_fault || (car_valid && s.car_fault)) {
-    c.text({8, 224, 52, 9}, "Def. S", kAmber);
-    c.text({63, 224, 54, 9}, integer(true, s.local_fault).view(), kWhite);
-    c.text({134, 224, 52, 9}, "Def. V", kAmber);
-    c.text({189, 224, 54, 9}, integer(car_valid, s.car_fault).view(), kWhite);
-    if (view.is_demo) c.text_right({248, 224, 66, 9}, "DEMO", kAmber);
+    c.text({8, 224, 18, 9}, "S", kAmber);
+    c.text({24, 224, 42, 9}, integer(true, s.local_fault).view(), kWhite);
+    c.text({70, 224, 18, 9}, "V", kAmber);
+    c.text({86, 224, 42, 9}, integer(car_valid, s.car_fault).view(), kWhite);
+    const auto mask=s.local_fault | (car_valid ? s.car_fault : 0u);
+    const bool local=(s.local_fault & unsigned(Fault::ConfigInvalid)) && !(s.flags & 64u);
+    const auto detail = local ? "Systeme > Volant + pedales" :
+        (mask & unsigned(Fault::ImuInvalid)) ? "Systeme > Calibration IMU" :
+        (mask & unsigned(Fault::ConfigInvalid)) ? "Configuration incomplete" : "Verifier defauts";
+    c.text_right({130, 224, 182, 9}, view.is_demo ? "DEMO" : detail, kAmber);
     return;
   }
 

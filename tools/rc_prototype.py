@@ -28,7 +28,7 @@ def idf_command():
 
 
 def parameters():
-    p = argparse.ArgumentParser(description="Provisionnement local et compilation du prototype G29. "
+    p = argparse.ArgumentParser(allow_abbrev=False, description="Provisionnement local et compilation du prototype G29. "
                                 "L’accès série redémarre la carte correspondante.")
     p.add_argument("--out", type=Path, default=pair.DEFAULT_DIR, help="Dossier privé hors du dépôt")
     p.add_argument("--station-port", default="COM6")
@@ -46,8 +46,8 @@ def parameters():
     p.add_argument("--ffb-qualified", action="store_true",
                    help="Station uniquement. Atteste que la qualification physique FFB a été obtenue")
     p.add_argument("--controls-qualified", action="store_true",
-                   help="Station uniquement. Atteste la vérification physique de PS 24, "
-                        "Share 8, Options 9 et Carré 1 sur le G29")
+                   help="Station uniquement. Atteste les étalonnages G29 et la vérification "
+                        "physique de PS 24, Share 8, Options 9 et Carré 1")
     return p
 
 
@@ -62,6 +62,13 @@ def verify(role, port, known):
     mac = pair.read_mac(port, TARGETS[role][1])
     if role != "cyd" and mac != getattr(known, role):
         raise ValueError(f"{role} sur {port} ne correspond pas à la paire locale")
+
+
+def vehicle_profile(out):
+    profile = out / "rc_car_local.hpp"
+    if profile.is_symlink():
+        raise ValueError("Le profil voiture doit être un fichier local")
+    return profile.read_bytes() if profile.exists() else None
 
 
 def configuration(out, role, unpaired, qualified, controls):
@@ -130,6 +137,7 @@ def run(args):
         return
     if args.flash and "cyd" in targets:
         verify("cyd", ports["cyd"], known)
+    vehicle = vehicle_profile(out) if "car" in targets and not args.unpaired else None
     commands = {role: idf + configuration(out, role, args.unpaired, args.ffb_qualified, args.controls_qualified)
                 for role in targets}
     for role, cmd in commands.items():
@@ -140,8 +148,10 @@ def run(args):
         return
     # Compile everything first. Check again immediately before each flash.
     for role, cmd in commands.items():
-        if role != "cyd" and pair.load(out) != known:
+        if known and pair.load(out) != known:
             raise ValueError("Appairage modifié pendant la compilation")
+        if "car" in targets and vehicle_profile(out) != vehicle:
+            raise ValueError("Profil voiture modifié pendant la compilation")
         verify(role, ports[role], known)
         print(f"Flash de {role} sur {ports[role]}", flush=True)
         subprocess.run(cmd + ["-p", ports[role], "flash"], check=True)

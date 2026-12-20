@@ -111,6 +111,7 @@ public:
         out.service_allowed = in.initialized && !out.invalidate && !in.stop && !in.disarm &&
             (t.state == State::Disarmed || t.state == State::Failsafe) &&
             !(t.fault_mask & ~optional_faults) && safety::token_session_valid(i.session) &&
+            !safety::same_session(state_.rejected_session, i.session) &&
             safety::fresh(i.command_health, in.now_ms, radio::kCommandTimeoutMs) &&
             neutral_ && safety::fresh(in.link.ack_health, in.now_ms, radio::kCommandTimeoutMs, true);
         out.can_begin = out.service_allowed && elapsed_ms(in.now_ms, neutral_since_) >= 500;

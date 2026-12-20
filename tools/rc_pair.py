@@ -43,7 +43,7 @@ def mac(value):
 def read_mac(port, chip="esp32s3"):
     # esptool v4 from IDF 5.4.2. Explicit target prevents a CYD/S3 mix-up.
     # This resets the board, but neither writes flash nor runs a flasher stub.
-    if not port or port.startswith("-") or "://" in port:
+    if not port or port.startswith(("-", "@")) or "://" in port or chip not in ("esp32s3", "esp32"):
         raise ValueError("Port série local requis")
     try:
         proc = subprocess.run([sys.executable, "-m", "esptool", "--chip", chip,
@@ -54,7 +54,8 @@ def read_mac(port, chip="esp32s3"):
         raise ValueError(f"Lecture impossible sur {port}, vérifier le câble et le mode BOOT") from exc
     # Some releases print the same address both on connect and on read_mac.
     found = {m.lower() for m in re.findall(r"(?im)^\s*MAC:\s*(" + MAC + r")\b", proc.stdout)}
-    if proc.returncode or len(found) != 1:
+    expected = r"ESP32-S3\b" if chip == "esp32s3" else r"ESP32(?:\s|-(?:D|S0|PICO|U4))"
+    if proc.returncode or len(found) != 1 or not re.search(r"(?im)^Chip is " + expected, proc.stdout):
         raise ValueError(f"Lecture {chip} impossible sur {port}. Fermer les terminaux et vérifier ESP-IDF")
     return mac(found.pop())
 
@@ -123,7 +124,7 @@ def provision(directory, station, car, channel, isolated):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Appairage ESP-NOW local de deux S3 isolées. Les ports série redémarrent les cartes.")
+    parser = argparse.ArgumentParser(allow_abbrev=False, description="Appairage ESP-NOW local de deux S3 isolées. Les ports série redémarrent les cartes.")
     for name in ("station", "car"):
         group = parser.add_mutually_exclusive_group(required=True)
         group.add_argument(f"--{name}-port")

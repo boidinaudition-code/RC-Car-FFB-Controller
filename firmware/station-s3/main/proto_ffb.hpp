@@ -51,6 +51,10 @@ class Ffb {
       epoch_=u.usb_epoch;
       session_=session;
       center_=center_raw;
+      anchor_=p::raw(report);
+      anchor_ms_=u.last_report_ms;
+      moved_=false;
+      previous_=0;
     }
     if (epoch_!=u.usb_epoch || center_!=center_raw ||
         session.station_nonce!=session_.station_nonce || session.car_epoch!=session_.car_epoch)
@@ -60,12 +64,26 @@ class Ffb {
     auto out=model_.step(input);
     if (!out.valid || out.stop_requested || out.command_permille < -p::max_permille ||
         out.command_permille>p::max_permille) return off(true);
-    const int demand=out.command_permille;
+    const int position=p::raw(report);
+    if (u.last_report_ms!=anchor_ms_ && (position-anchor_>=8 || anchor_-position>=8)) {
+      moved_=true;
+      anchor_=position;
+      anchor_ms_=u.last_report_ms;
+    }
+    // The G29 still answers GET_REPORT with a frozen angle after loss of
+    // motor power. Require actual motion after ARM and never build up on a
+    // stationary axis. As on the bench an existing hold can only decrease.
+    int demand=out.command_permille;
+    if (!moved_ || input.now_ms-anchor_ms_>=250) {
+      if (previous_*demand<=0) demand=0;
+      else if (demand*demand>previous_*previous_) demand=previous_;
+    }
     const unsigned limit=demand*input.wheel.steering_permille<0 ?
-        p::clip(demand,center_,p::raw(report)) : 0;
+        p::clip(demand,center_,position) : 0;
+    previous_=limit?demand:0;
     // The returned value represents the clipped digital request, never torque.
     const p::Lease next{token_,epoch_,input.now_ms,input.now_ms-input.rx_age_ms,
-                        u.last_report_ms,center_,limit?demand:0};
+                        u.last_report_ms,center_,previous_};
     p::mailbox.publish(next);
     out.command_permille=std::int16_t(int(limit*1000/255)*(demand<0?-1:1));
     return out;
@@ -77,9 +95,10 @@ class Ffb {
     if (token_) stop();
     return {0,!fault_,false,true};
   }
-  bool saw_disarmed_{},fault_{};
+  bool saw_disarmed_{},fault_{},moved_{};
   unsigned token_{},epoch_{};
-  int center_{};
+  std::uint32_t anchor_ms_{};
+  int center_{},anchor_{},previous_{};
   contracts::SessionIdentity session_{};
   ffb::Model model_{};
 };

@@ -213,7 +213,12 @@ inline Snapshot project(const Frame& f,const Output& out,FfbOutput force,std::op
   auto s=f.panel;
   const auto& o=out.safety;
   s.local_state=o.state; s.local_fault=o.fault_mask;
-  if (o.reason!=Reason::None) s.reason=o.reason;
+  const bool local_cal=s.subpage==2 || s.subpage==3;
+  const bool feedback=local_cal && (o.reason==Reason::Config || o.reason==Reason::Imu);
+  const bool expired_refusal=!o.fault_mask && o.state==State::Disarmed &&
+      ((o.reason==Reason::Link && linked(f)) || (o.reason==Reason::NotNeutral && safety::neutral(f.wheel)) ||
+       (o.reason==Reason::NotDrivePage && s.page==1));
+  if (o.reason!=Reason::None && !feedback && !expired_refusal) s.reason=o.reason;
   s.flags&=256; // dirty is owned by StationApp
   s.validity=0; s.ffb_permille=0; s.ffb_cap_permille=out.model.cap_permille;
   s.ffb_preference=out.authorized;

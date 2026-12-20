@@ -237,7 +237,7 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
     f.controls_qualified=true;
 #endif
     sample(f,u,app);
-    const bool service=!active && !f.lost && !u.ffb_state && can_service(f);
+    const bool service=f.configured && !active && !f.lost && !u.ffb_state && can_service(f);
     app.imu_context(f.now,f.link.session,service,
                     f.batch_neutral && rc::safety::neutral(f.wheel),esp_random());
     if (session) {

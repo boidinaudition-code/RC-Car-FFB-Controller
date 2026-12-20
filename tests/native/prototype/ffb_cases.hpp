@@ -1,5 +1,6 @@
 #pragma once
 #include "proto_ffb.hpp"
+#include <limits>
 
 // Included by the existing USB bench so that enumeration, EP0, DMA and
 // interrupt callbacks are the same ones used for the V5.3 regression tests.
@@ -134,6 +135,38 @@ void prototype_ffb_tests() {
     d.station.stop(); d.f.stop_end();
   }
   {
+    Drive d;
+    // EP0 still returns fresh timestamps on loss of the 24 V rail.
+    for (int i=0;i<35;++i) {
+      auto v=d.tick(true,35672);
+      assert(!v.command_permille && !out);
+    }
+    d.input.allowed=false;
+    assert(d.tick(true,35672).stop_requested);
+    d.f.stop_end();
+  }
+  {
+    // Equal steering, opposing lateral accelerations. Verify that real
+    // model data modulates the USB request, always toward the same centre.
+    const auto run=[](float lateral) {
+      Drive d;
+      d.input.settings={100,100,0,100,0,0};
+      d.input.imu.ay_m_s2=lateral;
+      d.tick(true,d.center);
+      int final=0;
+      for (int i=0;i<40;++i) {
+        auto v=d.tick(true,35672+16*(i%2));
+        assert(v.valid && v.command_permille>=0);
+        final=v.command_permille;
+        if (out) finish_out();
+      }
+      d.station.stop(); d.f.stop_end();
+      return final;
+    };
+    const int rest=run(0);
+    assert(rest>0 && run(-3)>rest && run(3)<rest);
+  }
+  {
     Drive d; d.start(); finish_out();
     // Revocation racing another publication cannot revive the previous token.
     proto::Lease stale{}; proto::mailbox.read(stale);
@@ -166,7 +199,7 @@ void prototype_ffb_tests() {
     assert_packet(0x13);
     d.f.stop_end(4);
   }
-  for (int i=0;i<6;++i) {
+  for (int i=0;i<7;++i) {
     Drive d; d.start(); finish_out();
     if (i==0) d.input.imu_age_ms=30;
     if (i==1) d.input.rx_age_ms=150;
@@ -174,6 +207,7 @@ void prototype_ffb_tests() {
     if (i==3) ++d.input.wheel.input_epoch;
     if (i==4) d.input.cap_permille=55;
     if (i==5) d.center+=100;
+    if (i==6) d.input.imu.gz_rad_s=std::numeric_limits<float>::quiet_NaN();
     assert(d.tick(true,35672).stop_requested);
     assert(d.station.fault(d.snapshot));
     d.f.stop_end();
