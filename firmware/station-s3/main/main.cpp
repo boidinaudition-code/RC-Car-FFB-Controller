@@ -328,6 +328,9 @@ void console_task(void* arg) {
 } // namespace
 
 extern "C" void app_main() {
+#ifdef G29_FFB_SUPERVISED_V3
+  std::puts("SV3_APP");
+#endif
   init_uart();
   std::uint64_t boot{};
   esp_fill_random(&boot, sizeof(boot));
@@ -372,8 +375,12 @@ extern "C" void app_main() {
   std::array<std::uint8_t, kMaxCobsBytes + 1> tx_buf{};
   std::array<std::uint8_t, 128> rx_buf{};
 
+#ifdef G29_FFB_SUPERVISED_V3
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
+#else
   ESP_LOGI(kTag, "station-s3 V1 started (TX=%d RX=%d baud=%d, bench-only)",
            kTxGpio, kRxGpio, kUartBaud);
+#endif
 
   while (true) {
 #ifdef G29_FFB_SUPERVISED_V2
@@ -383,6 +390,14 @@ extern "C" void app_main() {
     const auto usb_snap = ctx.usb.snapshot_and_drain();
     const std::uint32_t ms = now_ms();
 
+#ifdef G29_FFB_SUPERVISED_V3
+    static unsigned reported{};
+    if (usb_snap.boot_count!=reported && usb_snap.stop_epoch &&
+        usb_snap.usb_epoch==usb_snap.stop_epoch && usb_snap.stop_sequence) {
+      reported=usb_snap.boot_count;
+      std::printf("SV3_STOP epoch=%u app_ms=%u\n",usb_snap.stop_epoch,unsigned(ms));
+    }
+#endif
     if (ctx.mutex) xSemaphoreTake(ctx.mutex, portMAX_DELAY);
     ctx.app.step(ms, usb_snap);
 #ifdef G29_FFB_SUPERVISED_V1
