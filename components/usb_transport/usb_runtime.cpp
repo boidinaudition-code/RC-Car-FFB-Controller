@@ -420,7 +420,7 @@ bool UsbRuntimeService::queue4(int sign,unsigned epoch,int center) {
   if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
   const bool ok=trial==9 && svc_ffb_request==kFfbBenchNoRequest &&
     svc_snapshot.usb_epoch==epoch && svc_snapshot.stop_epoch==epoch &&
-    svc_snapshot.pulse.phase==(sign?Pulse4::Ready:Pulse4::Idle) &&
+    svc_snapshot.pulse.can_queue(sign) && !svc_snapshot.ffb_state && !svc_snapshot.ffb_errors &&
     !rc::supervised::stop_needed && !rc::supervised::stalled;
   if (ok) { trial=sign; trial_center=center; trial_epoch=epoch; trial_time=now_ms(); }
   xSemaphoreGive(svc_mutex);
