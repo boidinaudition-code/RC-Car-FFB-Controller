@@ -320,6 +320,24 @@ void service_client_task(void*) {
       next.last_report_bytes.assign(r.bytes.begin(), r.bytes.begin() + r.size);
     }
 
+#ifdef G29_FFB_SUPERVISED_V3
+    using namespace rc::supervised;
+    static bool waiting_led=false;
+    const unsigned led=led_request.exchange(0);
+    if (led) {
+      waiting_led=host.bench_led(led_epoch.load(),led==1);
+      if (!waiting_led) led_result=3;
+    }
+    if (waiting_led) {
+      if (!transport.connected() || host.ffb_errors() || host.stop_epoch()!=led_epoch.load()) {
+        waiting_led=false;
+        led_result=3;
+      } else if (host.led_result_) {
+        waiting_led=false;
+        led_result=host.led_result_;
+      }
+    }
+#endif
     svc_snapshot = std::move(next);
     xSemaphoreGive(svc_mutex);
 #ifdef G29_FFB_SUPERVISED_V1
