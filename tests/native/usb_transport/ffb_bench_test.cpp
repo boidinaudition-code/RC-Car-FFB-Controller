@@ -78,10 +78,22 @@ struct Fixture {
                    ):t(initial) {
     allocations=0; ctrl=in=out=nullptr; halted=flushed=closed=false; clears=0; packets.clear();
     host.enable_station_idle(); assert(host.start()==ESP_OK && allocations==3);
+#ifdef G29_FFB_SUPERVISED_V4
+    if (fail_at==-2) assert(host.arm_native(t));
+#endif
     event(true); host.step(t); finish_control(); host.step(++t);
     assert(ctrl && in); finish_control(USB_TRANSFER_STATUS_ERROR); finish_input(); host.step(++t);
     assert(host.ffb_state()==1 && host.stop_sequence()==0);
     assert_packet(0x13); finish_out(); advance(1);
+#ifdef G29_FFB_SUPERVISED_V4
+    if (fail_at==-2) {
+      for (int cmd:{0x23,0x43,0x83,0xf8,0x0d}) {
+        assert(out && packets.back()[0]==cmd); finish_out(); advance(1);
+      }
+      assert(host.native_initialized() && host.native_live && !host.stop_sequence());
+      assert(!host.arm_native(t)); drain(); return;
+    }
+#endif
     assert_packet(0xf5); assert(!host.stop_sequence()); finish_out();
 #if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
     const Payload init[]={{0x23},{0x43},{0x83},{0xf8,0x81,0x84,0x03},{0x0d}};
@@ -174,8 +186,41 @@ int main() {
     assert(f.host.pulse.phase==Pulse4::Center);
     for (int j=0;j<52;++j) step(f,31122);
     assert(f.host.pulse.phase==Pulse4::Ready && f.host.pulse.proof(f.t));
-    assert(packets.size()==7);
+    assert(packets.size()==(f.host.native_live?6u:7u));
   };
+  {
+    Fixture f(10,-2);
+    assert(f.host.ffb_request(0)); f.advance(1); assert_packet(0xf5);
+    finish_out(); f.advance(1); assert_packet(0x13);
+    finish_out(USB_TRANSFER_STATUS_ERROR);
+    assert(!f.host.stop_sequence() && !f.host.native_initialized() && f.host.ffb_state()==4);
+  }
+  for (int scenario=0;scenario<4;++scenario) {
+    Fixture f(10,-2);
+    if (scenario==0) assert(f.host.ffb_request(0));
+    if (scenario==1) f.advance(60000);
+    if (scenario==2) f.advance(1100);
+    if (scenario==3) {
+      qualify(f);
+      const auto e=f.transport.epoch();
+      assert(!f.host.request4(1,e,31122,{2,60}));
+      assert(!f.host.request4(1,e,31122,{1,100}));
+      assert(!f.host.request4(1,e,31122,{1,60,true}));
+      assert(f.host.request4(1,e,31122,{1,60}));
+      for (int j=0;j<10;++j) step(f,31122);
+      assert_packet(0x11,1); finish_out();
+      for (int j=0;j<6;++j) step(f,31122);
+    }
+    if (!out) f.advance(1);
+    assert_packet(scenario==3?0x13:0xf5); finish_out(); f.advance(1);
+    assert_packet(scenario==3?0xf5:0x13); assert(!f.host.stop_sequence()); finish_out();
+    assert(f.host.stop_sequence()==1 && !f.host.native_live && !f.host.native_initialized());
+    assert(!f.host.arm_native(f.t));
+    if (scenario==3) {
+      for (int j=0;j<30;++j) step(f,31122);
+      assert(f.host.pulse.complete() && !f.host.pulse.follow());
+    }
+  }
   for (int scenario=0;scenario<8;++scenario) {
     Fixture f;
     const auto epoch=f.transport.epoch();
