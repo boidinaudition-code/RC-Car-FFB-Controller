@@ -27,6 +27,9 @@ struct Pulse4 {
     unsigned overlay=0; // constant level on top of a configured spring
     bool enable_only=false; // 0x14 with unknown stored gain, motor supply disconnected
 #ifdef G29_FFB_DRIVE_V5
+#ifdef G29_FFB_DRIVE_V5_2
+    Tuning tune{};
+#endif
     DriveMode mode=DriveMode::None;
     unsigned first{}, cap=defaultDriveCap;
     const char* method() const { return drive5::name(mode); }
@@ -36,6 +39,9 @@ struct Pulse4 {
     bool valid() const {
 #ifdef G29_FFB_DRIVE_V5
       return !spring && !enable_only && !newlg && !overlay && level==1 && ms==60 &&
+#ifdef G29_FFB_DRIVE_V5_2
+             tune.valid() &&
+#endif
              validDriveCap(cap) && (mode==DriveMode::None || drive5::direction(mode)!=0);
 #else
       if (enable_only) return spring && !level && ms==60 && !newlg && !overlay;

@@ -508,5 +508,20 @@ class Drive51Tests(unittest.TestCase):
             self.assertNotIn(TOKEN, "".join(records))
 
 
+class DynamicPanel(unittest.TestCase):
+    def test_dynamic_packet(self):
+        for mode, wire in (("spring", "dynamic"), ("offset", "return")):
+            lines = []
+            d = Drive(lines.append)
+            d.receive(dict(profile="G29_FFB_DRIVE_V5_2", limits=[300,300,75,75],
+                           checked=1, healthy=1, stop_ok=1, fault="none"), 0)
+            d.ready_until = 30000
+            d.tune = (6,3,0)
+            self.assertFalse(d.prepare("positive", 1, True, False, 300))
+            self.assertFalse(d.prepare(mode, 2, True, False, 325))
+            self.assertTrue(d.prepare(mode, 3, True, False, 300))
+            self.assertEqual(lines, ["drive prepare " + wire + " 630 30%"])
+
+
 if __name__ == "__main__":
     unittest.main()

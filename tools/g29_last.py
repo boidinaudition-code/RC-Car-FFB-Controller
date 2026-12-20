@@ -9,9 +9,9 @@ import sys
 import time
 
 if __package__:
-    from .g29_drive import PROFILE, PROFILE_51, sanitized_summary
+    from .g29_drive import PROFILE, PROFILE_51, PROFILE_52, sanitized_summary
 else:
-    from g29_drive import PROFILE, PROFILE_51, sanitized_summary
+    from g29_drive import PROFILE, PROFILE_51, PROFILE_52, sanitized_summary
 
 
 class ReadError(Exception):
@@ -42,8 +42,8 @@ def read_last(port, timeout=3.0):
             continue
         if not isinstance(data, dict) or "profile" not in data:
             continue
-        if data["profile"] not in (PROFILE, PROFILE_51):
-            raise ReadError("Profil incompatible. Cette lecture nécessite la V5 ou la V5.1.")
+        if data["profile"] not in (PROFILE, PROFILE_51, PROFILE_52):
+            raise ReadError("Profil incompatible. Cette lecture nécessite la V5, la V5.1 ou la V5.2.")
         result = sanitized_summary(data, data["profile"])
         if {"trial_id", "phase", "healthy", "stop_ok"} <= result.keys():
             return result

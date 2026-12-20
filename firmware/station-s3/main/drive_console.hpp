@@ -98,6 +98,9 @@ struct DriveConsole {
       if (lease.mode!=DriveMode::Check) {
         const int sign=drive5::direction(lease.mode);
         Pulse4::Settings cfg{};
+        #ifdef G29_FFB_DRIVE_V5_2
+        cfg.tune=lease.tune;
+#endif
         cfg.first=lease.first; cfg.mode=lease.mode; cfg.cap=lease.cap;
         if (!sign || !rc::supervised::permit4(u,now,sign)) return reject();
         drive5::begin(cfg.first,issued);

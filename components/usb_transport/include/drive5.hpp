@@ -46,7 +46,13 @@ inline const char* name(DriveMode mode) {
 // All caps are per mille of the *digital* range. The default spring uses CLIP,
 // not a constant-force byte. Its delivered force also depends on deflection.
 inline constexpr unsigned rampMs=2000;
-inline unsigned scale(DriveMode mode) { return spring(mode)?255u:127u; }
+inline unsigned scale(DriveMode mode) { 
+#ifdef G29_FFB_DRIVE_V5_2
+  (void)mode; return 127u;
+#else
+  return spring(mode)?255u:127u;
+#endif
+ }
 inline unsigned ceiling(DriveMode mode,unsigned cap) {
   return direction(mode) && validDriveCap(cap) ? cap*scale(mode)/1000u : 0u;
 }
@@ -65,12 +71,55 @@ struct Limits {
   }
  private:
   static unsigned index(DriveMode mode) { return unsigned(mode)-unsigned(DriveMode::Spring); }
-  std::array<unsigned,4> levels_{75,75,75,75};
+  std::array<unsigned,4> levels_{
+#ifdef G29_FFB_DRIVE_V5_2
+    300,300,
+#else
+    75,75,
+#endif
+    75,75};
 };
 #endif
 struct Run {
   using Packet=std::array<std::uint8_t,7>;
   Packet tx{};
+#ifdef G29_FFB_DRIVE_V5_2
+  int previous{}, velocity{}, command{};
+  // Positive Logitech code moves left. Position increases to the right.
+  // Velocity is expressed in encoder counts per 20 ms.
+  Packet dynamic(DriveMode mode,int center,int raw,unsigned cap,Tuning tune,
+                 bool refresh,unsigned elapsed,unsigned now) {
+    if (!spring(mode) || !validDriveCap(cap) || !tune.valid() || elapsed>=5000 ||
+        center<29768 || center>35768 || raw<center-1800 || raw>center+1800) return {};
+    if (!refresh) {
+      previous=raw; velocity=command=0;
+      return {0x11,0,128,0,0,0,0};
+    }
+    const unsigned dt=now-updated;
+    if (dt<20 || dt>=40) return {};
+    velocity=(velocity+(raw-previous)*20/int(dt))/2;
+    previous=raw;
+    // Hands-free step response. Return the target smoothly in 600 ms.
+    const int target=mode==DriveMode::SpringOffset ?
+        900*std::clamp(2600-int(elapsed),0,600)/600 : 0;
+    const int x=raw-center-target;
+    const int error=x-std::clamp(x,-48,48);
+    const int magnitude=error<0?-error:error;
+    const int speed=velocity<0?-velocity:velocity;
+    // Static assist fades near the target and with motion. No positive
+    // velocity feedback. Damping always opposes measured motion.
+    const int assist=(tune.k ? int(tune.friction) : 0)*2*std::min(400,magnitude)*std::max(0,80-speed)/32000;
+    const int desired=error*int(tune.k)/250 + int(tune.damping)*velocity/24
+        + (error<0?-assist:assist);
+    const int limit=int(ceiling(mode,cap)*std::min(elapsed,rampMs)/rampMs);
+    const int goal=std::clamp(desired,-limit,limit);
+    if ((goal<0 && command>0) || (goal>0 && command<0)) command=0;
+    else if (goal>0) command=std::min(goal,command+1);
+    else if (goal<0) command=std::max(goal,command-1);
+    else command=0;
+    return {0x1c,0,std::uint8_t(128+command),0,0,0,0};
+  }
+#endif
 #ifdef G29_FFB_DRIVE_V5_1
   bool manual{};
   unsigned peak_permille(DriveMode mode) const { return 1000u*peak/scale(mode); }
@@ -88,6 +137,9 @@ struct Run {
     const unsigned maximum=ceiling(mode,cap);
 #else
     const unsigned ramp=std::min(elapsed,1000u);
+#endif
+#ifdef G29_FFB_DRIVE_V5_2
+    if (spring(mode)) return {};
 #endif
     if (spring(mode)) {
       const unsigned d=unsigned(center+(mode==DriveMode::SpringOffset?900:0))>>5;

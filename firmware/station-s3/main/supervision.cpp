@@ -265,7 +265,12 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
 #ifdef G29_FFB_DRIVE_V5
   std::snprintf(msg,sizeof(msg),
 #ifdef G29_FFB_DRIVE_V5_1
-    R"({"profile":"G29_FFB_DRIVE_V5_1","limits":[%u,%u,%u,%u],"peak_permille":%u,)"
+#ifdef G29_FFB_DRIVE_V5_2
+    R"({"profile":"G29_FFB_DRIVE_V5_2",)"
+#else
+    R"({"profile":"G29_FFB_DRIVE_V5_1",)"
+#endif
+    R"("limits":[%u,%u,%u,%u],"peak_permille":%u,)"
     R"("checked":%u,"updates":%u,"peak":%u,"reason":"%s","requested_permille":%u,)"
 #else
     R"({"profile":"G29_FFB_DRIVE_V5","checked":%u,"updates":%u,"peak":%u,"reason":"%s","cap":%u,)"

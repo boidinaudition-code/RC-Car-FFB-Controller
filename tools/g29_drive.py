@@ -14,6 +14,7 @@ import sys
 import time
 
 PROFILE = "G29_FFB_DRIVE_V5"
+PROFILE_52 = "G29_FFB_DRIVE_V5_2"
 PROFILE_51 = "G29_FFB_DRIVE_V5_1"
 EFFECTS = ("spring", "offset", "positive", "negative")
 PERCENT_STEPS = tuple(range(25, 301, 25))  # Integer per mille throughout the panel.
@@ -51,10 +52,10 @@ def valid_limits(values):
 
 def sanitized_summary(data, profile):
     """Only bounded measurements and known labels may reach disk or clipboard."""
-    if profile not in (PROFILE, PROFILE_51):
+    if profile not in (PROFILE, PROFILE_51, PROFILE_52):
         return {}
     clean = {"profile": profile}
-    for key in ("trial_id", "epoch", "stop_epoch", "errors", "updates", "peak", "cap",
+    for key in ("k", "damping", "friction", "trial_id", "epoch", "stop_epoch", "errors", "updates", "peak", "cap",
                 "play_ack", "stop_request_ms", "stop_ack_ms", "stop_ack", "stop_ok",
                 "healthy", "max_gap_ms", "pre", "samples", "post", "center_raw", "origin_raw",
                 "steer_raw", "sign", "min_delta_raw", "max_delta_raw", "requested_permille",
@@ -78,7 +79,7 @@ def sanitized_summary(data, profile):
     for key, choices in allowed.items():
         if type(data.get(key)) is str and data[key] in choices:
             clean[key] = data[key]
-    if profile == PROFILE_51 and valid_limits(data.get("limits")):
+    if profile in (PROFILE_51, PROFILE_52) and valid_limits(data.get("limits")):
         clean["limits"] = data["limits"].copy()
     return clean
 
@@ -112,13 +113,14 @@ class Drive:
     def __init__(self, write):
         self.write = write
         self.profile = False
+        self.tune = (5, 3, 0)
         self.profile_name = ""
         self.limits = {}
         self.snapshot = None
         self.checked = False
         self.guide = ""
         self.ready_until = 0
-        self.info = "Attente du profil V5 ou V5.1"
+        self.info = "Attente du profil V5, V5.1 ou V5.2"
         self.status = ""
         self.stop_pending = False
         self.result = None
@@ -145,11 +147,19 @@ class Drive:
 
     @property
     def percent_mode(self):
-        return self.profile_name == PROFILE_51
+        return self.profile_name in (PROFILE_51, PROFILE_52)
 
     def set_limits(self, data):
         values = data.get("limits")
         self.limits = dict(zip(EFFECTS, values)) if self.percent_mode and valid_limits(values) else {}
+
+    def dynamic(self, mode):
+        return self.profile_name == PROFILE_52 and mode in ("spring", "offset")
+
+    def title(self, mode):
+        if self.dynamic(mode):
+            return "Rappel S3" if mode == "spring" else "Décalage puis retour"
+        return MODES.get(mode, "")
 
     def level_allowed(self, mode, level):
         if type(level) is not int or level not in (PERCENT_STEPS if self.percent_mode else RAW_STEPS):
@@ -159,6 +169,8 @@ class Drive:
     def prepare(self, mode, now, focused, down, level=DEFAULT_LEVEL):
         if level is DEFAULT_LEVEL:
             level = 50 if self.percent_mode else 6
+        if self.dynamic(mode) and (len(self.tune)!=3 or any(type(x)!=int or not 0<=x<=9 for x in self.tune)):
+            return False
         if not self.level_allowed(mode, level):
             return False
         if self.mode or not self.profile or mode not in MODES or down or not focused:
@@ -176,6 +188,9 @@ class Drive:
         suffix = ""
         if mode != "check":
             suffix = " " + percent(level) if self.percent_mode else (f" {level}" if level != 6 else "")
+        if self.dynamic(mode):
+            suffix = " " + "".join(map(str, self.tune)) + suffix
+            mode = "dynamic" if mode == "spring" else "return"
         self.write("drive prepare " + mode + suffix)
         return True
 
@@ -273,12 +288,12 @@ class Drive:
                 return
         if "profile" in data:
             previous = self.profile_name
-            self.profile = data["profile"] in (PROFILE, PROFILE_51)
+            self.profile = data["profile"] in (PROFILE, PROFILE_51, PROFILE_52)
             self.profile_name = data["profile"] if self.profile else ""
             self.set_limits(data)
             if not self.profile:
                 self.checked = False
-                self.stop("Profil incompatible • V5 ou V5.1 requise")
+                self.stop("Profil incompatible • V5, V5.1 ou V5.2 requise")
                 return
             if self.mode or (previous != self.profile_name and self.guide):
                 self.stop("Changement d’état pendant la préparation • STOP demandé")
@@ -287,7 +302,7 @@ class Drive:
             self.checked = bool(data.get("checked", self.checked))
             if data.get("stop_ok") == 1 and not data.get("output_enabled"):
                 self.stop_pending = False
-            self.status = (("V5.1" if self.percent_mode else "V5") +
+            self.status = (("V5.2" if self.profile_name == PROFILE_52 else "V5.1" if self.percent_mode else "V5") +
                            "   •   Défaut " + str(data.get("fault", "?")) +
                            "   •   Santé " + str(data.get("healthy", "?")) +
                            "   •   STOP USB " + str(data.get("stop_ok", "?")) +
@@ -336,6 +351,8 @@ class Drive:
             self.token = token
             if self.mode == "check":
                 self.info = "Maintenir Espace 1,5 s puis relâcher • Test sans force"
+            elif self.dynamic(self.mode):
+                self.info = "Jante dégagée • Maintenir Espace 3,5 s maximum • Relâcher pour arrêter"
             elif self.percent_mode:
                 self.info = "Jante dégagée • Maintenir Espace 2,5 s puis relâcher"
             else:
@@ -384,8 +401,8 @@ class Drive:
             if self.mode == "check":
                 return f"Clavier seul   •   {(now-self.start)/1000:.1f} s   •   Relâcher Espace après 1,5 s"
             level = (" • " + display_percent(self.level) if self.percent_mode else f" • Niveau {self.level}")
-            hint = "Relâcher à 2,5 s ou dès mouvement imprévu" if self.percent_mode else "Relâcher Espace pour arrêter"
-            return f"{MODES[self.mode]}{level}   •   {max(0, now-self.start)/1000:.1f} s   •   {hint}"
+            hint = "Relâcher à 3,5 s ou dès mouvement imprévu" if self.dynamic(self.mode) else "Relâcher à 2,5 s ou dès mouvement imprévu" if self.percent_mode else "Relâcher Espace pour arrêter"
+            return f"{self.title(self.mode)}{level}   •   {max(0, now-self.start)/1000:.1f} s   •   {hint}"
         if self.mode and self.token:
             return self.info + f"   •   {max(0, 10000-now+self.prepared_at)/1000:.1f} s"
         if self.ready_until:
@@ -430,7 +447,7 @@ def panel(root, port, log_dir="ffb-logs"):
     history = TrialLog(log_dir)
     root.title("G29   •   Banc FFB   •   " + port.port)
     root.configure(background="#132431")
-    frame = tk.Frame(root, bg="#132431", padx=22, pady=17)
+    frame = tk.Frame(root, bg="#132431", padx=12, pady=6)
     frame.pack(fill="both", expand=True)
 
     def label(text="", size=11, color="#eaf4fb"):
@@ -483,6 +500,7 @@ def panel(root, port, log_dir="ffb-logs"):
         elif drive.mode or (not drive.profile and name != "sv_status"):
             return
         elif name in MODES:
+            drive.tune = tuple(int(s.get()) for s in sliders)
             drive.prepare(name, clock_ms(), keys.focused(), keys.space(), level_var.get())
         elif name == "pulse_prepare":
             if not drive.checked or drive.guide or not keys.focused() or keys.space():
@@ -512,12 +530,24 @@ def panel(root, port, log_dir="ffb-logs"):
     level_label = tk.Label(limits, fg="#eaf4fb", bg="#132431", font=("Segoe UI", 10))
     level_label.pack(side="left")
     instruction = label(size=10)
+    controls = tk.Frame(frame, bg="#132431")
+    sliders = []
+    for caption, initial in (("Rappel", 5), ("Amortissement", 3), ("Frottements", 0)):
+        s = tk.Scale(controls, label=caption, from_=0, to=9, orient="horizontal",
+                     bg="#132431", fg="white", highlightthickness=0, takefocus=False, length=160)
+        s.set(initial)
+        s.pack(side="left", fill="x", expand=True)
+        sliders.append(s)
     row([(k, MODES[k]) for k in EFFECTS])
 
     def sync_profile():
         nonlocal shown_profile, shown_limits
         if drive.profile_name != shown_profile:
             shown_profile = drive.profile_name
+            if shown_profile == PROFILE_52:
+                controls.pack(fill="x", before=instruction)
+            else:
+                controls.pack_forget()
             for b in level_buttons:
                 b.destroy()
             level_buttons.clear()
@@ -532,6 +562,8 @@ def panel(root, port, log_dir="ffb-logs"):
                 b.pack(side="left", padx=2)
                 level_buttons.append(b)
             instruction.configure(text=(
+                "4    Réglages S3 pour rappel et retour uniquement • Espace 3,5 s • Forces fixes 2,5 s"
+                if shown_profile == PROFILE_52 else
                 "4    Force + pour tester le seuil. Montée en 2 s. Maintenir Espace 2,5 s puis relâcher."
                 if drive.percent_mode else
                 "4    Choisir un effet puis maintenir Espace. Maximum 5 s. Aucune reprise automatique."))
@@ -543,7 +575,7 @@ def panel(root, port, log_dir="ffb-logs"):
                     if drive.percent_mode:
                         suffix = ("\nmax. " + display_percent(drive.limits[name])
                                   if name in drive.limits else "\nLire l’état")
-                    button.configure(text=MODES[name] + suffix)
+                    button.configure(text=drive.title(name) + suffix)
 
     tk.Button(frame, text="STOP    •    Échap", bg="#a62532", fg="white", activebackground="#c73543",
               activeforeground="white", font=("Segoe UI", 13, "bold"), takefocus=False,
@@ -583,7 +615,7 @@ def panel(root, port, log_dir="ffb-logs"):
         peak = f"Pic brut {result.get('peak', '?')}"
         if "peak_permille" in result:
             peak += " (" + display_percent(result["peak_permille"]) + ")"
-        method = MODES.get(result.get("method"), "")
+        method = drive.title(result.get("method"))
         results.configure(text=(f"Essai {result['trial_id']}  •  {method} {requested}  •  Actualisations {result.get('updates', '?')}"
                                  f"  •  {peak}  •  {stop}  •  {result.get('reason', '?')}"))
         graph.delete("all")
@@ -657,6 +689,8 @@ def panel(root, port, log_dir="ffb-logs"):
             elif drive.guide:
                 enabled = False
             button.configure(state="normal" if enabled else "disabled")
+        for slider in sliders:
+            slider.configure(state="disabled" if drive.mode else "normal")
         can_copy = not drive.mode and not drive.guide and (drive.result or drive.snapshot)
         copy_button.configure(state="normal" if can_copy else "disabled")
         if drive.result is not displayed and not drive.mode:

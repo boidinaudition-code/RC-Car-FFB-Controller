@@ -18,7 +18,16 @@ inline constexpr unsigned defaultDriveCap=6;
 inline constexpr bool validDriveCap(unsigned n) { return n>=1 && n<=6; }
 #endif
 
+#ifdef G29_FFB_DRIVE_V5_2
+struct Tuning {
+  unsigned k=5, damping=3, friction=0;
+  bool valid() const { return k<=9 && damping<=9 && friction<=9; }
+};
+#endif
 struct DriveLease {
+#ifdef G29_FFB_DRIVE_V5_2
+  Tuning tune{};
+#endif
   enum class Result { Released, Prepared, Confirmed, First, Held, Checked, Stopped, Refused, Expired };
 
   DriveMode mode = DriveMode::None;
@@ -75,6 +84,19 @@ struct DriveLease {
         cap=unsigned(input.back()-'0');
         input.remove_suffix(2);
       }
+#endif
+#ifdef G29_FFB_DRIVE_V5_2
+      // Only V5.2 accepts these names. Every gain is one decimal digit.
+      if (custom && input.size()>4 && input[input.size()-4]==' ') {
+        const auto suffix=input.substr(input.size()-3);
+        if (suffix.find_first_not_of("0123456789")!=std::string_view::npos) return finish(Result::Refused);
+        tune={unsigned(suffix[0]-'0'),unsigned(suffix[1]-'0'),unsigned(suffix[2]-'0')};
+        input.remove_suffix(4);
+        if (input=="drive prepare dynamic") mode=DriveMode::Spring;
+        else if (input=="drive prepare return") mode=DriveMode::SpringOffset;
+        else return finish(Result::Refused);
+      } else if (input=="drive prepare spring" || input=="drive prepare offset") return finish(Result::Refused);
+      else
 #endif
       if (!custom && input == "drive prepare check") mode = DriveMode::Check;
       else if (input == "drive prepare spring") mode = DriveMode::Spring;

@@ -195,7 +195,9 @@ int main() {
     assert(packets.size()==(f.host.native_live?6u:7u));
 #endif
   };
-#ifdef G29_FFB_DRIVE_V5_1
+#ifdef G29_FFB_DRIVE_V5_2
+#include "drive52_bench.inc"
+#elif defined(G29_FFB_DRIVE_V5_1)
 #include "drive51_bench.inc"
 #elif defined(G29_FFB_DRIVE_V5)
 #include "drive5_bench.inc"

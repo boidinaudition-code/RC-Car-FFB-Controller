@@ -97,7 +97,19 @@ int main() {
     assert(!r.usb.starts);
   }
 #ifdef G29_FFB_DRIVE_V5_1
+#ifdef G29_FFB_DRIVE_V5_2
+  constexpr auto offset="return 530 7.5%", negative="negative 5%";
+  for (auto mode:{"dynamic 300 32.5%","dynamic 5a0 15%","spring 10%","return 99 5%"}) {
+    Rig r; r.qualify(); assert(r.send(std::string("drive prepare ")+mode)==refused);
+  }
+  {
+    Rig r; r.qualify(); r.confirm("dynamic 731 30%"); r.life(1);
+    const auto& s=r.usb.settings;
+    assert(s.cap==300 && s.tune.k==7 && s.tune.damping==3 && s.tune.friction==1);
+  }
+#else
   constexpr auto offset="offset 7.5%", negative="negative 5%";
+#endif
   constexpr unsigned expected=75;
   for (auto mode:{"positive","positive 6","positive 0%","negative 5.0%","spring 10%",
                  "positive 20%","positive 20.1%","positive 22.5%","positive 30%","positive 32.5%","check 5%","offset 7,5%"}) {
