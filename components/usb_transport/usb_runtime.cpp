@@ -187,6 +187,7 @@ std::atomic<int> svc_idle_req{-1};
 std::atomic<bool> svc_get_req{false};
 BenchSpring svc_spring{};
 #ifdef G29_FFB_SUPERVISED_V4
+Pulse4::Settings trial_settings{};
 int trial=9,trial_center{};
 unsigned trial_epoch{},trial_time{};
 #endif
@@ -278,7 +279,7 @@ void service_client_task(void*) {
     static const char* reject_reason="none";
     if (trial!=9) {
       if (now-trial_time>=40 || transport.epoch()!=trial_epoch ||
-          !host.request4(trial,trial_epoch,trial_center)) {
+          !host.request4(trial,trial_epoch,trial_center,trial_settings)) {
         if (!trial) {
           ++rejected;
           reject_reason=now-trial_time>=40?"queue_timeout":
@@ -416,13 +417,14 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
 }
 
 #ifdef G29_FFB_SUPERVISED_V4
-bool UsbRuntimeService::queue4(int sign,unsigned epoch,int center) {
+bool UsbRuntimeService::queue4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
+  if (!settings.valid()) return false;
   if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
   const bool ok=trial==9 && svc_ffb_request==kFfbBenchNoRequest &&
     svc_snapshot.usb_epoch==epoch && svc_snapshot.stop_epoch==epoch &&
     svc_snapshot.pulse.can_queue(sign) && !svc_snapshot.ffb_state && !svc_snapshot.ffb_errors &&
     !rc::supervised::stop_needed && !rc::supervised::stalled;
-  if (ok) { trial=sign; trial_center=center; trial_epoch=epoch; trial_time=now_ms(); }
+  if (ok) { trial_settings=settings; trial=sign; trial_center=center; trial_epoch=epoch; trial_time=now_ms(); }
   xSemaphoreGive(svc_mutex);
   return ok;
 }
