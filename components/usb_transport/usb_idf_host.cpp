@@ -270,8 +270,23 @@ static constexpr std::uint8_t kRampInit[][7] = {
 };
 static constexpr unsigned kRampInitCount=sizeof(kRampInit)/sizeof(kRampInit[0]);
 #endif
+#ifdef G29_FFB_SUPERVISED_V3
+static constexpr std::uint8_t leds[2][7]={{0xf8,0x12,0,0,0,0,0},{0xf8,0x12,31,0,0,0,0}};
+bool IdfHost::bench_led(unsigned epoch,bool on) {
+  if (!epoch || epoch!=boot_epoch_ || epoch!=transport_.epoch() || !transport_.connected() ||
+      ffb_state_ || ffb_errors_ || ffb_stop_pending_ || ffb_pending_ || closing_) return false;
+  led_result_=0;
+  return ffb_submit(leds[on]);
+}
+#endif
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #ifndef RC_FFB_FAKE_MOTOR
+#ifdef G29_FFB_SUPERVISED_V3
+  if (!stop_sequence) {
+    if ((payload!=leds[0] && payload!=leds[1]) || !boot_epoch_ ||
+        boot_epoch_!=transport_.epoch() || ffb_state_ || ffb_stop_pending_) return false;
+  } else
+#endif
   // Last-line allowlist, independent of the console, queue and task watchdog.
 #ifdef RC_G29_WATCHDOG
   if (!stop_sequence) {
@@ -677,6 +692,9 @@ void IdfHost::ffb_tick() {
 
 void IdfHost::open(std::uint8_t address) {
   session_stop_started_=false;
+#ifdef G29_FFB_SUPERVISED_V3
+  led_result_=0;
+#endif
   boot_epoch_=0;
   stop_sequence_=0;
   if (ffb_state_!=4) ffb_state_=0;
@@ -801,6 +819,17 @@ void IdfHost::completed(usb_transfer_t* t) {
       return;
     }
     ++h.ffb_completed_;
+#ifdef G29_FFB_SUPERVISED_V3
+    if (!h.ffb_tx_stop_) {
+      if (h.closing_ || h.boot_epoch_!=h.transport_.epoch() || !h.transport_.connected() ||
+          (std::memcmp(t->data_buffer,leds[0],7) && std::memcmp(t->data_buffer,leds[1],7))) {
+        h.ffb_fault();
+        return;
+      }
+      h.led_result_=t->data_buffer[2]?1:2;
+      return;
+    }
+#endif
 #ifdef RC_G29_WATCHDOG
     if (!h.ffb_tx_stop_ && h.wd_!=Wd::Idle) {
       switch (h.wd_) {
