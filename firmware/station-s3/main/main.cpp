@@ -429,13 +429,18 @@ extern "C" void app_main() {
     rc::supervised::observe(usb_snap,ms);
 #ifdef G29_FFB_SUPERVISED_V4
     static auto last_phase=Pulse4::Idle;
-    if (last_phase!=usb_snap.pulse.phase) {
+    static unsigned hint_ms=0;
+    const auto& trial_status=usb_snap.pulse;
+    if (last_phase!=trial_status.phase || (trial_status.checking() && ms-hint_ms>=1000)) {
+      hint_ms=ms;
       last_phase=usb_snap.pulse.phase;
       // Do not block the station on console I/O during the pulse.
       if (last_phase==Pulse4::Left || last_phase==Pulse4::Right || last_phase==Pulse4::Center ||
           last_phase==Pulse4::Ready || last_phase==Pulse4::Done || last_phase==Pulse4::Abort)
-        std::printf("{\"phase\":\"%s\",\"center_raw\":%d,\"remaining_ms\":%u}\n",
-                    usb_snap.pulse.name(),usb_snap.pulse.center,usb_snap.pulse.remaining(ms));
+        std::printf(R"({"phase":"%s","delta_raw":%d,"remaining_ms":%u,"reason":"%s"})" "\n",
+                    trial_status.name(),trial_status.raw-trial_status.center,
+                    trial_status.checking()?trial_status.step_remaining(ms):trial_status.remaining(ms),
+                    trial_status.reason());
     }
     if (usb_snap.pulse.active() && (!ctx.app.cyd_ok(ms) || ctx.app.ui_mode()!=0 || !ctx.storage_ok || ctx.writing ||
         ctx.app.params().is_dirty() || ctx.app.waiting_stop() || !ctx.app.qualification().steering_qualified))
