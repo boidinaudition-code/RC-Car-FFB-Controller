@@ -7,6 +7,10 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include <cstdio>
+#ifdef G29_FFB_SUPERVISED_V2
+#include "esp_attr.h"
+#include <cstring>
+#endif
 
 #if !CONFIG_IDF_TARGET_ESP32S3 || !CONFIG_ESP_INT_WDT || !CONFIG_ESP_TASK_WDT_INIT || !CONFIG_ESP_TASK_WDT_EN
 #error "Supervised station requires S3 IWDT and TWDT"
@@ -41,10 +45,39 @@ bool native(const UsbRuntimeSnapshot& u) {
 bool fresh(const UsbRuntimeSnapshot& u,std::uint32_t now) {
   return u.last_report_valid && u.last_report_bytes.size()==12 && now-u.last_report_ms<200;
 }
+#ifdef G29_FFB_SUPERVISED_V2
+constexpr const char* names[]={"none","model","usb","station","monitor","irq"};
+struct Trace { unsigned magic,kind,start,delay; };
+RTC_NOINIT_ATTR volatile Trace retained;
+Trace previous{};
+std::atomic<unsigned> began{};
+constexpr unsigned magic=0x53563241;
+void inject(Target t) {
+  const unsigned now=now_ms();
+  retained.kind=unsigned(t);
+  retained.start=now;
+  retained.delay=0;
+  retained.magic=magic;
+  began.store(now);
+  if (t==Target::Irq) {
+    portDISABLE_INTERRUPTS();
+    for (;;) asm volatile("nop");
+  }
+  for (;;) vTaskSuspend(nullptr);
+}
+bool ready(const UsbRuntimeSnapshot& u,unsigned now) {
+  return requested.load()==Target::None && native(u) && fresh(u,now) &&
+    confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) && !u.ffb_state &&
+    !u.hid_dropped && !u.ffb_errors && !stalled && feeds.load()>0;
+}
+#endif
 void passive_model(void*) {
   ffb::Model model;
   auto deadline=xTaskGetTickCount();
   for (;;) {
+#ifdef G29_FFB_SUPERVISED_V2
+    checkpoint(Target::Model);
+#endif
     // Exercise the real disarmed computation. No synthetic telemetry or USB output.
     ffb::Input input{};
     input.now_ms=now_ms();
@@ -65,8 +98,17 @@ void monitor(void*) {
   progress.last=now_ms();
   station_rtc_start();
   for (;;) {
+#ifdef G29_FFB_SUPERVISED_V2
+    checkpoint(Target::Monitor);
+#endif
     const auto now=now_ms();
-    if (progress.overdue(now) && !stalled.exchange(true)) stop_needed=true;
+    if (progress.overdue(now) && !stalled.exchange(true)) {
+      stop_needed=true;
+#ifdef G29_FFB_SUPERVISED_V2
+      const unsigned start=began.load();
+      if (start) retained.delay=now-start;
+#endif
+    }
     if (!stalled && progress.advance(usb_cycles.load(),station_cycles.load(),model_cycles.load(),now)) {
       ESP_ERROR_CHECK(esp_task_wdt_reset_user(user));
       station_rtc_feed();
@@ -77,6 +119,12 @@ void monitor(void*) {
 }
 }
 void start(bool storage) {
+#ifdef G29_FFB_SUPERVISED_V2
+  if (esp_reset_reason()!=ESP_RST_POWERON && retained.magic==magic && retained.kind<=5)
+    previous={magic,retained.kind,retained.start,retained.delay};
+  retained.magic=0;
+  inject_hook=inject;
+#endif
   available=storage && nvs_open("rc_supervise",NVS_READWRITE,&nv)==ESP_OK;
   std::uint8_t code=0;
   auto err=available?nvs_get_u8(nv,"fault",&code):ESP_FAIL;
@@ -98,25 +146,57 @@ void start(bool storage) {
 bool latched() { return fault!=Clear || stalled; }
 // Caller owns station mutex. An absent wheel is a valid idle state, not a CPU hang.
 void observe(const UsbRuntimeSnapshot& u,std::uint32_t now) {
+#ifdef G29_FFB_SUPERVISED_V2
+  static StopGuard guard;
+  const bool missing=guard.expired(native(u),u.usb_epoch,u.stop_epoch,u.stop_sequence,now);
+#else
+  constexpr bool missing=false;
+#endif
   const bool bad=link.fault(native(u),fresh(u,now),u.usb_epoch,u.ffb_errors,
                             u.ffb_state>=2 || u.hid_dropped!=0);
-  if (fault==Clear && (bad || stalled)) {
+  if (fault==Clear && (bad || missing || stalled)) {
     stop_needed=true;
     save(stalled?Deadline:Input);
   }
 }
+#ifdef G29_FFB_SUPERVISED_V2
+std::string run(const UsbRuntimeSnapshot& u,std::uint32_t now,const char* args) {
+  const char* commands[]={"","model 24V_OFF","usb 24V_OFF","station 24V_OFF","monitor 24V_OFF","irq 24V_OFF"};
+  for (unsigned j=1;j<=5;++j) {
+    if (std::strcmp(args,commands[j]) || !ready(u,now) || latched() || !available ||
+        !link.seen || link.epoch!=u.usb_epoch) continue;
+    save(Reboot);
+    if (fault!=Reboot) break;
+    requested.store(static_cast<Target>(j));
+    return R"({"queued":true,"output_enabled":false})";
+  }
+  return R"({"queued":false,"output_enabled":false})";
+}
+#endif
 std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
+#ifdef G29_FFB_SUPERVISED_V2
+  const bool ok=ready(u,now) && link.seen && link.epoch==u.usb_epoch;
+#else
   const bool ok=native(u) && fresh(u,now) && u.stop_sequence && !u.ffb_state &&
       !u.hid_dropped && !u.ffb_errors && !stalled && feeds.load()>0;
+#endif
   if (ack) {
     if (!ok || !available) return R"({"ack":false,"output_enabled":false})";
     if (fault!=Clear) save(Clear);
     return fault==Clear?R"({"ack":true,"output_enabled":false})":R"({"ack":false,"output_enabled":false})";
   }
   static constexpr const char* labels[]={"none","reset","usb","storage","deadline"};
-  char msg[512];
+  char msg[640];
+#ifdef G29_FFB_SUPERVISED_V2
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V2","output_enabled":false,"locked":true,"fault":"%s","reset":%u,"healthy":%u,"epoch":%u,"stop_epoch":%u,"boot_stops":%u,"stop_ok":%u,"previous":"%s","inject_ms":%u,"detect_ms":%u,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+      labels[stalled?Deadline:fault],unsigned(esp_reset_reason()),unsigned(ok),
+      unsigned(u.usb_epoch),u.stop_epoch,u.boot_count,
+      unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence)),
+      names[previous.kind],previous.start,previous.delay,
+#else
   std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V1","output_enabled":false,"locked":true,"fault":"%s","reset":%u,"healthy":%u,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
       labels[stalled?Deadline:fault],unsigned(esp_reset_reason()),unsigned(ok),
+#endif
       usb_cycles.load(),station_cycles.load(),model_cycles.load(),feeds.load(),
       unsigned(u.stop_sequence),unsigned(u.ffb_errors),unsigned(u.ffb_state));
   return msg;
