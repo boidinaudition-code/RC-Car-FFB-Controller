@@ -166,7 +166,7 @@ void console_task(void* arg) {
         }
         if (sign==9 && !std::strncmp(line.data(),"center ",7)) {
           xSemaphoreGive(ctx->mutex);
-          std::puts(R"({"queued":false,"syntax":"center 1..5 30..150 ms step 10"})");
+          std::puts(R"({"queued":false,"syntax":"center on | center 1..5 30..150 ms step 10 | center native 24V_OFF"})");
           pos=0; continue;
         }
         if (sign==9 && (std::strncmp(line.data(),"p+",2)==0 || std::strncmp(line.data(),"p-",2)==0)) {
@@ -183,13 +183,17 @@ void console_task(void* arg) {
           const bool off_center=sign==0 && valid_raw && (delta< -200 || delta>200);
           const bool typed_after_ready=!sign || (u.pulse.remaining(line_start) && u.pulse.remaining(now_ms()));
           const bool permitted=!u.native_live || (u.native_init && !settings.spring && settings.level==1 && settings.ms==60);
-          const bool accepted=permitted && typed_after_ready && !off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
+          const bool native_ok=!settings.enable_only || (!u.native_live && u.boot_count==1 &&
+              u.stop_sequence && u.pulse.first_ready());
+          const bool accepted=native_ok && permitted && typed_after_ready && !off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
             !ctx->app.params().is_dirty() && ctx->app.ui_mode()==0 && ctx->app.cyd_ok(now_ms()) && spring.valid() && ctx->app.params().calibration().valid() &&
             ctx->app.qualification().steering_qualified &&
             rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center,settings);
           if (!accepted && (u.pulse.checking() || u.pulse.phase==Pulse4::Ready)) ctx->usb.request_ffb_bench(0);
           xSemaphoreGive(ctx->mutex);
-          if (off_center)
+          if (!native_ok)
+            std::puts(R"({"queued":false,"reason":"first_normal_ready_required"})");
+          else if (off_center)
             std::printf(R"({"queued":false,"reason":"off_center","steer_raw":%d,"center_raw":%d,"delta_raw":%d,"move":"%s"})" "\n",
                         raw,spring.center,delta,delta<0?"right":"left");
           else if (!accepted && !sign)
@@ -446,7 +450,7 @@ extern "C" void app_main() {
   std::array<std::uint8_t, 128> rx_buf{};
 
 #ifdef G29_FFB_SUPERVISED_V4
-  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_5 bench");
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_6 bench");
 #elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
 #else
