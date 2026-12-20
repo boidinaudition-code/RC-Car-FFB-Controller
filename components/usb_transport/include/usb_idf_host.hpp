@@ -33,6 +33,8 @@ class IdfHost {
 #ifdef RC_G29_WATCHDOG
   WatchdogTrace wd_trace{};
 #endif
+  unsigned stop_epoch() const { return boot_epoch_; }
+  unsigned boot_count() const { return boot_count_; }
   unsigned stop_sequence() const { return stop_sequence_; }
   unsigned ffb_state() const { return ffb_state_; }
   unsigned ffb_completed() const { return ffb_completed_; }
@@ -77,7 +79,7 @@ class IdfHost {
   void wd_tick();
 #endif
   bool session_stop_started_{};
-  unsigned stop_sequence_{};
+  unsigned stop_sequence_{}, boot_epoch_{}, boot_count_{};
   unsigned ffb_state_{}, ffb_completed_{}, ffb_errors_{};
   bool ffb_pending_{}, ffb_stop_pending_{}, ffb_prepare_pending_{};
   unsigned ffb_stage_{}, ffb_stop_failures_{};
