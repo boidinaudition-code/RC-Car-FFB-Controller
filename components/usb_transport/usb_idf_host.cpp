@@ -5,7 +5,6 @@
 #include <cstdlib>
 
 #ifdef RC_G29_LED_SILENCE
-extern "C" void rc_led_suspend(void);
 extern "C" bool rc_led_suspended(void);
 #endif
 namespace rc::usb {
@@ -436,8 +435,8 @@ void IdfHost::wd_tick() {
   if (wd_==Wd::Observe) {
     wd_trace.elapsed=now_-wd_start_;
     wd_trace.suspended=rc_led_suspended();
-    if (wd_trace.suspended && wd_trace.elapsed<kWdObserveMs) return;
-    wd_trace.result=wd_trace.suspended?"window_complete":"suspend_lost";
+    if (!wd_trace.suspended && wd_trace.elapsed<kWdObserveMs) return;
+    wd_trace.result=wd_trace.suspended?"unexpected_suspend":"window_complete";
     wd_=Wd::Idle;
     ffb_state_=4;
     return;
@@ -675,9 +674,7 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
         case Wd::Arm:
           h.wd_trace.watchdog_ack=true; h.wd_start_=h.now_;
-#ifdef RC_G29_LED_SILENCE
-          rc_led_suspend();
-#endif
+          // Leave the root port active for SOF. The used latch prevents HID polling.
           h.wd_=h.wd_trace.refresh ? Wd::Refresh : Wd::Observe;
           break;
         case Wd::Refresh: {
