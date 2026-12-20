@@ -208,6 +208,9 @@ void service_client_task(void*) {
   std::uint32_t last_report_ms = 0;
   std::uint32_t report_seq = 0;
   for (;;) {
+#ifdef G29_FFB_SUPERVISED_V2
+    rc::supervised::checkpoint(rc::supervised::Target::Usb);
+#endif
     xSemaphoreTake(svc_mutex, portMAX_DELAY);
     const auto now = now_ms();
     // STOP déjà reçu : révoquer avant de pomper les événements/actualiser l'effet.
@@ -268,6 +271,10 @@ void service_client_task(void*) {
     next.wd_trace=host.wd_trace;
 #endif
     next.stop_sequence=host.stop_sequence();
+#ifdef G29_FFB_SUPERVISED_V2
+    next.stop_epoch=host.stop_epoch();
+    next.boot_count=host.boot_count();
+#endif
     next.ffb_state=host.ffb_state(); next.ffb_completed=host.ffb_completed(); next.ffb_errors=host.ffb_errors();
     next.get_accepted=host.get_accepted(); next.get_superseded=host.get_superseded();
     next.get_invalid=host.get_invalid();
