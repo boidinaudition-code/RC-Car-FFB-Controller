@@ -12,7 +12,7 @@ option(RC_FFB_PREFLIGHT "Build isolated FFB bench qualification (bounded USB out
 
 option(RC_G29_WATCHDOG "USB-only G29 watchdog observation, disconnect 24V" OFF)
 option(RC_G29_WD24 "Powered G29 watchdog observation, no force" OFF)
-option(RC_G29_LED_SILENCE "G29 LED suspend experiment, 24 V disconnected" OFF)
+option(RC_G29_LED_SILENCE "G29 LED HID silence with SOF, 24 V disconnected" OFF)
 if(RC_G29_LED_SILENCE)
   if(RC_G29_WD24 OR RC_G29_WATCHDOG OR NOT IDF_TARGET STREQUAL "esp32s3")
     message(FATAL_ERROR "LED requires isolated ESP32-S3 build")
