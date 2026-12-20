@@ -14,6 +14,36 @@
   assert(trimmed.inside(center,22122) && trimmed.inside(center,41322));
   assert(!trimmed.inside(center,22121) && !trimmed.inside(center,41323));
 
+  // No credit from a duplicate or an earlier time slice. An outward jump
+  // requires a matching previous direction. The largest allowance is bounded.
+  for (const int side:{-1,1}) {
+    using Guard=center53::StepGuard;
+    for (unsigned ms:{1u,3u,4u,9u,10u,11u,19u,20u,21u,29u}) {
+      const int cap=std::max(300,std::min(1800,90*int(ms)));
+      Guard g;
+      assert(g.accept(side*4000,side*(4000-cap),ms,true));
+      assert(!g.accept(side*(4000-cap),side*(3999-cap),0,true));
+      assert(g.peak_raw==unsigned(cap+1) && g.peak_limit==unsigned(cap) && g.peak_ms==ms);
+    }
+    Guard g;
+    assert(g.accept(0,side*300,10,false));
+    assert(!g.accept(side*300,side*601,10,false));
+    g={};
+    assert(g.accept(0,side*31,10,true));
+    assert(!g.accept(side*31,side*332,10,true));
+    g={};
+    assert(g.accept(0,side*32,10,true));
+    assert(g.accept(side*32,side*932,10,true));
+    assert(g.accept(side*932,side*932,10,true));
+    assert(!g.accept(side*932,side*1233,10,true));
+    g={};
+    assert(g.accept(side*4000,side*3200,10,true));
+    assert(!g.accept(side*3200,side*3301,0,true)); // total 901 despite net 699
+    g={};
+    assert(g.accept(side*100,0,10,true));
+    assert(!g.accept(0,side*301,10,true)); // reversal, not continuation
+  }
+
   const auto arm=[&](Fixture& f,unsigned gain) {
     drive5::cancel();
     drive5::checked_epoch=f.transport.epoch();
@@ -133,6 +163,60 @@
     stop(f);
     for (int i=0;i<25;++i) step(f,center);
     assert(f.host.pulse.complete() && !out);
+  }
+
+  // Synthetic 59% spring trial. Wind slowly to ±5000, hold still, then let
+  // the wheel return. The first large step has no recent velocity history.
+  const auto wind=[&](Fixture& f,int side) {
+    play(f,590);
+    step(f,center+side*160); step(f,center+side*200);
+    spring(0x1c,1); finish_out();
+    for (int i=1;i<=150;++i)
+      refresh(f,center+side*(200+i*32),std::min(150u,1u+unsigned(i)));
+    for (int i=0;i<15;++i) refresh(f,center+side*5000,150);
+    assert(f.host.pulse.drive.native.live && f.host.pulse.drive.peak==150);
+  };
+  for (const int side:{-1,1}) {
+    Fixture f;
+    wind(f,side);
+    // At 900 counts per 10 ms, cross zero and continue past it by inertia.
+    for (int offset:{4100,3200,2300,1400,500,-400,-1200,-1400}) {
+      step(f,center+side*offset);
+      assert(f.host.pulse.phase==Pulse4::Playing);
+      if (out) { spring(0x1c,150); finish_out(); }
+    }
+    const auto& peak=f.host.pulse.drive.native.step;
+    assert(peak.peak_raw==900 && peak.peak_ms==10 && peak.peak_limit==900);
+    drive5::release();
+    stop(f);
+    for (int i=0;i<25;++i) step(f,center-side*1400);
+    assert(f.host.pulse.complete() && !out);
+  }
+  for (const int side:{-1,1}) for (const bool grouped:{false,true}) {
+    Fixture f;
+    wind(f,side);
+    // Same speed over 20 ms. A smaller offending step in the following
+    // 10 ms interval must replace this larger, valid peak in the summary.
+    f.advance(20);
+    spring(0x1c,150); finish_out();
+    f.report(center+side*3200);
+    if (ctrl) finish_control();
+    assert(f.host.pulse.phase==Pulse4::Playing);
+    const auto& peak=f.host.pulse.drive.native.step;
+    assert(peak.peak_raw==1800 && peak.peak_ms==20 && peak.peak_limit==1800);
+    // Interrupt IN and GET_REPORT may share a service timestamp. They
+    // must share the same 900-count budget, even if both deltas fit alone.
+    if (grouped) {
+      step(f,center+side*2600);
+      assert(f.host.pulse.phase==Pulse4::Playing && !out);
+      f.report(center+side*2299);
+    } else step(f,center+side*2299);
+    assert(f.host.pulse.phase==Pulse4::Stopping);
+    f.report(center,249); // a later pedal input during STOP cannot mask the first fault
+    stop(f);
+    const auto& p=f.host.pulse;
+    assert(p.phase==Pulse4::Abort && p.cancelled && !std::strcmp(p.reason(),"step_limit"));
+    assert(peak.peak_raw==901 && peak.peak_ms==10 && peak.peak_limit==900);
   }
 
   // Exercise the calibrated endpoints via small movements. Exceeding either

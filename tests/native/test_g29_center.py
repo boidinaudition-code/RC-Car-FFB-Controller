@@ -186,6 +186,16 @@ class TestCenter(unittest.TestCase):
         self.assertFalse(self.c.busy)
         self.assertEqual(sum(m.startswith("drive hold ") for m in self.lines), 580)
 
+    def test_step_limit_summary(self):
+        self.launch()
+        self.reply(1, 575)
+        self.send(605, trial_id=1, phase="abort", reason="step_limit", stop_ack=1,
+                  step_raw=901, step_dt_ms=10, step_limit_raw=900, max_gap_ms=20)
+        self.assertEqual(self.lines[-1], "STOP")
+        for key, value in (("step_raw", 901), ("step_dt_ms", 10), ("step_limit_raw", 900),
+                           ("max_gap_ms", 20), ("reason", "step_limit")):
+            self.assertEqual(self.c.result[key], value)
+
     def test_stop_and_result(self):
         self.launch()
         self.reply(1, 575)

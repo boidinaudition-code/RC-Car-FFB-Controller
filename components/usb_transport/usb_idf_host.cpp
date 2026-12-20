@@ -424,7 +424,14 @@ void IdfHost::sample4(const std::uint8_t* p) {
     pulse.high=std::max(pulse.high,raw-pulse.origin);
   }
 #endif
+#ifdef G29_FFB_DRIVE_V5_3
+  // The STOP is already pending. Keep the triggering report and its reason
+  // even when a later pedal or angle change arrives before the second ACK.
+  if (pulse.phase==Pulse4::Stopping && pulse.cause) { pulse.cancelled=true; return; }
+  const int previous_raw=pulse.raw;
+#else
   if (pulse.played && std::abs(raw-pulse.raw)>300) pulse.cause="step_limit";
+#endif
 #endif
   pulse.raw=raw;
   if (p[0]!=8 || p[1] || p[2] || p[3]) pulse.cause="button";
@@ -457,10 +464,13 @@ void IdfHost::sample4(const std::uint8_t* p) {
   const unsigned gap=now_-pulse.last;
   pulse.gap=std::max(gap,pulse.gap);
 #ifdef G29_FFB_DRIVE_V5_3
-  if (pulse.phase==Pulse4::Playing && gap && gap<30)
-    pulse.drive.native.sample(d,now_);
-  if (gap>=30 || (!pulse.played && std::abs(d)>32)) {
-    pulse.cause=gap>=30?"hid_gap":"center_moved";
+  auto& native=pulse.drive.native;
+  if (gap>=30) pulse.cause="hid_gap";
+  else if (!pulse.played && std::abs(d)>32) pulse.cause="center_moved";
+  else if (pulse.played && !native.step.accept(previous_raw-pulse.center,
+                                              raw-pulse.center,gap,native.live))
+    pulse.cause="step_limit";
+  if (pulse.cause) {
 #elif defined(G29_FFB_DRIVE_V5)
   if (gap>=30 || std::abs(d)>(pulse.played?(drive5::spring(pulse.settings.mode)?2000:180):32)) {
     pulse.cause=gap>=30?"hid_gap":"travel_limit";
@@ -472,6 +482,9 @@ void IdfHost::sample4(const std::uint8_t* p) {
     ffb_stop(false); return;
   }
   if (!gap) return;
+#ifdef G29_FFB_DRIVE_V5_3
+  if (pulse.phase==Pulse4::Playing) native.sample(d,now_);
+#endif
   pulse.last=now_;
   if (!pulse.played) ++pulse.pre;
   else {

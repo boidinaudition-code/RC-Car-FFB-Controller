@@ -24,6 +24,7 @@ def summary(data):
     result = {"profile": PROFILE}
     for key in ("trial_id", "epoch", "stop_epoch", "errors", "updates", "peak", "play_ack",
                 "stop_request_ms", "stop_ack_ms", "stop_ack", "stop_ok", "healthy", "max_gap_ms",
+                "step_raw", "step_dt_ms", "step_limit_raw",
                 "samples", "origin_raw", "min_delta_raw", "max_delta_raw", "requested_permille",
                 "peak_permille", "center_raw", "steer_raw", "angle10", "clip", "qualified"):
         if integer(data.get(key), -65535, 0xffffffff):

@@ -566,6 +566,9 @@ extern "C" void app_main() {
 #ifdef G29_FFB_DRIVE_V5_2
             R"("k":%u,"damping":%u,"friction":%u,)"
 #endif
+#ifdef G29_FFB_DRIVE_V5_3
+            R"("step_raw":%u,"step_dt_ms":%u,"step_limit_raw":%u,)"
+#endif
             R"("peak":%u,"peak_permille":%u,"updates":%u,"play_ack":%u,"stop_ack":%u,)"
             R"("stop_request_ms":%u,"stop_ack_ms":%u,"samples":%u,"max_gap_ms":%u,"origin_raw":%d,)"
             R"("min_delta_raw":%d,"max_delta_raw":%d,"errors":%u,"reason":"%s","limits":[%u,%u,%u,%u]})" "\n",
@@ -577,6 +580,9 @@ extern "C" void app_main() {
 #endif
 #ifdef G29_FFB_DRIVE_V5_2
             t.settings.tune.k,t.settings.tune.damping,t.settings.tune.friction,
+#endif
+#ifdef G29_FFB_DRIVE_V5_3
+            t.drive.native.step.peak_raw,t.drive.native.step.peak_ms,t.drive.native.step.peak_limit,
 #endif
             t.drive.peak,t.drive.peak_permille(t.settings.mode),t.drive.updates,unsigned(t.play_ack),unsigned(t.stop_ack),
             t.stop_ms,t.ack_ms,t.samples,t.gap,t.origin,t.low,t.high,unsigned(usb_snap.ffb_errors),t.reason(),
