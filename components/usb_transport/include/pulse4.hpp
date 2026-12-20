@@ -15,13 +15,26 @@ struct Pulse4 {
   struct Settings {
     unsigned level=1, ms=60;
     bool spring=false, newlg=false;
-    const char* method() const { return spring?"center":newlg?"new-lg4ff":"linux"; }
-    bool valid() const { return !(spring && newlg) && level>=1 && level<=(spring?5u:6u) && ms>=30 && ms<=150 && ms%10==0; }
+    unsigned overlay=0; // constant level on top of a configured spring
+    const char* method() const { return spring && !overlay?"center":newlg?"new-lg4ff":"linux"; }
+    bool valid() const {
+      if (!level || level>(spring?5u:6u) || ms<30 || ms>150 || ms%10) return false;
+      if (!overlay) return !(spring && newlg);
+      // Conservative budget in command units, not measured shaft torque.
+      return spring && ms>=60 && overlay<=6 && 127*level+100*overlay<=5*127;
+    }
   };
   Settings settings{};
   std::uint8_t play_bytes[7]{}; // copied only from a completed and verified transfer
   unsigned seq{}, series{}, stable_since{};
-  bool configured{}, config_ack{};
+  bool configured{}, config_ack{}, overlay_sent{}, overlay_ack{};
+  unsigned overlay_delay{};
+  std::uint8_t overlay_bytes[7]{};
+  bool can_overlay(unsigned now) const {
+    return settings.valid() && settings.overlay && phase==Playing && played &&
+      configured && config_ack && play_ack && !overlay_sent && !cancelled &&
+      now-sent<30 && now-last<=15 && now-prepared<ready_ms+1000;
+  }
   static bool preview(std::string_view input,unsigned& pct) {
     constexpr std::string_view prefix="center_preview ";
     if (input.substr(0,prefix.size())!=prefix) return false;
@@ -37,6 +50,18 @@ struct Pulse4 {
   static unsigned slope(unsigned pct) { return 6*(65535*pct/100)/43690; }
   static unsigned gain(unsigned pct) { return 128*(65535*pct/100)/43690; }
   static int parse(std::string_view line, Settings& out) {
+    out=Settings{};
+    if (line=="center on") line="center 1 60";
+    if (line.substr(0,4)!="mix ") return parse_single(line,out);
+    // mix S p+ N T [linux|new]. A malformed line never falls back to a pulse.
+    if (line.size()<13 || line[4]<'1' || line[4]>'5' || line.substr(5,2)!=" p") return 9;
+    Settings single;
+    const int sign=parse_single(line.substr(6),single);
+    if ((sign!=1 && sign!=-1) || single.spring || line[8]!=' ') return 9;
+    out={unsigned(line[4]-'0'),single.ms,true,single.newlg,single.level};
+    return out.valid()?sign:9;
+  }
+  static int parse_single(std::string_view line, Settings& out) {
     out=Settings{};
     if (line=="pulse_prepare") return 0;
     if (line=="pulse_run + MOTOR_CONFIRM") return 1;
@@ -69,7 +94,7 @@ struct Pulse4 {
   }
   static int command(std::string_view line) { Settings s; return parse(line,s); }
   bool complete() const {
-    return phase==Done && played && play_ack && stop_ack && !cancelled;
+    return phase==Done && played && play_ack && stop_ack && !cancelled && (!settings.overlay || overlay_ack);
   }
   bool can_prepare() const {
     return complete() || ((phase==Idle || phase==Abort) && !sign && !played && !play_ack);
