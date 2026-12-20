@@ -298,9 +298,13 @@ bool IdfHost::safe4() const {
       std::abs(raw-pulse.center)<=(pulse.checking()?2500:(pulse.played?800:200));
 }
 bool IdfHost::request4(int sign,unsigned epoch,int center) {
-  if (!sign && pulse.phase==Pulse4::Idle && center>=29768 && center<=35768) {
+  if (!sign && pulse.can_prepare() && center>=29768 && center<=35768) {
+    if (ffb_pending_ || ffb_state_ || ffb_stop_pending_ || ffb_errors_ ||
+        !epoch || epoch!=boot_epoch_ || epoch!=transport_.epoch()) return false;
+    const auto previous=pulse;
+    pulse=Pulse4{};
     pulse.center=center; pulse.epoch=epoch;
-    if (!safe4() || ffb_pending_ || ffb_state_) return false;
+    if (!safe4()) { pulse=previous; return false; }
     pulse.phase=Pulse4::Left;
     pulse.last_check=pulse.check_start=now_;
     const auto& r=transport_.latest();
