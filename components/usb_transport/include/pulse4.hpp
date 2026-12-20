@@ -14,10 +14,12 @@ struct Pulse4 {
   bool verified{};
   struct Settings {
     unsigned level=1, ms=60;
-    bool spring=false;
-    bool valid() const { return level>=1 && level<=(spring?5u:6u) && ms>=30 && ms<=150 && ms%10==0; }
+    bool spring=false, newlg=false;
+    const char* method() const { return spring?"center":newlg?"new-lg4ff":"linux"; }
+    bool valid() const { return !(spring && newlg) && level>=1 && level<=(spring?5u:6u) && ms>=30 && ms<=150 && ms%10==0; }
   };
   Settings settings{};
+  std::uint8_t play_bytes[7]{}; // copied only from a completed and verified transfer
   unsigned seq{}, series{}, stable_since{};
   bool configured{}, config_ack{};
   static bool preview(std::string_view input,unsigned& pct) {
@@ -39,6 +41,15 @@ struct Pulse4 {
     if (line=="pulse_prepare") return 0;
     if (line=="pulse_run + MOTOR_CONFIRM") return 1;
     if (line=="pulse_run - MOTOR_CONFIRM") return -1;
+    bool newlg=false;
+    if (line.size()>8 && line.substr(0,1)=="p") {
+      const auto sep=line.rfind(' ');
+      if (sep!=7 && sep!=8) return 9;
+      const auto mode=line.substr(sep+1);
+      if (mode!="linux" && mode!="new") return 9;
+      newlg=mode=="new";
+      line=line.substr(0,sep);
+    }
     if (line.substr(0,7)=="center ") {
       line.remove_prefix(4); // same offsets as p+ N MS
       out.spring=true;
@@ -53,7 +64,7 @@ struct Pulse4 {
       if (c<'0' || c>'9') return 9;
       ms=ms*10+unsigned(c-'0');
     }
-    out={unsigned(line[3]-'0'),ms,out.spring};
+    out={unsigned(line[3]-'0'),ms,out.spring,newlg};
     return out.valid()?direction:9;
   }
   static int command(std::string_view line) { Settings s; return parse(line,s); }
