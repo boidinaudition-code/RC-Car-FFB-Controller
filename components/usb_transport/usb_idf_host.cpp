@@ -325,6 +325,9 @@ bool IdfHost::safe4() const {
 bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
   if (!settings.valid()) return false;
 #ifdef G29_FFB_DRIVE_V5
+#ifdef G29_FFB_DRIVE_V5_1
+  if (sign && !pulse.limits.allows(settings.mode,settings.cap)) return false;
+#endif
   if (native_live || native_wait || !stop_sequence_ ||
       (sign ? (sign!=drive5::direction(settings.mode) ||
                !drive5::held(epoch,settings.first,now_) || now_-settings.first>=100) :
@@ -340,6 +343,9 @@ bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings setti
         !epoch || epoch!=boot_epoch_ || epoch!=transport_.epoch()) return false;
     const auto previous=pulse;
     pulse=Pulse4{}; pulse.seq=previous.seq;
+#ifdef G29_FFB_DRIVE_V5_1
+    if (previous.epoch==epoch && previous.center==center) pulse.limits=previous.limits;
+#endif
     pulse.center=center; pulse.epoch=epoch;
     if (!safe4()) { pulse=previous; return false; }
     pulse.phase=Pulse4::Left;
@@ -355,6 +361,9 @@ bool IdfHost::request4(int sign,unsigned epoch,int center,Pulse4::Settings setti
   if (std::abs(raw-center)>200 || std::abs(raw-pulse.anchor)>48 || ffb_stop_pending_) return false;
   const auto prev=pulse;
   pulse=Pulse4{};
+#ifdef G29_FFB_DRIVE_V5_1
+  pulse.limits=prev.limits;
+#endif
   pulse.seq=prev.seq+1; pulse.series=prev.series+1;
   pulse.center=center; pulse.epoch=epoch; pulse.verified=true;
   pulse.prepared=prev.prepared; pulse.anchor=prev.anchor; pulse.settings=settings;
@@ -378,6 +387,13 @@ void IdfHost::sample4(const std::uint8_t* p) {
     return;
   }
 #ifdef G29_FFB_DRIVE_V5
+#ifdef G29_FFB_DRIVE_V5_1
+  // Keep the sample that caused an abort in the exported extrema.
+  if (pulse.played) {
+    pulse.low=std::min(pulse.low,raw-pulse.origin);
+    pulse.high=std::max(pulse.high,raw-pulse.origin);
+  }
+#endif
   if (pulse.played && std::abs(raw-pulse.raw)>300) pulse.cause="step_limit";
 #endif
   pulse.raw=raw;
@@ -458,6 +474,14 @@ void IdfHost::tick4() {
   if (pulse.phase==Pulse4::After) {
     if (now_-pulse.sent>=pulse.ack_ms+200) {
       pulse.phase=pulse.post>=12?Pulse4::Done:Pulse4::Abort;
+#ifdef G29_FFB_DRIVE_V5_1
+      const auto& s=pulse.settings;
+      if (pulse.complete() && pulse.drive.manual && !pulse.cause && !ffb_state_ &&
+          !ffb_pending_ && !ffb_stop_pending_ && pulse.stop_ms>=drive5::rampMs &&
+          pulse.drive.peak==drive5::ceiling(s.mode,s.cap) && pulse.gap<30 &&
+          pulse.drive.updates && stop_sequence_>pulse.baseline && pulse.epoch==transfer_epoch_)
+        pulse.limits.advance(s.mode,s.cap);
+#endif
       pulse.verified=false;
     }
     return;
@@ -465,7 +489,15 @@ void IdfHost::tick4() {
   if (pulse.phase!=Pulse4::Before && pulse.phase!=Pulse4::Playing) return;
   const auto& cfg=pulse.settings;
   if (!drive5::held(pulse.epoch,cfg.first,now_)) {
+#ifdef G29_FFB_DRIVE_V5_1
+    const auto gate=drive5::gate.load();
+    pulse.drive.manual=gate==drive5::OperatorUp && pulse.epoch==drive5::checked_epoch.load() &&
+        cfg.first==drive5::first.load() && drive5::recent(now_,cfg.first,5000) &&
+        drive5::recent(now_,drive5::last.load(),250) && drive5::recent(now_,drive5::prepared.load(),10000);
+    const bool released=pulse.drive.manual || gate==drive5::Released;
+#else
     const bool released=drive5::gate.load()==drive5::Released;
+#endif
     if (pulse.played && released) {
       pulse.stop_ms=now_-pulse.sent;
       pulse.phase=Pulse4::Stopping;
@@ -557,6 +589,9 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
                        ffb_state_==3 && now_-pulse.drive.updated>=20 && now_-pulse.drive.updated<40;
     const bool start=pulse.phase==Pulse4::Before && pulse.proof(now_) && !pulse.played &&
                      !ffb_state_ && now_==pulse.sent && now_-pulse.begin>=100;
+#ifdef G29_FFB_DRIVE_V5_1
+    if (!pulse.limits.allows(cfg.mode,cfg.cap)) return false;
+#endif
     if ((!start && !refresh) || pulse.cancelled || !cfg.valid() || !pulse.sign ||
         drive5::direction(cfg.mode)!=pulse.sign || !pulse.verified || pulse.pre<7 ||
         pulse.epoch!=transfer_epoch_ || !stop_sequence_ || pulse.baseline!=stop_sequence_ ||
@@ -1025,6 +1060,9 @@ void IdfHost::ffb_tick() {
 void IdfHost::open(std::uint8_t address) {
 #ifdef G29_FFB_DRIVE_V5
   drive5::cancel(); drive5::checked_epoch=0;
+#ifdef G29_FFB_DRIVE_V5_1
+  pulse.limits={};
+#endif
 #endif
 #ifdef G29_FFB_SUPERVISED_V4
   native_live=native_cancel=false;

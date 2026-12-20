@@ -96,8 +96,34 @@ int main() {
     assert(r.send("pulse_prepare").find("false")!=std::string::npos);
     assert(!r.usb.starts);
   }
+#ifdef G29_FFB_DRIVE_V5_1
+  constexpr auto offset="offset 7.5%", negative="negative 5%";
+  constexpr unsigned expected=75;
+  for (auto mode:{"positive","positive 6","positive 0%","negative 5.0%","spring 10%",
+                 "positive 20%","positive 20.1%","positive 22.5%","positive 30%","positive 32.5%","check 5%","offset 7,5%"}) {
+    Rig r; r.qualify();
+    assert(r.send(std::string("drive prepare ")+mode)==refused);
+    assert(!r.usb.starts);
+  }
+  for (int fault=0;fault<=4;++fault) {
+    Rig r; r.qualify(); r.confirm("positive 7.5%"); r.life(1);
+    if (fault==1) r.now+=200;
+    if (fault==2) ++r.usb.u.usb_epoch;
+    if (fault==3) r.app.cyd=false;
+    const auto reply=r.send("drive release "+(fault==4?std::string(32,'b'):r.token));
+    if (fault) {
+      assert(reply==refused && drive5::gate==drive5::Closed && r.usb.stops);
+    } else {
+      assert(reply==R"({"drive":"stopped"})" && drive5::gate==drive5::OperatorUp);
+      assert(r.send("drive release "+r.token)==refused);
+    }
+  }
+#else
+  constexpr auto offset="offset 4", negative="negative";
+  constexpr unsigned expected=4;
+#endif
   for (int fault=0;fault<=12;++fault) {
-    Rig r; r.qualify(); r.confirm("offset 4");
+    Rig r; r.qualify(); r.confirm(offset);
     switch(fault) {
       case 1: r.app.cyd=false; break;
       case 2: r.app.steering_qualified=false; break;
@@ -117,7 +143,7 @@ int main() {
       assert(r.usb.stops && !r.usb.starts && drive5::gate==drive5::Closed);
     } else {
       r.life(1);
-      assert(r.usb.starts==1 && r.usb.settings.mode==DriveMode::SpringOffset && r.usb.settings.cap==4);
+      assert(r.usb.starts==1 && r.usb.settings.mode==DriveMode::SpringOffset && r.usb.settings.cap==expected);
       r.usb.u.ffb_state=3; rc::supervised::locked=true; // Trial latch
       for (unsigned i=2;i<=65;++i) r.life(i);
       assert(r.send("STOP")==R"({"drive":"stopped"})");
@@ -126,7 +152,7 @@ int main() {
     }
   }
   for (int fault=0;fault<4;++fault) {
-    Rig r; r.qualify(); r.confirm("negative"); r.life(1);
+    Rig r; r.qualify(); r.confirm(negative); r.life(1);
     if (fault==0) assert(r.hold(3)==refused);
     if (fault==1) { r.app.cyd=false; assert(r.hold(2)==refused); }
     if (fault==2) { r.now+=200; assert(r.hold(2)==refused); }

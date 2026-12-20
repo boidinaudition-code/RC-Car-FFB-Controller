@@ -6,12 +6,19 @@ Aucun enregistrement des lignes série ou des jetons.
 import argparse
 from collections import deque
 import ctypes
+from datetime import datetime, timezone
 import json
+from pathlib import Path
 import re
 import sys
 import time
 
 PROFILE = "G29_FFB_DRIVE_V5"
+PROFILE_51 = "G29_FFB_DRIVE_V5_1"
+EFFECTS = ("spring", "offset", "positive", "negative")
+PERCENT_STEPS = tuple(range(25, 301, 25))  # Integer per mille throughout the panel.
+RAW_STEPS = tuple(range(1, 7))
+DEFAULT_LEVEL = object()
 REPLY_MS = 180
 BEFORE_CHECK = "Cliquer sur « Activer direction » avant de tester le clavier"
 MODES = {"check": "Clavier seul", "spring": "Ressort", "offset": "Ressort décalé +900",
@@ -28,16 +35,90 @@ def clock_ms():
     return time.monotonic_ns() // 1_000_000
 
 
+def percent(permille):
+    """Firmware format, e.g. 7.5% and 10%."""
+    return f"{permille / 10:g}%"
+
+
+def display_percent(permille):
+    return percent(permille).replace(".", ",").replace("%", " %")
+
+
+def valid_limits(values):
+    return (type(values) is list and len(values) == len(EFFECTS) and
+            all(type(n) is int and n in PERCENT_STEPS for n in values))
+
+
+def sanitized_summary(data, profile):
+    """Only bounded measurements and known labels may reach disk or clipboard."""
+    if profile not in (PROFILE, PROFILE_51):
+        return {}
+    clean = {"profile": profile}
+    for key in ("trial_id", "epoch", "stop_epoch", "errors", "updates", "peak", "cap",
+                "play_ack", "stop_request_ms", "stop_ack_ms", "stop_ack", "stop_ok",
+                "healthy", "max_gap_ms", "pre", "samples", "post", "center_raw", "origin_raw",
+                "steer_raw", "sign", "min_delta_raw", "max_delta_raw", "requested_permille",
+                "peak_permille", "allowed", "checked", "sensor_ok", "boot_stop_ok", "stops", "state"):
+        value = data.get(key)
+        if type(value) is int and -65535 <= value <= 0xffffffff:
+            clean[key] = value
+    for key in ("locked", "output_enabled", "allowed"):
+        if type(data.get(key)) is bool:
+            clean[key] = data[key]
+    allowed = {
+        "method": EFFECTS + ("none",),
+        "fault": ("none", "reset", "usb", "storage", "deadline", "trial"),
+        "phase": ("idle", "turn_left", "turn_right", "center", "ready", "before", "playing",
+                  "stopping", "after", "done", "abort"),
+        "reason": ("none", "timeout", "stop_or_interlock", "hid_gap", "step_timeout",
+                   "step_limit", "button", "pedal", "travel_limit", "off_center", "center_moved",
+                   "late_stop", "usb_or_interlock", "ready_expired", "hold_lost", "precheck",
+                   "update_gap", "enable_timeout"),
+    }
+    for key, choices in allowed.items():
+        if type(data.get(key)) is str and data[key] in choices:
+            clean[key] = data[key]
+    if profile == PROFILE_51 and valid_limits(data.get("limits")):
+        clean["limits"] = data["limits"].copy()
+    return clean
+
+
+class TrialLog:
+    """A session file with one line per trial. Never store raw serial input."""
+
+    def __init__(self, directory):
+        name = datetime.now().strftime("g29-%Y%m%d-%H%M%S-%f.jsonl")
+        self.path = Path(directory).expanduser().absolute() / name
+        self.last_id = None
+
+    def append(self, result):
+        record = sanitized_summary(result, result.get("profile"))
+        if record.get("trial_id", 0) <= 0:
+            return
+        key = (record["profile"], record["trial_id"])
+        if key == self.last_id:
+            return
+        record["logged_utc"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        line = json.dumps(record, separators=(",", ":"), allow_nan=False)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as file:
+            file.write(line + "\n")
+        self.last_id = key
+
+
 class Drive:
     """Machine locale sans reprise automatique, horloge monotone en ms."""
 
     def __init__(self, write):
         self.write = write
         self.profile = False
+        self.profile_name = ""
+        self.limits = {}
+        self.snapshot = None
         self.checked = False
         self.guide = ""
         self.ready_until = 0
-        self.info = "Attente du profil V5"
+        self.info = "Attente du profil V5 ou V5.1"
         self.status = ""
         self.stop_pending = False
         self.result = None
@@ -51,6 +132,7 @@ class Drive:
         self.progress = 0
         self.key_up_wait = self.check_sent = None
         self.released = False
+        self.trial_echo_pending = False
 
     def stop(self, why, command="STOP"):
         # Invalidate first, even on a write failure. No renewal from an old line.
@@ -61,8 +143,23 @@ class Drive:
         self.stop_pending = True
         self.write(command)
 
-    def prepare(self, mode, now, focused, down, level=6):
-        if type(level) is not int or not 1 <= level <= 6:
+    @property
+    def percent_mode(self):
+        return self.profile_name == PROFILE_51
+
+    def set_limits(self, data):
+        values = data.get("limits")
+        self.limits = dict(zip(EFFECTS, values)) if self.percent_mode and valid_limits(values) else {}
+
+    def level_allowed(self, mode, level):
+        if type(level) is not int or level not in (PERCENT_STEPS if self.percent_mode else RAW_STEPS):
+            return False
+        return mode == "check" or not self.percent_mode or level <= self.limits.get(mode, 0)
+
+    def prepare(self, mode, now, focused, down, level=DEFAULT_LEVEL):
+        if level is DEFAULT_LEVEL:
+            level = 50 if self.percent_mode else 6
+        if not self.level_allowed(mode, level):
             return False
         if self.mode or not self.profile or mode not in MODES or down or not focused:
             return False
@@ -76,7 +173,10 @@ class Drive:
         self.prepared_at = now
         self.info = "Attente de la station • Laisser Espace relâchée"
         self.level = 0 if mode == "check" else level
-        self.write("drive prepare " + mode + (f" {level}" if mode != "check" and level != 6 else ""))
+        suffix = ""
+        if mode != "check":
+            suffix = " " + percent(level) if self.percent_mode else (f" {level}" if level != 6 else "")
+        self.write("drive prepare " + mode + suffix)
         return True
 
     def reply_late(self, now):
@@ -123,12 +223,17 @@ class Drive:
         elif (key_up or self.key_up_wait is not None) and down:
             self.stop("Relâchement non confirmé • STOP demandé")
         elif not down:
-            # A zero GetAsyncKeyState may mean a desktop switch. Check requires
-            # a real Tk key-up too. Never renew while waiting for that event.
-            if self.mode != "check" or self.last - self.start < 1000:
+            # A zero GetAsyncKeyState may mean a desktop switch. Both passive
+            # validation and V5.1 progression require a real Tk release too.
+            # No hold can be sent while waiting for this event.
+            motor = self.mode in EFFECTS and self.percent_mode and bool(self.token)
+            check = self.mode == "check" and self.last - self.start >= 1000
+            if not (motor or check):
                 self.stop("Espace relâchée • STOP demandé")
             elif self.key_up_wait is not None and now - self.key_up_wait >= 40:
                 self.stop("Relâchement non confirmé • STOP demandé")
+            elif key_up and motor:
+                self.stop("Espace relâchée • STOP demandé", "drive release " + self.token)
             elif key_up:
                 self.check_sent = now
                 token, self.token = self.token, ""
@@ -138,21 +243,52 @@ class Drive:
         elif now - self.last >= 45:
             self.hold(now)
 
+    def remember(self, data, *, snapshot=False):
+        clean = sanitized_summary(data, self.profile_name)
+        if not clean:
+            return False
+        clean["received_utc"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        if snapshot:
+            self.snapshot = clean
+            # A failed calibration retains the previous trial counter.
+            if clean.get("phase") not in ("done", "abort") or clean.get("method") not in EFFECTS:
+                return False
+        if (clean.get("trial_id", 0) <= 0 or "min_delta_raw" not in clean or
+                "max_delta_raw" not in clean):
+            return False
+        self.result = clean
+        return True
+
     def receive(self, data, now):
         # Only display individual fields, never echo a line containing a token.
         if "token" in data and data.get("drive") != "prepared":
             self.stop("Réponse inattendue • STOP demandé")
             return
+        # main.cpp follows a trial summary with a phase line. Only suppress
+        # this immediate echo, never an abort during a new preparation.
+        if self.trial_echo_pending:
+            self.trial_echo_pending = False
+            if (not self.mode and not self.guide and data.get("phase") == "abort" and
+                    data.keys() <= {"phase", "reason", "delta_raw", "remaining_ms"}):
+                return
         if "profile" in data:
-            self.profile = data["profile"] == PROFILE
+            previous = self.profile_name
+            self.profile = data["profile"] in (PROFILE, PROFILE_51)
+            self.profile_name = data["profile"] if self.profile else ""
+            self.set_limits(data)
             if not self.profile:
                 self.checked = False
-                self.stop("Profil incompatible • V5 requise")
+                self.stop("Profil incompatible • V5 ou V5.1 requise")
                 return
+            if self.mode or (previous != self.profile_name and self.guide):
+                self.stop("Changement d’état pendant la préparation • STOP demandé")
+                return
+            self.remember(data, snapshot=True)
             self.checked = bool(data.get("checked", self.checked))
             if data.get("stop_ok") == 1 and not data.get("output_enabled"):
                 self.stop_pending = False
-            self.status = ("Défaut " + str(data.get("fault", "?")) +
+            self.status = (("V5.1" if self.percent_mode else "V5") +
+                           "   •   Défaut " + str(data.get("fault", "?")) +
                            "   •   Santé " + str(data.get("healthy", "?")) +
                            "   •   STOP USB " + str(data.get("stop_ok", "?")) +
                            "   •   Position " + str(data.get("steer_raw", "?")) +
@@ -198,15 +334,22 @@ class Drive:
                 self.stop("Préparation invalide • STOP demandé")
                 return
             self.token = token
-            self.info = ("Maintenir Espace 1,5 s puis relâcher • Test sans force"
-                         if self.mode == "check" else "Jante dégagée • Maintenir Espace • Relâcher pour arrêter")
+            if self.mode == "check":
+                self.info = "Maintenir Espace 1,5 s puis relâcher • Test sans force"
+            elif self.percent_mode:
+                self.info = "Jante dégagée • Maintenir Espace 2,5 s puis relâcher"
+            else:
+                self.info = "Jante dégagée • Maintenir Espace • Relâcher pour arrêter"
         elif "trial_id" in data and "min_delta_raw" in data:
             self.reset()
             self.guide = ""
             self.ready_until = 0
-            self.result = {k: data.get(k, "?") for k in (
-                "trial_id", "min_delta_raw", "max_delta_raw", "stop_ack", "stop_ack_ms", "updates", "peak", "reason")}
-            self.stop_pending = data.get("stop_ack") != 1
+            self.set_limits(data)
+            if not self.remember(data):
+                self.stop("Bilan invalide • Couper le 24 V")
+                return
+            self.trial_echo_pending = self.result.get("phase") in (None, "abort")
+            self.stop_pending = self.result.get("stop_ack") != 1
             self.info = "Essai terminé • STOP USB acquitté" if not self.stop_pending else "STOP incertain • Couper le 24 V"
         elif event in ("stopped", "refused", "expired", "error") or data.get("queued") is False or "error" in data:
             if self.mode and event != "stopped":
@@ -240,8 +383,9 @@ class Drive:
         if self.seq:
             if self.mode == "check":
                 return f"Clavier seul   •   {(now-self.start)/1000:.1f} s   •   Relâcher Espace après 1,5 s"
-            level = f" • Niveau {self.level}" if self.level else ""
-            return f"{MODES[self.mode]}{level}   •   {max(0, now-self.start)/1000:.1f} s   •   Relâcher Espace pour arrêter"
+            level = (" • " + display_percent(self.level) if self.percent_mode else f" • Niveau {self.level}")
+            hint = "Relâcher à 2,5 s ou dès mouvement imprévu" if self.percent_mode else "Relâcher Espace pour arrêter"
+            return f"{MODES[self.mode]}{level}   •   {max(0, now-self.start)/1000:.1f} s   •   {hint}"
         if self.mode and self.token:
             return self.info + f"   •   {max(0, 10000-now+self.prepared_at)/1000:.1f} s"
         if self.ready_until:
@@ -273,7 +417,7 @@ class Keys:
         return bool(self.down(0x20) & 0x8000)
 
 
-def panel(root, port):
+def panel(root, port, log_dir="ffb-logs"):
     import tkinter as tk
     from tkinter import ttk
 
@@ -283,7 +427,8 @@ def panel(root, port):
             raise OSError("Transmission incomplète")
 
     drive = Drive(write)
-    root.title("G29   •   Banc FFB V5   •   " + port.port)
+    history = TrialLog(log_dir)
+    root.title("G29   •   Banc FFB   •   " + port.port)
     root.configure(background="#132431")
     frame = tk.Frame(root, bg="#132431", padx=22, pady=17)
     frame.pack(fill="both", expand=True)
@@ -303,7 +448,9 @@ def panel(root, port):
     keys = Keys(root)
     buttons = []
     level_buttons = []
-    level_var = tk.IntVar(master=root, value=6)
+    level_var = tk.IntVar(master=root, value=0)
+    shown_profile = None
+    shown_limits = None
     connected = True
 
     def shutdown():
@@ -362,17 +509,42 @@ def panel(root, port):
     row([("check", "1   Tester le clavier sans force"), ("pulse_prepare", "2   Vérifier gauche / droite / centre")])
     limits = tk.Frame(frame, bg="#132431")
     limits.pack(fill="x", pady=4)
-    tk.Label(limits, text="3    Plafond brut", fg="#eaf4fb", bg="#132431", font=("Segoe UI", 10)).pack(side="left")
-    for level in range(1, 7):
-        button = tk.Radiobutton(limits, text=str(level), value=level, variable=level_var, indicatoron=False,
-                                selectcolor="#65e5de", width=4, takefocus=False, font=("Segoe UI", 10))
-        button.bind("<KeyPress-space>", lambda e: "break")
-        button.pack(side="left", padx=3)
-        level_buttons.append(button)
-    tk.Label(limits, text="Ressort • clip = 2 × niveau", fg="#eaf4fb", bg="#132431",
-             font=("Segoe UI", 10)).pack(side="left", padx=8)
-    label("4    Choisir un effet puis maintenir Espace. Maximum 5 s. Aucune reprise automatique.", 10)
-    row([(k, v) for k, v in MODES.items() if k != "check"])
+    level_label = tk.Label(limits, fg="#eaf4fb", bg="#132431", font=("Segoe UI", 10))
+    level_label.pack(side="left")
+    instruction = label(size=10)
+    row([(k, MODES[k]) for k in EFFECTS])
+
+    def sync_profile():
+        nonlocal shown_profile, shown_limits
+        if drive.profile_name != shown_profile:
+            shown_profile = drive.profile_name
+            for b in level_buttons:
+                b.destroy()
+            level_buttons.clear()
+            level_var.set(50 if drive.percent_mode else 6)
+            level_label.configure(text="3    Plafond de commande" if drive.percent_mode else "3    Niveau brut")
+            steps = PERCENT_STEPS if drive.percent_mode else RAW_STEPS
+            for level in steps:
+                title = display_percent(level) if drive.percent_mode else str(level)
+                b = tk.Radiobutton(limits, text=title, value=level, variable=level_var, indicatoron=False,
+                                   selectcolor="#65e5de", width=6, takefocus=False, font=("Segoe UI", 10))
+                b.bind("<KeyPress-space>", lambda e: "break")
+                b.pack(side="left", padx=2)
+                level_buttons.append(b)
+            instruction.configure(text=(
+                "4    Force + pour tester le seuil. Montée en 2 s. Maintenir Espace 2,5 s puis relâcher."
+                if drive.percent_mode else
+                "4    Choisir un effet puis maintenir Espace. Maximum 5 s. Aucune reprise automatique."))
+        if shown_limits != (shown_profile, drive.limits):
+            shown_limits = (shown_profile, drive.limits.copy())
+            for button, name in buttons:
+                if name in EFFECTS:
+                    suffix = ""
+                    if drive.percent_mode:
+                        suffix = ("\nmax. " + display_percent(drive.limits[name])
+                                  if name in drive.limits else "\nLire l’état")
+                    button.configure(text=MODES[name] + suffix)
+
     tk.Button(frame, text="STOP    •    Échap", bg="#a62532", fg="white", activebackground="#c73543",
               activeforeground="white", font=("Segoe UI", 13, "bold"), takefocus=False,
               command=lambda: command("STOP")).pack(fill="x", ipady=4, pady=6)
@@ -382,11 +554,38 @@ def panel(root, port):
     graph.pack(fill="x")
     displayed = None
 
+    def copy_last():
+        if drive.mode or drive.guide:
+            return
+        result = drive.result or drive.snapshot
+        if result:
+            try:
+                root.clipboard_clear()
+                root.clipboard_append(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+                copy_button.configure(text="Bilan copié")
+            except tk.TclError:
+                copy_button.configure(text="Réessayer la copie")
+
+    export = tk.Frame(frame, bg="#132431")
+    export.pack(fill="x", pady=5)
+    copy_button = ttk.Button(export, text="Copier le bilan", takefocus=False, command=copy_last)
+    copy_button.pack(side="left", ipady=4)
+    path_info = tk.Label(export, text="Journal après essai  •  " + str(history.path),
+                         wraplength=590, justify="left", anchor="w", font=("Segoe UI", 9),
+                         bg="#132431", fg="#eaf4fb")
+    path_info.pack(side="left", padx=8)
+
     def draw(result):
-        lo, hi = int(result["min_delta_raw"]), int(result["max_delta_raw"])
-        stop = f"STOP USB acquitté à t = {result['stop_ack_ms']} ms" if result["stop_ack"] == 1 else "STOP USB non confirmé"
-        results.configure(text=(f"Essai {result['trial_id']}   •   Mises à jour {result['updates']}   •   Pic brut {result['peak']}"
-            f"   •   {stop}   •   {result['reason']}"))
+        lo, hi = result["min_delta_raw"], result["max_delta_raw"]
+        stop = (f"STOP USB acquitté à t = {result.get('stop_ack_ms', '?')} ms"
+                if result.get("stop_ack") == 1 else "STOP USB non confirmé")
+        requested = display_percent(result["requested_permille"]) if "requested_permille" in result else ""
+        peak = f"Pic brut {result.get('peak', '?')}"
+        if "peak_permille" in result:
+            peak += " (" + display_percent(result["peak_permille"]) + ")"
+        method = MODES.get(result.get("method"), "")
+        results.configure(text=(f"Essai {result['trial_id']}  •  {method} {requested}  •  Actualisations {result.get('updates', '?')}"
+                                 f"  •  {peak}  •  {stop}  •  {result.get('reason', '?')}"))
         graph.delete("all")
         mid = graph.winfo_width() / 2
         scale = max(1, mid - 75) / max(20, abs(lo), abs(hi))
@@ -427,6 +626,9 @@ def panel(root, port):
             if line.startswith(b"ESP-ROM:"):
                 drive.stop("Redémarrage détecté • Lire l’état")
                 drive.profile = drive.checked = False
+                drive.profile_name = ""
+                drive.limits = {}
+                history.last_id = None
             if line.startswith(b"{"):
                 data = json.loads(line.decode("utf-8"))
                 if not isinstance(data, dict):
@@ -434,13 +636,16 @@ def panel(root, port):
                 drive.receive(data, clock_ms())
         if len(incoming) > 4096:
             raise ValueError("Ligne trop longue")
+        sync_profile()
         guide.configure(text=drive.label(now))
         if drive.seq:
             status.configure(text="Test du clavier sans force" if drive.mode == "check" else "Effet demandé • Jante dégagée")
         else:
             status.configure(text="STOP demandé • En attente de confirmation USB" if drive.stop_pending else drive.status)
-        for button in level_buttons:
-            button.configure(state="disabled" if drive.mode else "normal")
+        steps = PERCENT_STEPS if drive.percent_mode else RAW_STEPS
+        for button, level in zip(level_buttons, steps):
+            enabled = drive.profile and not drive.mode and any(drive.level_allowed(m, level) for m in EFFECTS)
+            button.configure(state="normal" if enabled else "disabled")
         for button, name in buttons:
             enabled = not drive.mode and (drive.profile or name == "sv_status")
             if name in ("sv_status", "ffb_stop"):
@@ -448,13 +653,21 @@ def panel(root, port):
             elif name == "pulse_prepare":
                 enabled &= drive.checked and not drive.guide
             elif name in MODES and name != "check":
-                enabled &= drive.checked and drive.ready_until > now
+                enabled &= drive.checked and drive.ready_until > now and drive.level_allowed(name, level_var.get())
             elif drive.guide:
                 enabled = False
             button.configure(state="normal" if enabled else "disabled")
-        if drive.result is not displayed:
+        can_copy = not drive.mode and not drive.guide and (drive.result or drive.snapshot)
+        copy_button.configure(state="normal" if can_copy else "disabled")
+        if drive.result is not displayed and not drive.mode:
             displayed = drive.result
             draw(displayed)
+            copy_button.configure(text="Copier le bilan")
+            try:
+                history.append(displayed)
+                path_info.configure(text="Journal  •  " + str(history.path))
+            except OSError:
+                path_info.configure(text="Journal indisponible. Utiliser « Copier le bilan ».")
         root.after(8, tick)
 
     root.after(1500, lambda: write("sv_status") if connected and not drive.mode else None)
@@ -464,6 +677,7 @@ def panel(root, port):
 def main():
     parser = argparse.ArgumentParser(description="Banc local G29 • Windows")
     parser.add_argument("--port", default="COM6")
+    parser.add_argument("--log-dir", default="ffb-logs", help="Dossier des bilans JSONL, ffb-logs par défaut")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("Windows requis pour vérifier la fenêtre et la touche Espace")
@@ -481,7 +695,7 @@ def main():
     except Exception:
         parser.error("Ouverture impossible. Fermer Miniterm, vérifier le port et Tk.")
     try:
-        panel(root, port)
+        panel(root, port, args.log_dir)
         root.mainloop()
     finally:
         if port.is_open:

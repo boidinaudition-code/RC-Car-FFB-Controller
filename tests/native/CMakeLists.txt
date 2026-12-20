@@ -229,3 +229,20 @@ target_compile_definitions(g29_drive_console_test PRIVATE RC_FFB_PREFLIGHT=1
   G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1)
 target_compile_options(g29_drive_console_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME g29_drive_station_console COMMAND g29_drive_console_test)
+
+set(DRIVE51_FLAGS RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1
+  G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1 G29_FFB_DRIVE_V5_1=1)
+add_executable(g29_drive_v51_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_drive_v51_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_drive_v51_test PRIVATE ${DRIVE51_FLAGS})
+target_compile_options(g29_drive_v51_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v51 COMMAND g29_drive_v51_test)
+add_executable(g29_drive_v51_console_test usb_transport/drive_console_test.cpp)
+target_include_directories(g29_drive_v51_console_test PRIVATE
+  ${USB_TRANSPORT}/include ../../firmware/station-s3/main)
+target_compile_definitions(g29_drive_v51_console_test PRIVATE ${DRIVE51_FLAGS})
+target_compile_options(g29_drive_v51_console_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v51_console COMMAND g29_drive_v51_console_test)
+add_test(NAME g29_last_summary
+  COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_g29_last.py)

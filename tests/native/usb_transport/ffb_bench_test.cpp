@@ -179,6 +179,9 @@ int main() {
   };
   const auto qualify=[&](Fixture& f) {
     const auto epoch=f.transport.epoch();
+#ifdef G29_FFB_DRIVE_V5_1
+    const auto before=packets.size();
+#endif
     assert(f.host.request4(0,epoch,31122));
     for (int j=0;j<4;++j) step(f,30122);
     assert(f.host.pulse.phase==Pulse4::Right);
@@ -186,9 +189,15 @@ int main() {
     assert(f.host.pulse.phase==Pulse4::Center);
     for (int j=0;j<52;++j) step(f,31122);
     assert(f.host.pulse.phase==Pulse4::Ready && f.host.pulse.proof(f.t));
+#ifdef G29_FFB_DRIVE_V5_1
+    assert(before>=7 && packets.size()==before); // No force during requalification.
+#else
     assert(packets.size()==(f.host.native_live?6u:7u));
+#endif
   };
-#ifdef G29_FFB_DRIVE_V5
+#ifdef G29_FFB_DRIVE_V5_1
+#include "drive51_bench.inc"
+#elif defined(G29_FFB_DRIVE_V5)
 #include "drive5_bench.inc"
 #else
   {

@@ -264,13 +264,23 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
   const auto& p=u.pulse;
 #ifdef G29_FFB_DRIVE_V5
   std::snprintf(msg,sizeof(msg),
+#ifdef G29_FFB_DRIVE_V5_1
+    R"({"profile":"G29_FFB_DRIVE_V5_1","limits":[%u,%u,%u,%u],"peak_permille":%u,)"
+    R"("checked":%u,"updates":%u,"peak":%u,"reason":"%s","requested_permille":%u,)"
+#else
     R"({"profile":"G29_FFB_DRIVE_V5","checked":%u,"updates":%u,"peak":%u,"reason":"%s","cap":%u,)"
+#endif
     R"("method":"%s","trial_id":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,)"
     R"("phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,)"
     R"("boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,)"
     R"("pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,)"
     R"("usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,)"
     R"("twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+#ifdef G29_FFB_DRIVE_V5_1
+    p.limits.max_for(usb::DriveMode::Spring),p.limits.max_for(usb::DriveMode::SpringOffset),
+    p.limits.max_for(usb::DriveMode::Positive),p.limits.max_for(usb::DriveMode::Negative),
+    p.drive.peak_permille(p.settings.mode),
+#endif
     unsigned(u.usb_epoch && usb::drive5::checked_epoch.load()==u.usb_epoch),
     p.drive.updates,p.drive.peak,p.reason(),p.sign?p.settings.cap:0u,p.settings.method(),p.seq,p.center,
     u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,

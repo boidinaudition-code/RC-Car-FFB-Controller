@@ -478,7 +478,9 @@ extern "C" void app_main() {
   std::array<std::uint8_t, kMaxCobsBytes + 1> tx_buf{};
   std::array<std::uint8_t, 128> rx_buf{};
 
-#ifdef G29_FFB_DRIVE_V5
+#ifdef G29_FFB_DRIVE_V5_1
+  ESP_LOGI(kTag, "G29_FFB_DRIVE_V5_1 bench");
+#elif defined(G29_FFB_DRIVE_V5)
   ESP_LOGI(kTag, "G29_FFB_DRIVE_V5 bench");
 #elif defined(G29_FFB_SUPERVISED_V4)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_6 bench");
@@ -532,7 +534,18 @@ extern "C" void app_main() {
       hint_ms=ms;
       last_phase=usb_snap.pulse.phase;
       if (last_phase==Pulse4::Done || (last_phase==Pulse4::Abort && trial_status.played)) {
-#ifdef G29_FFB_DRIVE_V5
+#ifdef G29_FFB_DRIVE_V5_1
+        const auto& t=trial_status;
+        std::printf(R"({"trial_id":%u,"method":"%s","phase":"%s","epoch":%u,"requested_permille":%u,)"
+            R"("peak":%u,"peak_permille":%u,"updates":%u,"play_ack":%u,"stop_ack":%u,)"
+            R"("stop_request_ms":%u,"stop_ack_ms":%u,"samples":%u,"max_gap_ms":%u,"origin_raw":%d,)"
+            R"("min_delta_raw":%d,"max_delta_raw":%d,"errors":%u,"reason":"%s","limits":[%u,%u,%u,%u]})" "\n",
+            t.seq,t.settings.method(),t.name(),t.epoch,t.settings.cap,
+            t.drive.peak,t.drive.peak_permille(t.settings.mode),t.drive.updates,unsigned(t.play_ack),unsigned(t.stop_ack),
+            t.stop_ms,t.ack_ms,t.samples,t.gap,t.origin,t.low,t.high,unsigned(usb_snap.ffb_errors),t.reason(),
+            t.limits.max_for(DriveMode::Spring),t.limits.max_for(DriveMode::SpringOffset),
+            t.limits.max_for(DriveMode::Positive),t.limits.max_for(DriveMode::Negative));
+#elif defined(G29_FFB_DRIVE_V5)
         std::printf(R"({"trial_id":%u,"method":"%s","min_delta_raw":%d,"max_delta_raw":%d,"stop_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"updates":%u,"peak":%u,"reason":"%s"})" "\n",
             trial_status.seq,trial_status.settings.method(),trial_status.low,trial_status.high,
             unsigned(trial_status.stop_ack),trial_status.stop_ms,trial_status.ack_ms,

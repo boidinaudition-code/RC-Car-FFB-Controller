@@ -9,11 +9,20 @@ namespace rc::usb {
 enum class DriveMode : unsigned { None, Check, Spring, SpringOffset, Positive, Negative };
 
 // Propriétaire unique : tâche console. Les délais emploient l'horloge locale en ms.
+#ifdef G29_FFB_DRIVE_V5_1
+// Explicit on-wire units avoid interpreting a legacy raw level as a percentage.
+inline constexpr unsigned defaultDriveCap=50;
+inline constexpr bool validDriveCap(unsigned n) { return n>=25 && n<=300 && n%25==0; }
+#else
+inline constexpr unsigned defaultDriveCap=6;
+inline constexpr bool validDriveCap(unsigned n) { return n>=1 && n<=6; }
+#endif
+
 struct DriveLease {
-  enum class Result { Prepared, Confirmed, First, Held, Checked, Stopped, Refused, Expired };
+  enum class Result { Released, Prepared, Confirmed, First, Held, Checked, Stopped, Refused, Expired };
 
   DriveMode mode = DriveMode::None;
-  unsigned cap = 6;
+  unsigned cap = defaultDriveCap;
   unsigned first = 0;
   unsigned last = 0;
 
@@ -33,6 +42,14 @@ struct DriveLease {
     // Une ligne tardive ne peut ni prolonger le bail ni en ouvrir un nouveau.
     if (expired(now)) return finish(Result::Expired);
     if (input == "STOP") return finish(Result::Stopped);
+#ifdef G29_FFB_DRIVE_V5_1
+    constexpr std::string_view up="drive release ";
+    if (input.substr(0,up.size())==up) {
+      const bool valid=active() && mode!=DriveMode::Check &&
+          input.substr(up.size())==std::string_view(token_.data(),token_.size());
+      return finish(valid?Result::Released:Result::Refused);
+    }
+#endif
     constexpr std::string_view released="drive checked ";
     if (input.substr(0,released.size())==released) {
       const bool checked=active() && mode==DriveMode::Check && last-first>=1000u &&
@@ -41,11 +58,24 @@ struct DriveLease {
     }
 
     if (idle()) {
+#ifdef G29_FFB_DRIVE_V5_1
+      const bool custom=input!="drive prepare check";
+      if (custom) {
+        constexpr std::string_view labels[]={"2.5%","5%","7.5%","10%","12.5%","15%","17.5%","20%","22.5%","25%","27.5%","30%"};
+        const auto sep=input.rfind(' ');
+        if (sep==std::string_view::npos) return finish(Result::Refused);
+        cap=0;
+        for (unsigned i=0;i<12;i++) if (input.substr(sep+1)==labels[i]) cap=(i+1)*25;
+        if (!validDriveCap(cap)) return finish(Result::Refused);
+        input=input.substr(0,sep);
+      }
+#else
       const bool custom=input.size()>=2 && input[input.size()-2]==' ' && input.back()>='1' && input.back()<='6';
       if (custom) {
         cap=unsigned(input.back()-'0');
         input.remove_suffix(2);
       }
+#endif
       if (!custom && input == "drive prepare check") mode = DriveMode::Check;
       else if (input == "drive prepare spring") mode = DriveMode::Spring;
       else if (input == "drive prepare offset") mode = DriveMode::SpringOffset;

@@ -17,6 +17,9 @@ struct Pulse4 {
   bool verified{};
 #ifdef G29_FFB_DRIVE_V5
   drive5::Run drive{};
+#ifdef G29_FFB_DRIVE_V5_1
+  drive5::Limits limits{};
+#endif
 #endif
   struct Settings {
     unsigned level=1, ms=60;
@@ -25,7 +28,7 @@ struct Pulse4 {
     bool enable_only=false; // 0x14 with unknown stored gain, motor supply disconnected
 #ifdef G29_FFB_DRIVE_V5
     DriveMode mode=DriveMode::None;
-    unsigned first{}, cap=6;
+    unsigned first{}, cap=defaultDriveCap;
     const char* method() const { return drive5::name(mode); }
 #else
     const char* method() const { return enable_only?"enable_only":spring && !overlay?"center":newlg?"new-lg4ff":"linux"; }
@@ -33,7 +36,7 @@ struct Pulse4 {
     bool valid() const {
 #ifdef G29_FFB_DRIVE_V5
       return !spring && !enable_only && !newlg && !overlay && level==1 && ms==60 &&
-             cap && cap<=6 && (mode==DriveMode::None || drive5::direction(mode)!=0);
+             validDriveCap(cap) && (mode==DriveMode::None || drive5::direction(mode)!=0);
 #else
       if (enable_only) return spring && !level && ms==60 && !newlg && !overlay;
       if (!level || level>(spring?5u:6u) || ms<30 || ms>150 || ms%10) return false;

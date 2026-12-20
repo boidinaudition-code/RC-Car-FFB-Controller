@@ -1,10 +1,12 @@
 """Tests sans écran ni port série. python -B tests/native/test_g29_drive.py"""
 from pathlib import Path
+import json
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from g29_drive import Drive, PROFILE
+from g29_drive import Drive, EFFECTS, PROFILE, PROFILE_51, TrialLog, sanitized_summary
 
 TOKEN = "ab" * 16
 
@@ -322,6 +324,188 @@ class DriveTests(unittest.TestCase):
         self.assertIn("wheel_off_center", self.s.label(2))
         self.assertFalse(self.s.guide)
         self.assertFalse(self.s.ready_until)
+
+
+class Drive51Tests(unittest.TestCase):
+    def setUp(self):
+        self.lines = []
+        self.s = Drive(self.lines.append)
+        self.status = dict(profile=PROFILE_51, fault="none", healthy=1, checked=1,
+                           limits=[75, 75, 75, 75], phase="idle", stop_ok=1)
+        self.s.receive(self.status, 0)
+        self.s.ready_until = 30000
+
+    def start(self):
+        self.assertTrue(self.s.prepare("positive", 10, True, False, 75))
+        self.s.receive(dict(drive="prepared", token=TOKEN), 20)
+        self.s.poll(30, True, False)
+        self.s.poll(40, True, True)
+        self.s.receive(dict(drive="active", seq=1), 50)
+
+    def test_wire_default_check_and_all_levels(self):
+        self.assertTrue(self.s.prepare("positive", 1, True, False))
+        self.assertEqual(self.lines[-1], "drive prepare positive 5%")
+        self.s.stop("STOP")
+        self.assertTrue(self.s.prepare("check", 2, True, False, 75))
+        self.assertEqual(self.lines[-1], "drive prepare check")
+        self.s.stop("STOP")
+        self.s.receive(dict(self.status, limits=[300]*4), 4)
+        for mode in EFFECTS:
+            for step, text in enumerate(("2.5", "5", "7.5", "10", "12.5", "15", "17.5", "20", "22.5", "25", "27.5", "30"), 1):
+                self.s.ready_until = 200
+                self.assertTrue(self.s.prepare(mode, 5, True, False, step*25))
+                self.assertEqual(self.lines[-1], f"drive prepare {mode} {text}%")
+                self.assertFalse(self.s.prepare(mode, 6, True, False, 100))
+                self.s.stop("STOP")
+
+    def test_limits_are_independent(self):
+        self.s.receive(dict(self.status, limits=[75, 100, 125, 150]), 1)
+        for mode, maximum in zip(("spring", "offset", "positive", "negative"), (75, 100, 125, 150)):
+            self.assertTrue(self.s.level_allowed(mode, maximum))
+            self.assertFalse(self.s.level_allowed(mode, maximum + 25))
+            self.assertFalse(self.s.prepare(mode, 2, True, False, maximum + 25))
+        self.assertEqual(self.lines, [])
+
+    def test_levels_deny_unknown_or_out_of_range(self):
+        for level in (1, 6, 74, 76, False, 75.0, "7.5%", None, 325, -25):
+            self.assertFalse(self.s.prepare("positive", 1, True, False, level))
+        for bad in (None, {}, [200], [75]*5, [25,75,75,76], [200,200,200,325],
+                    [75,75,False,75], [75,75,"200",75], [75,75,50.0,75]):
+            self.s.receive(dict(self.status, limits=bad), 3)
+            self.assertFalse(self.s.prepare("positive", 4, True, False, 25))
+        self.assertEqual(self.lines, [])
+
+    def test_legacy_and_v51_are_not_interchangeable(self):
+        self.assertFalse(self.s.prepare("spring", 1, True, False, 6))
+        self.s.receive(dict(self.status, profile=PROFILE), 2)
+        self.assertFalse(self.s.prepare("spring", 3, True, False, 50))
+        self.assertTrue(self.s.prepare("spring", 4, True, False, 6))
+        self.assertEqual(self.lines[-1], "drive prepare spring")
+
+    def test_release_is_distinct_from_stop(self):
+        for polled_first in (True, False):
+            self.setUp()
+            self.start()
+            self.assertIn("7,5 %", self.s.label(50))
+            if polled_first:
+                self.s.poll(60, True, False)
+                self.assertEqual(self.lines[-1], "drive hold " + TOKEN + " 1")
+            self.s.poll(99, True, False, key_up=True)
+            self.assertEqual(self.lines[-1], "drive release " + TOKEN)
+            self.assertTrue(self.s.stop_pending)
+            self.assertFalse(self.s.token)
+            self.s.receive({"drive": "stopped"}, 62)
+            self.assertFalse(self.s.mode)
+            self.assertTrue(self.s.stop_pending)
+
+    def test_unconfirmed_key_up_never_renews_or_advances(self):
+        for event, down, focus in ((False, False, True), (True, False, True),
+                                   (False, True, True), (True, False, False)):
+            self.setUp()
+            self.start()
+            count = len(self.lines)
+            self.s.poll(60, True, False)
+            self.s.poll(99, True, False)
+            self.assertEqual(len(self.lines), count)
+            self.s.poll(100 if not down and focus else 99, focus, down, key_up=event)
+            self.assertEqual(self.lines[count:], ["STOP"])
+
+    def test_abort_echo_preserves_ack_after_trial_only(self):
+        for profile in (PROFILE_51, PROFILE):
+            self.setUp()
+            self.s.receive(dict(self.status, profile=profile), 1)
+            trial = dict(trial_id=1, min_delta_raw=-3, max_delta_raw=5, stop_ack=1,
+                         method="positive", reason="travel_limit")
+            if profile == PROFILE_51:
+                trial.update(phase="abort", limits=[75]*4)
+            self.s.receive(trial, 2)
+            echo = dict(phase="abort", delta_raw=5, remaining_ms=0, reason="travel_limit")
+            self.s.receive(echo, 3)
+            self.assertFalse(self.lines)
+            self.assertFalse(self.s.stop_pending)
+            self.assertIn("STOP USB acquitté", self.s.label(3))
+            self.s.receive(echo, 4)
+            self.assertEqual(self.lines, ["STOP"])
+            self.s.receive(trial, 5)
+            self.s.guide = "waiting"
+            self.s.receive(echo, 6)
+            self.assertEqual(self.lines, ["STOP", "STOP"])
+
+    def test_interrupt_never_releases_for_progression(self):
+        for reason in ("focus", "manual", "lag", "timeout", "ambiguous", "error"):
+            self.setUp()
+            self.start()
+            if reason == "focus":
+                self.s.poll(60, False, False, key_up=True)
+            elif reason == "manual":
+                self.s.stop("Échap")
+            elif reason == "lag":
+                self.s.poll(120, True, False)
+            elif reason == "timeout":
+                self.s.last = self.s.progress = 4930
+                self.s.poll(4940, True, False, key_up=True)
+            elif reason == "ambiguous":
+                self.s.poll(60, True, True, key_up=True)
+            else:
+                self.s.receive({"error": "protocol"}, 60)
+            self.assertEqual(self.lines[-1], "STOP")
+            self.assertFalse(any(x.startswith("drive release") for x in self.lines))
+
+    def test_completed_trial_upgrades_only_explicit_limit(self):
+        self.start()
+        self.s.poll(60, True, False, key_up=True)
+        self.s.receive(dict(trial_id=1, method="positive", limits=[75, 75, 100, 75],
+                            stop_ack=1, min_delta_raw=-1, max_delta_raw=0, peak=9, peak_permille=70,
+                            requested_permille=75, origin_raw=32672, samples=250, max_gap_ms=10), 80)
+        self.assertEqual(self.s.result["method"], "positive")
+        self.assertEqual(self.s.result["requested_permille"], 75)
+        self.assertEqual(self.s.result["peak_permille"], 70)
+        self.assertFalse(self.s.level_allowed("negative", 100))
+        self.assertTrue(self.s.level_allowed("positive", 100))
+        self.assertFalse(self.s.prepare("positive", 100, True, False, 100))
+        self.assertEqual(self.lines[-1], "drive release " + TOKEN)
+        self.s.receive(dict(trial_id=2, stop_ack=1, min_delta_raw=-1, max_delta_raw=0), 120)
+        self.assertFalse(self.s.level_allowed("positive", 75))
+
+    def test_status_recovers_only_a_finished_trial(self):
+        for profile in (PROFILE, PROFILE_51):
+            self.setUp()
+            status = dict(self.status, profile=profile, trial_id=7, phase="playing", method="offset",
+                          peak=12, updates=71, min_delta_raw=-15, max_delta_raw=4, reason="none")
+            self.s.receive(status, 1)
+            self.assertIsNone(self.s.result)
+            self.s.receive(dict(status, phase="done", stop_ack=1), 2)
+            self.assertEqual(self.s.result["trial_id"], 7)
+            self.assertEqual(self.s.result["profile"], profile)
+            self.assertIn("received_utc", self.s.result)
+            self.s.receive(dict(status, phase="abort", method="none", reason="step_timeout"), 3)
+            self.assertEqual(self.s.result["phase"], "done")
+
+    def test_only_safe_fields_reach_file_or_clipboard(self):
+        summary = dict(trial_id=7, min_delta_raw=-8, max_delta_raw=0, stop_ack=1, method="offset",
+                       phase="done", limits=[75]*4, raw="drive confirm " + TOKEN, updates=TOKEN,
+                       reason=TOKEN, peak=False, locked=True, checked=1, errors=0, epoch=3,
+                       output_enabled=False, samples=22, state=0, peak_permille=45)
+        self.s.receive(summary, 10)
+        clean = self.s.result
+        self.assertNotIn(TOKEN, json.dumps(clean))
+        self.assertNotIn("peak", clean)
+        self.assertNotIn("reason", clean)
+        self.assertIn("limits", clean)
+        self.assertEqual(clean["peak_permille"], 45)
+        self.assertFalse(clean["output_enabled"])
+        self.assertEqual(sanitized_summary(summary, TOKEN), {})
+        self.assertNotIn(TOKEN, json.dumps(sanitized_summary(dict(summary, token=TOKEN), PROFILE_51)))
+        with tempfile.TemporaryDirectory() as tmp:
+            history = TrialLog(Path(tmp) / "new")
+            self.assertFalse(history.path.exists())
+            history.append(clean)
+            history.append(clean)
+            history.append(dict(clean, trial_id=8, token=TOKEN, received_utc=TOKEN))
+            records = history.path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual([json.loads(r)["trial_id"] for r in records], [7, 8])
+            self.assertIn("logged_utc", json.loads(records[1]))
+            self.assertNotIn(TOKEN, "".join(records))
 
 
 if __name__ == "__main__":

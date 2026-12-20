@@ -56,6 +56,18 @@ struct DriveConsole {
     const auto mode=lease.mode;
     const bool running=lease.active() && mode!=DriveMode::Check;
     const R result=lease.line(input,now,token);
+#ifdef G29_FFB_DRIVE_V5_1
+    if (result==R::Released) {
+      const bool healthy=running && epoch && epoch==u.usb_epoch && station(c,now) &&
+          !u.ffb_errors && !u.hid_dropped && u.last_report_valid && now-u.last_report_ms<30 &&
+          !rc::supervised::stalled && !rc::supervised::stop_needed;
+      if (!healthy) return reject();
+      drive5::release(true);
+      return R"({"drive":"stopped"})";
+    }
+    if (lease.mode!=DriveMode::Check && result!=R::Checked &&
+        !u.pulse.limits.allows(lease.mode,lease.cap)) return reject();
+#endif
     if (result==R::Refused || result==R::Expired || !station(c,now)) return reject();
     if (result==R::Prepared) {
       epoch=u.usb_epoch; issued=now;
