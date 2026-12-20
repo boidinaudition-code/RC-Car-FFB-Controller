@@ -141,6 +141,14 @@ void console_task(void* arg) {
 #ifdef RC_FFB_PREFLIGHT
         int ffb_cmd=kFfbBenchNoRequest;
 #ifdef G29_FFB_SUPERVISED_V4
+        if (!std::strcmp(line.data(),"native_once CONFIRM")) {
+          const bool ok=!rc::supervised::latched() && ctx->storage_ok && !ctx->writing &&
+            ctx->app.cyd_ok(now_ms()) && ctx->app.ui_mode()==0 && !ctx->app.params().is_dirty() &&
+            ctx->app.params().calibration().valid() && ctx->usb.arm_native();
+          xSemaphoreGive(ctx->mutex);
+          std::puts(ok?"NATIVE ONCE | USB 20 s | ressort possible 60 s | ffb_stop":"NATIVE REFUSED");
+          pos=0; continue;
+        }
         unsigned pct=0;
         if (Pulse4::preview(line.data(),pct)) {
           xSemaphoreGive(ctx->mutex);
@@ -169,7 +177,8 @@ void console_task(void* arg) {
           const int delta=raw-spring.center;
           const bool off_center=sign==0 && valid_raw && (delta< -200 || delta>200);
           const bool typed_after_ready=!sign || (u.pulse.remaining(line_start) && u.pulse.remaining(now_ms()));
-          const bool accepted=typed_after_ready && !off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
+          const bool permitted=!u.native_live || (u.native_init && !settings.spring && settings.level==1 && settings.ms==60);
+          const bool accepted=permitted && typed_after_ready && !off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
             !ctx->app.params().is_dirty() && ctx->app.ui_mode()==0 && ctx->app.cyd_ok(now_ms()) && spring.valid() && ctx->app.params().calibration().valid() &&
             ctx->app.qualification().steering_qualified &&
             rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center,settings);
@@ -432,7 +441,7 @@ extern "C" void app_main() {
   std::array<std::uint8_t, 128> rx_buf{};
 
 #ifdef G29_FFB_SUPERVISED_V4
-  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_3 bench");
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_4 bench");
 #elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
 #else
@@ -461,6 +470,11 @@ extern "C" void app_main() {
 #ifdef G29_FFB_SUPERVISED_V1
     rc::supervised::observe(usb_snap,ms);
 #ifdef G29_FFB_SUPERVISED_V4
+    if ((usb_snap.native_wait || usb_snap.native_live) &&
+        (!ctx.app.cyd_ok(ms) || ctx.app.ui_mode()!=0 || !ctx.storage_ok || ctx.writing ||
+         ctx.app.params().is_dirty() || ctx.app.waiting_stop() ||
+         (rc::supervised::latched() && !usb_snap.pulse.sign && !usb_snap.pulse.active())))
+      ctx.usb.request_ffb_bench(0);
     static unsigned last_rejects=0;
     if (last_rejects!=usb_snap.prepare_rejects) {
       last_rejects=usb_snap.prepare_rejects;
@@ -486,7 +500,9 @@ extern "C" void app_main() {
         std::printf(R"({"trial_id":%u,"min_delta_raw":%d,"max_delta_raw":%d,"stop_ack":%u,"stop_ack_ms":%u})" "\n",
             trial_status.seq,trial_status.low,trial_status.high,unsigned(trial_status.stop_ack),trial_status.ack_ms);
       }
-      if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ ou p- niveau ms [linux|new] | center niveau ms | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
+      if (last_phase==Pulse4::Ready && usb_snap.native_live)
+        std::puts("READY NATIVE | p+ 1 60 linux ou new | limite globale 60 s | ffb_stop");
+      else if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ ou p- niveau ms [linux|new] | center niveau ms | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
       if (last_phase==Pulse4::Abort && trial_status.can_prepare())
         std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
       // Do not block the station on console I/O during the pulse.
