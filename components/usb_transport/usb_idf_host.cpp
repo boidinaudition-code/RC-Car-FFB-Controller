@@ -208,6 +208,11 @@ bool IdfHost::ffb_healthy() const {
       std::uint32_t(now_-r.local_ms)<200;
 }
 void IdfHost::ffb_buttons(const std::uint8_t* p) {
+#ifdef G29_RAMP24_V2
+  if (wd_trace.cycles && wd_trace.epoch==transfer_epoch_ &&
+      (wd_!=Wd::Idle || wd_trace.capture.sent))
+    wd_trace.capture.record(now_,int(p[4])|(int(p[5])<<8),wd_trace.origin);
+#endif
 #ifdef RC_G29_WD24
   if (wd_trace.cycles && ffb_target() && !device_gone_) {
     const int raw=int(p[4])|(int(p[5])<<8);
@@ -296,6 +301,9 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   ffb_out_->device_handle=device_; ffb_out_->bEndpointAddress=interface_.out_endpoint;
   ffb_out_->num_bytes=7; ffb_out_->timeout_ms=100;
   if (usb_host_transfer_submit(ffb_out_)!=ESP_OK) return false;
+#ifdef G29_RAMP24_V2
+  if (!stop_sequence && wd_==Wd::Arm) wd_trace.capture.trigger(now_);
+#endif
   ffb_pending_=true; ffb_tx_stop_=stop_sequence; ffb_tx_started_=now_;
   ffb_cancelled_=false;
   return true;
@@ -418,6 +426,9 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   const auto& base=transport_.latest();
   wd_trace.origin=int(base.bytes[4])|(int(base.bytes[5])<<8);
   wd_trace.last_sample=base.local_ms;
+#ifdef G29_RAMP24_V2
+  wd_trace.capture.begin(now_);
+#endif
   wd_trace.checking=true;
   wd_trace.result="checking";
 #endif
@@ -991,12 +1002,20 @@ void IdfHost::step(std::uint32_t now) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
   }
+#ifdef G29_RAMP24_V2
+  auto& capture=wd_trace.capture;
+  const bool fast=wd_trace.cycles && wd_trace.epoch==transfer_epoch_ &&
+      (wd_!=Wd::Idle || capture.sent) && capture.active(now) && ffb_state_!=4;
+  const bool poll=fast ? (!ctrl_pending_ && capture.due(now)) :
+#else
+  const bool poll=
+#endif
+      std::uint32_t(now-transport_.latest().local_ms)>=kPollMs &&
+      (!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=kPollMs);
   if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
-      transport_.latest().valid &&
-      std::uint32_t(now-transport_.latest().local_ms)>=kPollMs &&
-      (!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=kPollMs)) {
+      transport_.latest().valid && poll) {
     request_get_report();
   }
   if (reading_ && !closing_ && !input_pending_) {
