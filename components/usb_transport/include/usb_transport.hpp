@@ -25,6 +25,11 @@ inline constexpr int kFfbBenchNoRequest=99;
 #if defined(RC_FFB_FAKE_MOTOR) && defined(ESP_PLATFORM)
 #error "Fake motor permissions are forbidden on hardware"
 #endif
+#ifdef G29_FFB_SUPERVISED_V1
+#if !defined(RC_FFB_PREFLIGHT) || defined(RC_G29_WATCHDOG) || defined(RC_FFB_FAKE_MOTOR) || defined(G29_RAMP_QUAL) || defined(RC_G29_LED_SILENCE) || defined(RC_G29_WD24)
+#error "Passive supervision excludes all motor, ramp and probe profiles"
+#endif
+#endif
 #ifdef RC_G29_WATCHDOG
 #if defined(RC_FFB_FAKE_MOTOR) || !defined(RC_FFB_PREFLIGHT)
 #error "Watchdog requires passive preflight"
@@ -146,6 +151,9 @@ struct WatchdogTrace {
 };
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
+#ifdef G29_FFB_SUPERVISED_V1
+  return c==0;
+#endif
 #ifdef G29_RAMP_QUAL
 #ifdef G29_RAMP24
   if (c==kRampCheck) return true;
