@@ -144,13 +144,22 @@ void console_task(void* arg) {
             !std::strcmp(line.data(),"pulse_run - MOTOR_CONFIRM")?-1:9;
           const auto u=ctx->usb.snapshot();
           const auto spring=ctx->app.spring();
-          const bool accepted=sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
+          const bool valid_raw=u.last_report_valid && u.last_report_bytes.size()==12;
+          const int raw=valid_raw?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1;
+          const int delta=raw-spring.center;
+          const bool off_center=sign==0 && valid_raw && (delta< -200 || delta>200);
+          const bool accepted=!off_center && sign!=9 && !ctx->app.waiting_stop() && ctx->storage_ok && !ctx->writing &&
             !ctx->app.params().is_dirty() && ctx->app.ui_mode()==0 && ctx->app.cyd_ok(now_ms()) && spring.valid() && ctx->app.params().calibration().valid() &&
             ctx->app.qualification().steering_qualified &&
             rc::supervised::permit4(u,now_ms(),sign) && ctx->usb.queue4(sign,u.usb_epoch,spring.center);
           if (!accepted && u.pulse.active()) ctx->usb.request_ffb_bench(0);
           xSemaphoreGive(ctx->mutex);
-          std::puts(accepted?R"({"queued":true})":R"({"queued":false})");
+          if (off_center)
+            std::printf(R"({"queued":false,"reason":"off_center","steer_raw":%d,"center_raw":%d,"delta_raw":%d,"move":"%s"})" "\n",
+                        raw,spring.center,delta,delta<0?"right":"left");
+          else if (!accepted && !sign)
+            std::puts(R"({"queued":false,"reason":"check_status_cyd_or_inputs"})");
+          else std::puts(accepted?R"({"queued":true})":R"({"queued":false})");
           pos=0;
           continue;
         }
@@ -428,6 +437,11 @@ extern "C" void app_main() {
 #ifdef G29_FFB_SUPERVISED_V1
     rc::supervised::observe(usb_snap,ms);
 #ifdef G29_FFB_SUPERVISED_V4
+    static unsigned last_rejects=0;
+    if (last_rejects!=usb_snap.prepare_rejects) {
+      last_rejects=usb_snap.prepare_rejects;
+      std::printf(R"({"prepare":false,"reason":"%s"})" "\n",usb_snap.prepare_reason);
+    }
     static auto last_phase=Pulse4::Idle;
     static unsigned hint_ms=0;
     const auto& trial_status=usb_snap.pulse;
