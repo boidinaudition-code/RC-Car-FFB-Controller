@@ -134,10 +134,6 @@ esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t e) {
 
 #ifdef RC_G29_LED_SILENCE
 static bool suspended=false;
-extern "C" void rc_led_suspend() {
-  assert(!ctrl && !in && !out);
-  suspended=true;
-}
 extern "C" bool rc_led_suspended() { return suspended; }
 #endif
 int main() {
@@ -153,11 +149,13 @@ int main() {
     assert(packets.back()==leds); finish_out();
     f.advance(749); assert(!out && !ctrl && !in);
     f.advance(1); assert_packet(0x0a,cmd==kLedControl?0:cmd==kLed200?100:250);
-    finish_out(); assert(suspended);
+    finish_out(); assert(!suspended && !ctrl && !in && !out);
     for(int i=0;i<30;++i) {
       f.advance(100); assert(!in && !ctrl && !out && !f.host.request_get_report());
     }
     assert(std::strcmp(f.host.wd_trace.result,"window_complete")==0);
+    assert(f.host.wd_trace.elapsed==3000 && !f.host.wd_trace.suspended);
+    f.advance(1000); assert(!in && !ctrl && !out);
     assert(!f.host.ffb_request(cmd));
   }
   {
@@ -170,8 +168,8 @@ int main() {
     Fixture f; assert(f.host.ffb_request(kLedControl));
     finish_input(31122,255,USB_TRANSFER_STATUS_CANCELED);
     f.advance(1); finish_out(); f.advance(1); finish_out();
-    f.advance(750); finish_out(); suspended=false; f.advance(10);
-    assert(std::strcmp(f.host.wd_trace.result,"suspend_lost")==0);
+    f.advance(750); finish_out(); suspended=true; f.advance(10);
+    assert(std::strcmp(f.host.wd_trace.result,"unexpected_suspend")==0);
   }
 #elif defined(RC_G29_WATCHDOG)
   {
