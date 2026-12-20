@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string_view>
 namespace rc::usb {
 struct Pulse4 {
   enum Phase { Idle, Left, Right, Center, Ready, Before, Playing, Stopping, After, Done, Abort };
@@ -11,6 +12,19 @@ struct Pulse4 {
   unsigned check_start{}, last_check{}, stable_start{}, hits{}, stable_count{};
   int raw{}, anchor{};
   bool verified{};
+  static int command(std::string_view line) {
+    if (line=="pulse_prepare") return 0;
+    if (line=="p+" || line=="pulse_run + MOTOR_CONFIRM") return 1;
+    if (line=="p-" || line=="pulse_run - MOTOR_CONFIRM") return -1;
+    return 9;
+  }
+  bool can_prepare() const {
+    return (phase==Idle || phase==Abort) && !sign && !played && !play_ack;
+  }
+  bool can_queue(int direction) const {
+    return direction==0 ? can_prepare() :
+        (direction==1 || direction==-1) && phase==Ready && verified && !played && !sign;
+  }
   static constexpr unsigned step_ms=5000;
   const char* cause=nullptr;
   const char* reason() const {
