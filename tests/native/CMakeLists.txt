@@ -160,3 +160,11 @@ target_compile_options(station_core_test PRIVATE -Wall -Wextra -Werror -pedantic
 add_test(NAME station_core COMMAND station_core_test)
 
 add_subdirectory(usb_ffb_writer)
+
+add_executable(g29_ramp_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_ramp_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_ramp_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 G29_RAMP_QUAL=1)
+target_compile_options(g29_ramp_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_ramp COMMAND g29_ramp_test)
+
