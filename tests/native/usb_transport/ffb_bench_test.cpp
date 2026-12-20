@@ -159,6 +159,67 @@ extern "C" bool rc_led_suspended() { return suspended; }
 #include "supervised_progress.hpp"
 #endif
 int main() {
+#ifdef G29_FFB_SUPERVISED_V4
+  // After PLAY, every abort must preempt the timer and cannot replay.
+  for (int reason=0;reason<5;++reason) {
+    Fixture f;
+    const unsigned epoch=f.transport.epoch();
+    assert(f.host.request4(0,epoch,31122) && f.host.request4(-1,epoch,31122));
+    for (unsigned j=1;j<=10;++j) { f.advance(10); if (ctrl) finish_control(); }
+    assert_packet(0x11,-1);
+    finish_out();
+    if (reason==0) f.host.ffb_request(0);
+    if (reason==1) f.report(31122,100);
+    if (reason==2) f.report(31350);
+    if (reason==3) { event(false); f.advance(1); assert(!f.host.pulse.stop_ack); continue; }
+    if (reason==4) f.advance(30);
+    f.advance(1); assert_packet(0x13);
+    if (reason==4) {
+      finish_out(USB_TRANSFER_STATUS_ERROR);
+      assert(!f.host.pulse.stop_ack && f.host.ffb_errors());
+      continue;
+    }
+    finish_out(); f.advance(1); assert_packet(0xf5); finish_out(); f.advance(1);
+    assert(f.host.pulse.phase==Pulse4::Abort && f.host.pulse.stop_ack);
+    assert(!f.host.request4(0,epoch,31122));
+  }
+  for (int sign:{-1,1}) {
+    Fixture f;
+    const auto epoch=f.transport.epoch();
+    assert(!f.host.request4(sign,epoch,31122));
+    assert(!f.host.request4(0,epoch+1,31122));
+    assert(f.host.request4(0,epoch,31122));
+    assert(f.host.request4(sign,epoch,31122));
+    for (unsigned j=1;j<=38;++j) {
+      f.advance(10);
+      if (ctrl) finish_control();
+      if (j==10) { assert_packet(0x11,sign); finish_out(); }
+      else if (j==16) { assert_packet(0x13); finish_out(); }
+      else if (j==17) { assert_packet(0xf5); finish_out(); }
+      else assert(!out);
+    }
+    const auto& p=f.host.pulse;
+    assert(p.phase==Pulse4::Done && p.play_ack && p.stop_ack && p.stop_ms==60);
+    assert(packets.size()==10 && p.pre>=7 && p.post>=12 && p.gap<=20);
+    assert(!f.host.request4(0,epoch,31122));
+  }
+  for (int mode=0;mode<7;++mode) {
+    Fixture f;
+    const auto epoch=f.transport.epoch();
+    assert(f.host.request4(0,epoch,31122));
+    if (mode==0) { f.advance(10000); assert(!f.host.request4(1,epoch,31122)); continue; }
+    assert(f.host.request4(1,epoch,31122));
+    if (mode==1) f.advance(30);
+    if (mode==2) f.report(31122,100);
+    if (mode==3) f.report(31222);
+    if (mode==4) f.host.ffb_request(0);
+    if (mode==5) finish_input(31122,255,USB_TRANSFER_STATUS_COMPLETED,24);
+    if (mode==6) { event(false); f.advance(1); }
+    f.advance(10);
+    assert(!f.host.pulse.played && !f.host.pulse.active());
+    for (const auto& packet:packets) assert(packet[0]!=0x11);
+  }
+#endif
 #ifdef G29_FFB_SUPERVISED_V3
   {
     Fixture f;
