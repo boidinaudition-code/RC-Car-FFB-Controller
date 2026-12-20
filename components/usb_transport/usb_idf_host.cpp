@@ -255,7 +255,12 @@ bool IdfHost::ffb_motion_safe() const {
   return std::abs(raw-kG29BenchCenterRaw)<=6000 && std::abs(raw-spring_.center)<=6000 &&
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 }
-#ifdef G29_RAMP24_V2
+#ifdef G29_FFB_SUPERVISED_V1
+static constexpr unsigned kOutDeadline=30;
+#else
+static constexpr unsigned kOutDeadline=100;
+#endif
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
 // Native C24F only. Never play a constant, even at neutral, at power-up.
 // Preserve the original F0 STOP/F5 pair for emergency and post-test stops.
 static constexpr std::uint8_t kRampInit[][7] = {
@@ -302,10 +307,13 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   } else
 #endif
   {
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
   if (!stop_sequence || !ffb_stop_pending_ || ffb_stage_>=kRampInitCount ||
       (ffb_stage_>=2 && (stop_sequence_ || !session_stop_started_ || closing_ ||
-                         ffb_state_!=1 || wd_!=Wd::Idle || wd_trace.cycles)) ||
+                         ffb_state_!=1)) ||
+#ifdef G29_RAMP24_V2
+      (ffb_stage_>=2 && (wd_!=Wd::Idle || wd_trace.cycles)) ||
+#endif
       std::memcmp(payload,kRampInit[ffb_stage_],7)!=0) return false;
 #else
   if (!stop_sequence || (payload[0]!=0x13 && payload[0]!=0xf5)) return false;
@@ -316,7 +324,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   if (!ffb_target() || ffb_pending_ || (!stop_sequence && closing_)) return false;
   std::memcpy(ffb_out_->data_buffer,payload,7);
   ffb_out_->device_handle=device_; ffb_out_->bEndpointAddress=interface_.out_endpoint;
-  ffb_out_->num_bytes=7; ffb_out_->timeout_ms=100;
+  ffb_out_->num_bytes=7; ffb_out_->timeout_ms=kOutDeadline;
   if (usb_host_transfer_submit(ffb_out_)!=ESP_OK) return false;
 #ifdef G29_RAMP24_V2
   if (!stop_sequence && wd_==Wd::Arm) wd_trace.capture.trigger(now_);
@@ -604,7 +612,7 @@ void IdfHost::ffb_tick() {
     session_stop_started_=true;
     ffb_stop(ffb_state_==4); // keep fault latched even after successful F5
   }
-  if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=100) ffb_fault();
+  if (ffb_pending_ && !ffb_recover_ && std::uint32_t(now_-ffb_tx_started_)>=kOutDeadline) ffb_fault();
 #ifdef RC_G29_WATCHDOG
   if (wd_!=Wd::Idle) { wd_tick(); return; }
 #endif
@@ -629,7 +637,7 @@ void IdfHost::ffb_tick() {
     }
     if (ffb_pending_) return;
     if (ffb_stop_failures_>=3) { ffb_stop_pending_=false; return; }
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
     if (ffb_stage_>=kRampInitCount || !ffb_submit(kRampInit[ffb_stage_],true)) {
 #else
     const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
@@ -782,7 +790,7 @@ void IdfHost::open(std::uint8_t address) {
 void IdfHost::completed(usb_transfer_t* t) {
   auto& h=*static_cast<IdfHost*>(t->context);
   if (t==h.ffb_out_) {
-    const bool late=h.ffb_recover_ || std::uint32_t(h.now_-h.ffb_tx_started_)>=100;
+    const bool late=h.ffb_recover_ || std::uint32_t(h.now_-h.ffb_tx_started_)>=kOutDeadline;
     h.ffb_pending_=false;
     if (h.device_gone_) return;
     if (late || t->status!=USB_TRANSFER_STATUS_COMPLETED || t->actual_num_bytes!=7) {
@@ -851,9 +859,13 @@ void IdfHost::completed(usb_transfer_t* t) {
     }
 #endif
     if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
       const bool boot=!h.stop_sequence_ && h.session_stop_started_ &&
-          h.ffb_state_==1 && !h.closing_ && !h.wd_trace.cycles;
+          h.ffb_state_==1 && !h.closing_
+#ifdef G29_RAMP24_V2
+          && !h.wd_trace.cycles
+#endif
+          ;
       if (h.ffb_stage_>=kRampInitCount ||
           std::memcmp(t->data_buffer,kRampInit[h.ffb_stage_],7)!=0) {
         h.ffb_fault();
@@ -882,7 +894,7 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
           }
 #endif
-#ifdef G29_RAMP24_V2
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
           // An early user STOP before automatic initialization cannot grant readiness.
           if (boot || h.stop_sequence_) ++h.stop_sequence_;
 #else
