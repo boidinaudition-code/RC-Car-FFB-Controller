@@ -217,6 +217,22 @@ void IdfHost::ffb_buttons(const std::uint8_t* p) {
     if (wd_!=Wd::Idle && (p[6]<250 || p[7]<250 || p[8]<250)) ffb_stop(true);
   }
 #endif
+#ifdef G29_RAMP24
+  if (wd_!=Wd::Idle && wd_!=Wd::Restore && wd_!=Wd::Refresh) {
+    const int delta=(int(p[4])|(int(p[5])<<8))-wd_trace.origin;
+    const unsigned gap=now_-wd_trace.last_sample;
+    wd_trace.last_sample=now_;
+    if (gap>=180 || p[6]<250 || p[7]<250 || p[8]<250 ||
+        std::abs(delta)>(wd_trace.checking?48:365)) {
+      ffb_stop(true);
+      wd_trace.result="motion_or_input_abort";
+    } else if (wd_==Wd::Observe) {
+      ++wd_trace.samples;
+      wd_trace.max_gap=std::max(wd_trace.max_gap,gap);
+      if (std::abs(delta)>std::abs(wd_trace.peak)) wd_trace.peak=delta;
+    }
+  }
+#endif
   // Observe each report before EP0 masking or coalescing of input events.
   ffb_button_held_=p[0]!=8 || p[1]!=0 || p[2]!=0 || p[3]!=0;
 #ifdef RC_G29_WATCHDOG
@@ -285,6 +301,10 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   return true;
 }
 void IdfHost::ffb_stop(bool fault) {
+#ifdef G29_RAMP24
+  wd_trace.checking=wd_trace.ready=false;
+  if (fault && wd_trace.stop_ack && !wd_trace.cleanup_ack) wd_trace.result="cleanup_failed";
+#endif
 #ifdef RC_G29_WATCHDOG
   if (wd_!=Wd::Idle) {
     wd_trace.result=fault?"usb_error":"aborted";
@@ -353,6 +373,20 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
     return true;
   }
 #ifdef RC_G29_WATCHDOG
+#ifdef G29_RAMP24
+  if (command!=kRampCheck) {
+    if (!wd_trace.checking || !wd_trace.ready || wd_!=Wd::Fixed ||
+        now_-wd_start_>=10000 || !ffb_motion_safe() || closing_ ||
+        wd_trace.epoch!=transfer_epoch_ || ffb_errors_ || ffb_pending_ || ffb_stop_pending_)
+      return false;
+    wd_trace.checking=wd_trace.ready=false;
+    wd_trace.negative=command==kRampMinus;
+    wd_trace.result="running";
+    wd_start_=now_;
+    return true;
+  }
+  if (ffb_errors_) return reject("prior_error");
+#endif
   if (wd_trace.cycles) return false; // preserve the first trial
   if (wd_!=Wd::Idle || ffb_state_ || ffb_pending_ || ffb_stop_pending_) return reject("usb_busy");
   if (!stop_sequence_) return reject("stop_unconfirmed");
@@ -380,6 +414,13 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
   wd_trace.cycles=40; // also latches the one-shot until reboot
   wd_trace.negative=command==kRampMinus;
   wd_start_=now_;
+#ifdef G29_RAMP24
+  const auto& base=transport_.latest();
+  wd_trace.origin=int(base.bytes[4])|(int(base.bytes[5])<<8);
+  wd_trace.last_sample=base.local_ms;
+  wd_trace.checking=true;
+  wd_trace.result="checking";
+#endif
 #endif
   wd_trace.refresh=command==kWdRefresh;
 #ifdef RC_G29_WD24
@@ -432,6 +473,24 @@ bool IdfHost::ffb_request(int command, BenchSpring spring) {
 }
 #ifdef RC_G29_WATCHDOG
 void IdfHost::wd_tick() {
+#ifdef G29_RAMP24
+  if (wd_trace.checking) {
+    const unsigned age=now_-wd_start_;
+    if (!ffb_motion_safe() || now_-wd_trace.last_sample>=180 || age>=10000 ||
+        wd_trace.epoch!=transfer_epoch_ || ffb_errors_) {
+      ffb_stop(true);
+      wd_trace.result=age>=10000?"expired":"interlock";
+    } else if (age>=500) {
+      wd_trace.ready=true;
+      wd_trace.result="ready";
+    }
+    return; // preparation can never submit an OUT
+  }
+  if ((wd_==Wd::Fixed || wd_==Wd::Arm || wd_==Wd::Observe) &&
+      (now_-wd_trace.last_sample>=180 || wd_trace.epoch!=transfer_epoch_)) {
+    ffb_stop(true); wd_trace.result="input_timeout"; return;
+  }
+#endif
 #ifdef G29_RAMP_QUAL
   if (wd_!=Wd::Restore && wd_!=Wd::Refresh &&
       (!ffb_motion_safe() || (wd_!=Wd::Observe && now_-wd_start_>=100))) {
@@ -713,15 +772,26 @@ void IdfHost::completed(usb_transfer_t* t) {
         case Wd::Arm:
 #ifdef G29_RAMP_QUAL
           h.wd_trace.ramp_ack=true;
+#ifdef G29_RAMP24
+          // Never extend the software deadline by the USB acknowledgement delay.
+          h.wd_start_=h.ffb_tx_started_;
+#endif
 #else
           h.wd_trace.watchdog_ack=true;
 #endif
+#ifndef G29_RAMP24
           h.wd_start_=h.now_;
+#endif
           // Leave the root port active for SOF. The used latch prevents HID polling.
           h.wd_=h.wd_trace.refresh ? Wd::Refresh : Wd::Observe;
           break;
 #ifdef G29_RAMP_QUAL
-        case Wd::Refresh: h.wd_trace.stop_ack=true; h.wd_=Wd::Restore; break;
+        case Wd::Refresh:
+          h.wd_trace.stop_ack=true;
+#ifdef G29_RAMP24
+          h.wd_trace.stop_ms=h.now_-h.wd_start_;
+#endif
+          h.wd_=Wd::Restore; break;
         case Wd::Restore:
           h.wd_trace.result="stopping";
           h.wd_=Wd::Idle; h.ffb_stop(false); break;
@@ -760,7 +830,11 @@ void IdfHost::completed(usb_transfer_t* t) {
 #ifdef G29_RAMP_QUAL
           if (h.wd_trace.stop_ack && !h.wd_trace.cleanup_ack) {
             h.wd_trace.cleanup_ack=true;
+#ifdef G29_RAMP24
+            h.wd_trace.result=h.wd_trace.stop_ms>150?"late_stop":"sequence_complete";
+#else
             h.wd_trace.result="usb_complete";
+#endif
           }
 #endif
           ++h.stop_sequence_;
