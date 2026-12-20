@@ -1,0 +1,86 @@
+#pragma once
+#include "ffb_model/model.hpp"
+#include "prototype_ffb.hpp"
+#include "usb_runtime.hpp"
+
+namespace rc::prototype {
+// Sole owner: station task. Independent watchdogs may call usb::proto::revoke().
+class Ffb {
+ public:
+  static constexpr bool qualified=usb::proto::qualified;
+
+  bool fault(const usb::UsbRuntimeSnapshot& u) const {
+    return fault_ || u.ffb_errors || u.ffb_state==4;
+  }
+  bool ready(const usb::UsbRuntimeSnapshot& u) const {
+    const auto& d=u.device;
+    return !fault(u) && u.state==usb::UsbHostState::NativeReady && u.interface_claimed &&
+           !u.compat_mode && u.usb_epoch && u.stop_epoch==u.usb_epoch && u.stop_sequence &&
+           u.last_error==usb::Error::None && !u.hid_dropped && u.last_report_valid &&
+           u.last_report_bytes.size()==12 && d.has_interface_0 && d.vid==0x046d &&
+           d.pid==0xc24f && d.bcd_device==0x6401 && d.in_ep==0x81 && d.in_mps==16 &&
+           d.out_ep==1 && d.out_mps==64 &&
+           (u.ffb_state==0 || u.ffb_state==1 || u.ffb_state==3);
+  }
+  void stop() {
+    if (token_) usb::proto::revoke();
+    token_=0;
+    model_.reset();
+  }
+
+  // 'armed' requires both ends confirmed. 'allowed' separately requires safety,
+  // user preference, calibrated input and durable marker. A new lease may open
+  // only on that edge. Neither data recovery nor changing preferences can open it.
+  contracts::FfbOutput step(const usb::UsbRuntimeSnapshot& u,const contracts::FfbInput& input,
+                            contracts::SessionIdentity session,bool armed,int center_raw) {
+    namespace p=usb::proto;
+    const bool rising=armed && saw_disarmed_;
+    saw_disarmed_=!armed;
+    if (!qualified || !armed || !input.allowed || fault(u) || (!rising && !token_))
+      return off();
+    if (!ready(u) || !session.valid || !session.station_nonce || !session.car_epoch ||
+        !input.wheel.valid || input.wheel.input_epoch!=u.usb_epoch ||
+        input.cap_permille>p::max_permille || center_raw<29768 || center_raw>35768 ||
+        input.now_ms-u.last_report_ms>=p::lease_ms || input.now_ms-input.wheel.received_ms>=p::lease_ms)
+      return off(true);
+    const auto* report=u.last_report_bytes.data();
+    if (p::stop_button(report) || u.ffb_state==1) return off();
+    if (rising) {
+      if (u.ffb_state || !u.proto_generation) return off(true);
+      token_=u.proto_generation;
+      epoch_=u.usb_epoch;
+      session_=session;
+      center_=center_raw;
+    }
+    if (epoch_!=u.usb_epoch || center_!=center_raw ||
+        session.station_nonce!=session_.station_nonce || session.car_epoch!=session_.car_epoch)
+      return off(true);
+    if (u.proto_generation!=token_ || p::generation.load()!=token_) return off();
+
+    auto out=model_.step(input);
+    if (!out.valid || out.stop_requested || out.command_permille < -p::max_permille ||
+        out.command_permille>p::max_permille) return off(true);
+    const int demand=out.command_permille;
+    const unsigned limit=demand*input.wheel.steering_permille<0 ?
+        p::clip(demand,center_,p::raw(report)) : 0;
+    // The returned value represents the clipped digital request, never torque.
+    const p::Lease next{token_,epoch_,input.now_ms,input.now_ms-input.rx_age_ms,
+                        u.last_report_ms,center_,limit?demand:0};
+    p::mailbox.publish(next);
+    out.command_permille=std::int16_t(int(limit*1000/255)*(demand<0?-1:1));
+    return out;
+  }
+
+ private:
+  contracts::FfbOutput off(bool failed=false) {
+    fault_|=failed;
+    if (token_) stop();
+    return {0,!fault_,false,true};
+  }
+  bool saw_disarmed_{},fault_{};
+  unsigned token_{},epoch_{};
+  int center_{};
+  contracts::SessionIdentity session_{};
+  ffb::Model model_{};
+};
+} // namespace rc::prototype

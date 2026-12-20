@@ -151,7 +151,7 @@ struct WatchdogTrace {
 };
 #endif
 inline constexpr bool ffb_bench_command_valid(int c) {
-#ifdef G29_FFB_SUPERVISED_V1
+#if defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
   return c==0;
 #endif
 #ifdef G29_RAMP_QUAL

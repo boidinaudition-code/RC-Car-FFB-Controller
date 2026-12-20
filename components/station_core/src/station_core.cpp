@@ -374,7 +374,9 @@ void StationApp::capture_step() {
   activity_=clock_;
   if (saving_) return;
   if (cal_step_==5) {
+    if (!pending_.valid()) { capture_reason_=Reason::OutOfRange; return; }
     params_.calibrate(pending_);
+    if (prototype_) captured_here_ |= subpage_ == 2 ? 1u : 2u;
     saving_=true;
     capture_reason_=Reason::Busy;
     disable_steering_display();
@@ -415,6 +417,26 @@ void StationApp::capture_step() {
 }
 
 void StationApp::handle_navigation(const ButtonEvents& ev) {
+  pressed_ |= ev.raw_pressed_edges;
+  released_ |= ev.raw_released_edges;
+  if (prototype_) {
+    if (blocked_step_ || ev.invalidated) {
+      cancel_controls();
+      return;
+    }
+    if (wizard_.visible()) {
+      const bool home = action_pressed(ev,LogicalAction::Home);
+      if (home || action_pressed(ev,LogicalAction::Cancel)) {
+        wizard_.close();
+        if (home) { page_=1; selection_=0; }
+      } else if (!ev.combo_active && !controls_locked_ && action_pressed(ev,LogicalAction::Validate)) {
+        wizard_.confirm(clock_);
+      } else if (!ev.raw_held && ev.dpad_up_nav && !controls_locked_) {
+        wizard_.confirm(clock_, true);
+      }
+      return;
+    }
+  }
   if (waiting_stop_) {
     if (ev.invalidated || action_pressed(ev,LogicalAction::Cancel) ||
         action_pressed(ev,LogicalAction::Home)) abort_calibration();
@@ -511,7 +533,10 @@ void StationApp::handle_navigation(const ButtonEvents& ev) {
 
   // Croix OU centre molette : entrée en édition (pages 2 et 3) ou validation
   if (action_pressed(ev, LogicalAction::Validate)) {
-    if (page_ == 1) {
+    if (prototype_ && controls_locked_) return;
+    if (prototype_ && page_ == 5 && selection_ == 2 && !ev.combo_active) {
+      wizard_.open(clock_);
+    } else if (page_ == 1) {
       page_ = 2;
       selection_ = 0;
     } else if (page_==5 && selection_<2 && calibration_allowed_) {
@@ -533,6 +558,8 @@ bool StationApp::enable_steering_display() {
 }
 
 void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap) {
+  pressed_ = released_ = observed_ = 0;
+  blocked_step_ = false;
   const bool native_ready =
       (usb_snap.state == rc::usb::UsbHostState::NativeReady) && usb_snap.interface_claimed;
 
@@ -543,7 +570,9 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     const bool is_epoch_change = (last_usb_epoch_ != 0);
     if (is_epoch_change) ++stats_.usb_epoch_changes;
     disable_steering_display();
+    if (prototype_) cancel_controls();
     abort_calibration();
+    captured_here_ = 0;
     last_usb_epoch_ = usb_snap.usb_epoch;
     last_report_seq_ = 0;
     last_report_local_ms_ = 0;
@@ -614,7 +643,11 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
   steering_identity_ok_ = native_ready && usb_snap.device.vid==0x046d &&
       usb_snap.device.pid==0xc24f && usb_snap.device.bcd_device==0x6401 &&
       usb_snap.device.has_interface_0;
-  if (!steering_identity_ok_ || hid_loss) disable_steering_display();
+  if (!steering_identity_ok_ || hid_loss) {
+    captured_here_ = 0;
+    disable_steering_display();
+  }
+  if (prototype_steering_ && !waiting_stop_ && !subpage_) enable_steering_display();
   qual_.steering_qualified = steering_display_enabled_ && qual_.report_fresh &&
       qual_.pedals_qualified;
   // Boutons qualifiés : mapping configuré ET rapport frais
@@ -625,7 +658,8 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
   clock_=now_ms;
   ffb_state_=usb_snap.ffb_state;
   const bool healthy=steering_identity_ok_ && qual_.pedals_qualified && cyd_ok(now_ms);
-  calibration_allowed_=healthy && ffb_state_==0 && usb_snap.stop_sequence!=0;
+  calibration_allowed_=healthy && ffb_state_==0 && usb_snap.stop_sequence!=0 &&
+                       (!prototype_ || !controls_locked_);
   if (waiting_stop_) {
     if (!healthy || ffb_state_>1 || now_ms-activity_>=1500) abort_calibration();
     else if (calibration_allowed_ && usb_snap.stop_sequence!=stop_sequence_) {
@@ -637,19 +671,47 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
   }
   stop_sequence_=usb_snap.stop_sequence;
   if (subpage_ && (!calibration_allowed_ || now_ms-activity_>=60000)) abort_calibration();
-  if (subpage_ && new_sample && (!count_ || history_[(cursor_+63)%64].ms!=last_report_local_ms_)) {
+  // Keep the entire 500 ms stability window even when the station polls
+  // faster than 125 Hz. The HID event FIFO remains processed in full.
+  if (subpage_ && new_sample && (!count_ ||
+      last_report_local_ms_ - history_[(cursor_+63)%64].ms >= (prototype_ ? 10u : 1u))) {
     history_[cursor_]={last_report_local_ms_,{decoded_.raw_steering_le16,
         decoded_.raw_pedal_ch0,decoded_.raw_pedal_ch1}};
     cursor_=(cursor_+1)%64;
     if (count_<64) ++count_;
   }
+  if (prototype_) {
+    if (!healthy || !qual_.buttons_qualified) cancel_controls();
+    wizard_.tick(now_ms, calibration_allowed_ && qual_.buttons_qualified &&
+                 qual_.steering_qualified && !waiting_stop_ && !ui_mode_ &&
+                 !params_.is_dirty() && !params_.is_editing());
+  }
+  observed_ = held_this_step();
+  const auto observe_controls = [&]() {
+    if (!prototype_) return;
+    for (const auto bit : {button_map_.stop_bit, button_map_.disarm_bit,
+                           button_map_.ffb_off_bit, button_map_.arm_hold_bit}) {
+      if (bit < 25 && (observed_ & (1u << bit))) blocked_step_ = true;
+    }
+    if (blocked_step_) cancel_controls();
+  };
   if (usb_snap.hid_batch_valid) {
     // Prevalidate the entire bounded batch before applying any UI action.
     bool valid = native_ready && !hid_loss;
     for (const auto& ev : usb_snap.hid_batch) {
       if (ev.epoch != usb_snap.usb_epoch || ev.size != 12 ||
-          now_ms - ev.timestamp_ms >= kReportStaleMs ||
-          !rc::g29::decode_native_report(ev.data.data(), ev.size)) valid = false;
+          now_ms - ev.timestamp_ms >= kReportStaleMs) { valid = false; continue; }
+      const auto raw = rc::g29::decode_native_report(ev.data.data(), ev.size);
+      if (!raw) { valid = false; continue; }
+      observed_ |= raw->buttons_mask;
+      if (prototype_) {
+        // An excursion within the batch must not disappear behind a neutral
+        // final report. The runtime also checks calibrated pre-curve axes.
+        const auto& cal = params_.calibration();
+        if (std::abs(int(raw->steering_le16)-int(cal.center)) > 400 ||
+            int(raw->pedals[0]) + 3 < cal.rest[0] || int(raw->pedals[1]) + 3 < cal.rest[1] ||
+            int(raw->pedals[2]) + 3 < cal.rest[2]) wizard_.invalidate();
+      }
     }
     if (!valid) {
       qual_.usb_native_ready = false;
@@ -660,6 +722,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       handle_navigation(last_btn_events_);
       return;
     }
+    observe_controls();
     // Process press/release in FIFO order, never replay the latest snapshot.
     for (const auto& ev : usb_snap.hid_batch) {
       const auto raw = rc::g29::decode_native_report(ev.data.data(), ev.size);
@@ -668,6 +731,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       handle_navigation(last_btn_events_);
     }
   } else {
+    observe_controls();
     last_btn_events_ = btn_tracker_.update(now_ms, usb_snap.usb_epoch, qual_.report_fresh,
                                            decoded_.dpad_nibble, decoded_.buttons_25bit);
     handle_navigation(last_btn_events_);
@@ -679,6 +743,10 @@ bool StationApp::on_ui_status(const UiStatus& ui, std::uint64_t station_boot,
   if (station_boot != station_boot_ || cyd_epoch != cyd_epoch_) {
     return false;
   }
+  if (prototype_ && has_ui_status_ && !ui.render_fault &&
+      (!sequence_newer(ui.rendered_snapshot_seq, last_ui_status_.rendered_snapshot_seq) ||
+       !sequence_newer(ui.render_counter, last_ui_status_.render_counter))) return false;
+  if (prototype_ && ui.render_fault) cancel_controls();
   last_ui_status_ = ui;
   last_ui_status_ms_ = now_ms;
   has_ui_status_ = true;
@@ -785,6 +853,10 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
 
   s.ffb_cap_permille = 0;
   s.ffb_permille = 0;
+  if (prototype_) {
+    s.flags &= ~(1u << 10);
+    wizard_.project(s, now_ms);
+  }
   return s;
 }
 
@@ -833,6 +905,13 @@ void StationApp::auto_configure_button_map() {
   if (button_map_.validate_bit >= 25) button_map_.validate_bit = 0;   // Croix
   if (button_map_.cancel_bit >= 25) button_map_.cancel_bit = 2;       // Rond
   if (button_map_.home_bit >= 25) button_map_.home_bit = 3;           // Triangle
+  if (prototype_) {
+    if (button_map_.ffb_off_bit >= 25) button_map_.ffb_off_bit = 1;   // Carre
+    if (button_map_.disarm_bit >= 25) button_map_.disarm_bit = 8;     // Share
+    if (button_map_.arm_hold_bit >= 25) button_map_.arm_hold_bit = 9; // Options
+    if (button_map_.stop_bit >= 25) button_map_.stop_bit = 24;        // PS
+    return;
+  }
   if (button_map_.ffb_off_bit >= 25) button_map_.ffb_off_bit = 24;    // PS (désactivé V2)
   if (button_map_.disarm_bit >= 25) button_map_.disarm_bit = 25;      // non mappé
   if (button_map_.arm_hold_bit >= 25) button_map_.arm_hold_bit = 25;  // non mappé

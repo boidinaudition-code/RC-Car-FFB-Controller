@@ -13,7 +13,7 @@ constexpr unsigned kCarValid = 1u << 0;
 constexpr unsigned kRadioOk = 1u << 1;
 constexpr unsigned kFfbEnabled = 1u << 3;
 constexpr unsigned kImuFresh = 1u << 4;
-constexpr unsigned kImuCalibrated = 1u << 5;
+constexpr unsigned kImuOk = 1u << 2;  // flag, not validity bit 5 (RSSI)
 
 std::string_view profile_label(std::uint8_t id) {
   switch (id) {
@@ -28,14 +28,14 @@ std::string_view imu_step_instruction(std::uint8_t step) {
   switch (step) {
     case 1: return "Debrancher moteur. Degager roues.";
     case 2: return "Voiture a plat, roues en bas (+Z)";
-    case 3: return "Retourner voiture, roues en haut (-Z)";
+    case 3: return "Retourner, roues en haut (-Z)";
     case 4: return "Nez vers le haut (+X)";
     case 5: return "Nez vers le bas (-X)";
     case 6: return "Cote droit en bas (+Y)";
     case 7: return "Cote gauche en bas (-Y)";
     case 8: return "Reposer a plat. Ne plus bouger.";
-    case 9: return "Pivoter nez a gauche, reposer";
-    case 10: return "Calibration verifiee - Enregistrer?";
+    case 9: return "A plat, attendre le signal";
+    case 10: return "IMU verifiee. Enregistrer ?";
     default: return "Consultation etat IMU";
   }
 }
@@ -50,7 +50,7 @@ std::string_view imu_phase_label(ImuPhase phase) {
     case ImuPhase::Committed: return "VALIDE";
     case ImuPhase::Cancelled: return "ANNULE";
     case ImuPhase::Error: return "ERREUR";
-    case ImuPhase::RecordStatus: return "ETAT RECORD";
+    case ImuPhase::RecordStatus: return "MEMOIRE";
     default: return kUnknown;
   }
 }
@@ -74,7 +74,7 @@ std::string_view imu_reason_label(ImuReason reason) {
     case ImuReason::WrongFace: return "Mauvaise face";
     case ImuReason::Sensor: return "Defaut capteur";
     case ImuReason::Orientation: return "Orientation invalide";
-    case ImuReason::Interlock: return "Interlock actif";
+    case ImuReason::Interlock: return "Conditions non remplies";
     case ImuReason::Timeout: return "Delai expire";
     case ImuReason::SaveFailed: return "Echec sauvegarde";
     case ImuReason::Busy: return "Occupe";
@@ -136,51 +136,97 @@ void draw_imu_wizard(Canvas& c, const View& view) {
   c.fill({8, 33, 304, 20}, kPanel);
   c.stroke_rect({8, 33, 304, 20}, kCyan, 1);
   c.text({14, 39, 190, 9}, "CALIBRATION IMU", kCyan);
-  const auto step_txt = integer(true, s.calibration_step);
-  c.text({230, 39, 30, 9}, step_txt.view(), kWhite);
-  c.text({256, 39, 44, 9}, "/ 10", kMuted);
+  const auto phase = s.imu_cal_phase;
+  const auto step = s.calibration_step;
+  const bool pending = phase == ImuPhase::Absent;
+  const bool interrupted = pending && !step && s.selection == 255;
+  const bool isolate = pending && step == 1 && s.selection == 2;
+  const bool record = phase == ImuPhase::RecordStatus;
+  const bool committed = phase == ImuPhase::Committed;
+  const bool measuring = phase == ImuPhase::Capturing;
+  if (step) {
+    c.text_right({210, 39, 92, 9}, integer(true, step, " / 10").view(), kWhite);
+  }
 
   c.fill({8, 57, 224, 44}, kPanel);
   c.stroke_rect({8, 57, 224, 44}, kBorder, 1);
-  c.text({14, 63, 212, 9}, imu_step_instruction(s.calibration_step), kWhite);
-  c.text({14, 80, 90, 9}, "Phase :", kMuted);
-  c.text({76, 80, 140, 9}, imu_phase_label(s.imu_cal_phase), imu_phase_color(s.imu_cal_phase));
+  auto instruction = imu_step_instruction(step);
+  if (interrupted) instruction = "Service interrompu";
+  else if (committed) instruction = "Remettre la voiture a plat";
+  else if (phase == ImuPhase::Saving) instruction = "Ecriture et controle en cours";
+  else if (step == 9 && measuring)
+    instruction = s.imu_cal_progress_pct < 50 ? "Rester a plat, ne pas bouger" :
+                  "Pivoter a gauche puis reposer";
+  else if (phase == ImuPhase::Error || phase == ImuPhase::Cancelled) instruction = "Service termine";
+  c.text({14, 63, 212, 9}, instruction, kWhite);
+  c.text({14, 80, 212, 9}, pending ? (interrupted ? "RESULTAT INCONNU" :
+          isolate ? "ISOLER LA TRACTION" : "ATTENTE VOITURE") : imu_phase_label(phase),
+          pending ? kAmber : imu_phase_color(phase));
 
   draw_imu_pictogram(c, {238, 57, 74, 56}, s.calibration_step);
 
   // Barre de progression
-  c.text({8, 107, 90, 9}, "Progression", kMuted);
-  c.text_right({170, 107, 62, 9}, integer(true, s.imu_cal_progress_pct, "%").view(), kWhite);
-  c.bar({8, 119, 224, 14}, s.imu_cal_progress_pct, 100,
-        imu_phase_color(s.imu_cal_phase), kPanelAlt, kBorder);
+  if (!pending && step) {
+    c.text({8, 107, 90, 9}, "Progression", kMuted);
+    c.text_right({170, 107, 62, 9}, integer(true, s.imu_cal_progress_pct, "%").view(), kWhite);
+    c.bar({8, 119, 224, 14}, s.imu_cal_progress_pct, 100,
+          imu_phase_color(s.imu_cal_phase), kPanelAlt, kBorder);
 
-  // Faces validees (bits 0..5)
-  constexpr std::array<std::string_view, 6> kFaceNames{"+Z", "-Z", "+X", "-X", "+Y", "-Y"};
-  c.text({8, 140, 60, 9}, "Faces :", kMuted);
-  for (unsigned i = 0; i < 6; ++i) {
-    const bool ok = (s.imu_cal_faces & (1u << i)) != 0;
-    const int bx = 68 + static_cast<int>(i) * 40;
-    c.fill({bx, 138, 36, 15}, ok ? kPanelAlt : kPanel);
-    c.stroke_rect({bx, 138, 36, 15}, ok ? kGreen : kBorder, 1);
-    c.text({bx + 8, 141, 24, 9}, kFaceNames[i], ok ? kGreen : kMuted);
+    // Faces validees (bits 0..5)
+    constexpr std::array<std::string_view, 6> kFaceNames{"+Z", "-Z", "+X", "-X", "+Y", "-Y"};
+    c.text({8, 140, 60, 9}, "Faces :", kMuted);
+    for (unsigned i = 0; i < 6; ++i) {
+      const bool ok = (s.imu_cal_faces & (1u << i)) != 0;
+      const int bx = 68 + static_cast<int>(i) * 40;
+      c.fill({bx, 138, 36, 15}, ok ? kPanelAlt : kPanel);
+      c.stroke_rect({bx, 138, 36, 15}, ok ? kGreen : kBorder, 1);
+      c.text({bx + 8, 141, 24, 9}, kFaceNames[i], ok ? kGreen : kMuted);
+    }
+
+  } else if (isolate) {
+    c.text({14, 116, 296, 9}, "Moteur deja debranche hors tension ?", kAmber);
+    c.text({14, 132, 296, 9}, "Roues degagees et voiture stable ?", kAmber);
+  } else if (record) {
+    c.text({14, 116, 296, 9}, s.imu_cal_valid ? "Calibration actuelle valide" :
+             "Calibration actuelle invalide", s.imu_cal_valid ? kGreen : kAmber);
+    c.text({14, 132, 296, 9}, "Ne confirme pas le dernier enregistrement.", kMuted);
   }
-
-  // Motif / Statut record
   c.fill({8, 159, 304, 30}, kPanel);
   c.stroke_rect({8, 159, 304, 30}, kBorder, 1);
-  const auto reason_txt = imu_reason_label(s.imu_cal_reason);
-  if (!reason_txt.empty()) {
-    c.text({14, 165, 290, 9}, reason_txt, kAmber);
-  } else if (s.imu_cal_phase == ImuPhase::Committed) {
-    c.text({14, 165, 290, 9}, "IMU enregistree - remettre a plat, sortir", kGreen);
+  const auto detail = imu_reason_label(s.imu_cal_reason);
+  const char* action = "Croix pour capturer   Rond pour annuler";
+  if (interrupted) {
+    c.text({14, 165, 290, 9}, "Verifier la liaison avant de reprendre.", kAmber);
+    c.text({14, 177, 290, 9}, "Consulter ensuite la memoire IMU.", kMuted);
+    action = "Rond pour sortir";
+  } else if (isolate) {
+    c.text({14, 165, 290, 9}, "Confirmer le moteur physiquement debranche.", kWhite);
+    c.text({14, 177, 290, 9}, "Fleche haut pour consulter la memoire.", kMuted);
+    action = "Croix pour confirmer   Rond pour annuler";
+  } else if (record || committed) {
+    if (committed) c.text({14, 165, 290, 9}, "IMU enregistree et relue", kGreen);
+    c.text({14, 177, 130, 9}, "Revision en memoire", kMuted);
+    c.text({146, 177, 100, 9}, integer(s.imu_cal_valid, s.imu_cal_revision).view(), kWhite);
+    action = "Croix pour quitter le service";
+  } else if (phase == ImuPhase::Error || phase == ImuPhase::Cancelled) {
+    c.text({14, 165, 290, 9}, detail, kAmber);
+    c.text({14, 177, 290, 9}, "Verifier la calibration en memoire.", kMuted);
+    action = "Rond pour sortir";
+  } else if (phase == ImuPhase::Retry) {
+    c.text({14, 165, 290, 9}, detail, kAmber);
+    action = "Croix pour reessayer   Rond pour annuler";
+  } else if (phase == ImuPhase::Review) {
+    c.text({14, 165, 290, 9}, "Six faces, gyroscope et lacet valides.", kGreen);
+    action = "Croix pour enregistrer   Rond pour annuler";
+  } else if (pending || phase == ImuPhase::Saving) {
+    action = "Attendre la reponse de la voiture";
   } else {
-    c.text({14, 165, 290, 9}, s.imu_cal_valid ? "Record durable valide" : "Record non valide",
-           s.imu_cal_valid ? kGreen : kMuted);
+    c.text({14, 165, 290, 9}, step == 8 ? "Immobile 6 s pour le gyroscope" :
+           step == 9 ? "Immobile 3 s, rotation a gauche, immobile 3 s" :
+                       "Maintenir la position 3 s", kWhite);
+    if (measuring) action = "Mesure en cours   Rond pour annuler";
   }
-  c.text({14, 177, 130, 9}, "Revision durable :", kMuted);
-  c.text({146, 177, 100, 9}, integer(s.imu_cal_revision != 0, s.imu_cal_revision).view(), kWhite);
-
-  c.text({8, 196, 304, 9}, "Enter : lancer/confirmer   Rond : annuler", kCyan);
+  c.text({8, 196, 304, 9}, action, kCyan);
 }
 
 void draw_row(Canvas& c, int idx, std::string_view label, std::string_view value,
@@ -218,9 +264,12 @@ void page_drive(Canvas& c, const View& view) {
   c.text({206, 52, 96, 28}, profile_label(s.profile_id), kCyan, 3);
 
   // Force FFB signée
-  c.text({8, 92, 96, 9}, "FORCE FFB", kMuted);
-  c.signed_bar({106, 90, 146, 13}, s.ffb_permille, 1000, kCyan, kAmber);
-  c.text_right({256, 92, 56, 9}, integer(true, s.ffb_permille).view(), kWhite);
+  const bool vehicle = !view.is_demo && !(s.flags & (1u<<10)) && (car_valid || s.ffb_cap_permille);
+  const bool ffb_known = !vehicle || (s.validity & (1u << 2));
+  c.text({8, 92, 96, 9}, vehicle ? "CONSIGNE FFB" : "FORCE FFB", kMuted);
+  c.signed_bar({106, 90, 146, 13}, s.ffb_permille,
+               vehicle && s.ffb_cap_permille ? s.ffb_cap_permille : 1000, kCyan, kAmber);
+  c.text_right({256, 92, 56, 9}, integer(ffb_known, s.ffb_permille).view(), kWhite);
 
   // Accélérateur : "--" si non qualifié
   c.text({8, 112, 96, 9}, "ACCEL", kMuted);
@@ -264,9 +313,11 @@ void page_drive(Canvas& c, const View& view) {
                car_valid ? kWhite : kMuted);
 
   c.text({16, 194, 80, 9}, "LIMITE :", kMuted);
-  c.text({96, 194, 60, 9}, integer(true, s.accel_limit_pct, "%").view(), kWhite);
+  const bool car_cap = car_valid && (s.validity & (1u<<11));
+  c.text({96, 194, 60, 9}, integer(!vehicle || car_cap,
+         car_cap ? std::min(s.accel_limit_pct,s.car_accel_cap_pct) : s.accel_limit_pct, "%").view(), kWhite);
   c.text({166, 194, 66, 9}, "IMU :", kMuted);
-  const bool imu_ok = car_valid && (s.validity & kImuFresh);
+  const bool imu_ok = car_valid && (s.flags & kImuOk) && (s.validity & kImuFresh);
   c.text_right({232, 194, 72, 9}, imu_ok ? "OK" : "--", imu_ok ? kGreen : kMuted);
 }
 
@@ -345,7 +396,7 @@ void page_telemetry(Canvas& c, const View& view) {
            battery_volts(car_valid, s.battery_mv).view(), false, false, !car_valid);
 
   const std::string_view imu_state = !car_valid ? kUnknown :
-      !(s.validity & kImuCalibrated) ? "NON CAL." :
+      !(s.flags & kImuOk) ? "A VERIFIER" :
       imu_fresh ? "OK" : "PERIME";
   draw_row(c, 5, "Etat IMU", imu_state, false, false, !imu_fresh);
 }
@@ -374,8 +425,12 @@ void page_system(Canvas& c, const View& view) {
   const auto sel = s.selection;
   draw_row(c, 0, "Calibration volant", "OUVRIR", sel == 0, false, false);
   draw_row(c, 1, "Calibration pedales", "OUVRIR", sel == 1, false, false);
-  draw_row(c, 2, "Calibration IMU",
-           (s.validity & kImuCalibrated) ? "CALIBRE" : "OUVRIR", sel == 2, false, false);
+  const bool car = wire::radio_link_ok(s) && (s.validity & kCarValid);
+  const bool armed = s.local_state == State::Armed || s.local_state == State::ArmPending ||
+                     (car && s.car_state == State::Armed);
+  draw_row(c, 2, "Calibration IMU", !car ? "SANS LIEN" : armed ? "DESARMER" :
+           (s.steering || s.accel || s.brake) ? "AU NEUTRE" : "OUVRIR",
+           sel == 2, false, !car || armed);
   draw_row(c, 3, "Qualification ESC", "SERVICE LOCAL", sel == 3, false, true);
 
   const bool diag_ok = view.diag && (view.diag->diag_validity != 0);

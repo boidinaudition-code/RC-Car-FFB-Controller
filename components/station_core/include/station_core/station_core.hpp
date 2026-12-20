@@ -4,6 +4,7 @@
 #include "contracts/types.hpp"
 #include "g29_input/g29_input.hpp"
 #include "usb_runtime.hpp"
+#include "station_core/imu_wizard.hpp"
 
 #include <array>
 #include <cstdint>
@@ -207,7 +208,46 @@ public:
 
   StationApp(std::uint64_t station_boot, std::uint64_t cyd_epoch);
 
-  void set_cyd_epoch(std::uint64_t epoch) { abort_calibration(); cyd_epoch_=epoch; has_ui_status_=false; has_sent_snapshot_=false; has_sent_diag_=false; }
+  void set_cyd_epoch(std::uint64_t epoch) {
+    if (prototype_ && epoch == cyd_epoch_) return;
+    if (prototype_) cancel_controls();
+    abort_calibration();
+    cyd_epoch_=epoch; has_ui_status_=false; has_sent_snapshot_=false; has_sent_diag_=false;
+  }
+
+  // Optional prototype runtime on the station owner thread, before step().
+  // The original bench profiles never opt in to remote service.
+  void proto_enabled(bool enable) {
+    if (prototype_ == enable) return;
+    cancel_controls();
+    prototype_ = enable;
+    if (!enable) prototype_steering(false);
+  }
+  void prototype_steering(bool enable) {
+    prototype_steering_ = prototype_ && enable;
+    if (!prototype_steering_) disable_steering_display();
+  }
+  void lock_controls(bool locked) {
+    controls_locked_ = locked;
+    if (prototype_ && locked) cancel_controls();
+  }
+  std::uint32_t pressed_this_step() const { return pressed_; }
+  std::uint32_t released_this_step() const { return released_; }
+  std::uint32_t held_this_step() const { return qual_.report_fresh ? decoded_.buttons_25bit : 0; }
+  std::uint32_t observed_this_step() const { return observed_; }
+  void imu_context(std::uint32_t now, contracts::SessionIdentity session, bool allowed,
+                   bool neutral, std::uint32_t random_id) {
+    if (prototype_) wizard_.context(now, session, allowed, neutral, random_id);
+  }
+  bool imu_status(const contracts::ImuCalStatus& status, std::uint32_t received) {
+    return prototype_ && wizard_.receive(status, received);
+  }
+  bool imu_active() const { return wizard_.active(); }
+  bool imu_visible() const { return wizard_.visible(); }
+  std::optional<contracts::ImuCalRequest> imu_request(std::uint32_t now) {
+    return wizard_.request(now);
+  }
+  bool take_imu_reset() { return wizard_.take_reset(); }
   void step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& usb_snap);
   bool on_ui_status(const rc::contracts::UiStatus& ui, std::uint64_t station_boot,
                     std::uint64_t cyd_epoch, std::uint32_t now_ms);
@@ -232,7 +272,7 @@ public:
 
   std::uint8_t page() const { return page_; }
   std::uint8_t selection() const { return selection_; }
-  std::uint8_t ui_mode() const { return ui_mode_; }
+  std::uint8_t ui_mode() const { return wizard_.visible() ? 2 : ui_mode_; }
   bool cyd_ok(std::uint32_t now_ms) const;
   const InputQualification& qualification() const { return qual_; }
   const DecodedInput& last_decoded() const { return decoded_; }
@@ -244,7 +284,17 @@ public:
     return {int(params_.calibration().center),unsigned(params_.get(ParamId::GainPct)),
             unsigned(params_.get(ParamId::CenterPct)),unsigned(params_.get(ParamId::DampingPct))};
   }
-  bool restore(const BenchRecord& r) { return params_.restore(r); }
+  bool restore(const BenchRecord& r) {
+    if (!params_.restore(r)) return false;
+    captured_here_ = 0;
+    return true;
+  }
+  // Volatile evidence for the first prototype write only. Do not infer this
+  // from a valid default Calibration, a dirty setting or a restored blob.
+  bool calibrated_here() const { return captured_here_ == 3; }
+  void defer_calibration_save() {
+    if (prototype_ && saving_ && !calibrated_here()) abort_calibration();
+  }
   void saved(std::uint32_t rev) {
     params_.saved(rev);
     if (saving_ && !params_.is_dirty()) abort_calibration();
@@ -264,6 +314,15 @@ public:
   std::optional<ParamId> param_for_selection(std::uint8_t page, std::uint8_t sel) const;
 
 private:
+  ImuWizard wizard_{};
+  bool prototype_{}, prototype_steering_{}, controls_locked_{}, blocked_step_{};
+  std::uint32_t pressed_{}, released_{}, observed_{};
+  void cancel_controls() {
+    wizard_.invalidate();
+    abort_calibration();
+    params_.cancel_edit();
+    ui_mode_=0;
+  }
   void auto_configure_pedal_map();
   void auto_configure_button_map();
   Calibration pending_{};
@@ -281,7 +340,7 @@ private:
   std::array<std::uint8_t,3> sample_pedals_{};
   unsigned stop_sequence_{}, ffb_state_{};
   bool waiting_stop_{}, stop_requested_{}, calibration_allowed_{};
-  std::uint8_t cal_step_{};
+  std::uint8_t cal_step_{}, captured_here_{};
   void abort_calibration() {
     waiting_stop_=stop_requested_=false;
     count_=cursor_=0;

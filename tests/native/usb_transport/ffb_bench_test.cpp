@@ -72,7 +72,7 @@ struct Fixture {
   IdfHost host{transport};
   std::uint32_t t;
   explicit Fixture(std::uint32_t initial=10
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
                    , int fail_at=-1
 #endif
                    ):t(initial) {
@@ -95,7 +95,7 @@ struct Fixture {
     }
 #endif
     assert_packet(0xf5); assert(!host.stop_sequence()); finish_out();
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
     const Payload init[]={{0x23},{0x43},{0x83},{0xf8,0x81,0x84,0x03},{0x0d}};
     for (int i=0;i<5;++i) {
       advance(1);
@@ -170,8 +170,14 @@ extern "C" bool rc_led_suspended() { return suspended; }
 #ifdef G29_FFB_SUPERVISED_V1
 #include "supervised_progress.hpp"
 #endif
+#ifdef RC_PROTOTYPE
+#include "../prototype/ffb_cases.hpp"
+#endif
 int main() {
-#ifdef G29_FFB_SUPERVISED_V4
+#ifdef RC_PROTOTYPE
+  prototype_ffb_tests();
+  return 0;
+#elif defined(G29_FFB_SUPERVISED_V4)
   const auto step=[](Fixture& f,int raw) {
     f.advance(10);
     f.report(raw);

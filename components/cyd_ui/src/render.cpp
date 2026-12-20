@@ -99,7 +99,24 @@ bool draw_special(Canvas& c, SnapshotView input) {
                     ((s.validity & kCarValid) && (s.car_fault & kStopBits));
   const bool failsafe = s.local_state == State::Failsafe ||
                         (car_valid && s.car_state == State::Failsafe);
-  const bool lost = wire::known_link_loss(s);
+  const bool lost = wire::known_link_loss(s) ||
+      (!car_valid && (s.local_state == State::Armed || s.local_state == State::ArmPending));
+  // Only the station can admit an IMU transaction. In the initial repairable
+  // failsafe, keep both red states and fault masks on the System page while
+  // allowing the operator to reach the calibration instructions.
+  const unsigned faults = s.local_fault | s.car_fault;
+  constexpr unsigned imu_faults = unsigned(Fault::ImuInvalid) | unsigned(Fault::ConfigInvalid);
+  const auto safe = [](State state) { return state == State::Disarmed || state == State::Failsafe; };
+  const bool repair = failsafe && !stop && !lost && car_valid && safe(s.local_state) &&
+      safe(s.car_state) && faults && !(faults & ~imu_faults) &&
+      s.operating_mode == OperatingMode::Normal && !(s.flags & (8u | 16u | 1024u | 4096u)) &&
+      (s.reason == Reason::None || s.reason == Reason::Config || s.reason == Reason::Imu ||
+       s.reason == Reason::NotCalibrated || s.reason == Reason::FfbLocked ||
+       ((s.subpage == 2 || s.subpage == 3) && (s.reason == Reason::Busy ||
+        s.reason == Reason::NotNeutral || s.reason == Reason::OutOfRange ||
+        s.reason == Reason::SaveFailed)));
+  if (repair && s.page == 5 && (s.subpage == 0 || s.subpage == 2 || s.subpage == 3 || s.subpage == 5) &&
+      s.ui_mode != unsigned(UiMode::Fault)) return false;
 
   if (stop || failsafe || lost || View{s, nullptr, input.is_demo, input.cyd_version}.mode() == UiMode::Fault) {
     header_alert(c, kRed, stop ? "STOP" : (failsafe ? "Defaut / FAILSAFE" : "Defaut"), input.is_demo);
@@ -113,7 +130,12 @@ bool draw_special(Canvas& c, SnapshotView input) {
           input.notice->notice == ImuNotice::SensorFault ? "Defaut capteur" : "Calibration obligatoire";
       c.text({10, 160, 300, 18}, label, kAmber);
     }
-    c.text({10, 184, 300, 9}, "Apres resolution : rearmement manuel", kMuted);
+    if (repair)
+      c.text({10, 184, 300, 9}, "Triangle puis gauche > Systeme > Calibration IMU", kAmber);
+    else if (s.page == 5 && s.subpage == 5)
+      c.text({10, 184, 300, 9}, "Calibration interrompue. Resultat inconnu.", kAmber);
+    else
+      c.text({10, 184, 300, 9}, "Apres resolution : rearmement manuel", kMuted);
     c.text({10, 202, 300, 9}, "Arret physique independant", kMuted);
     c.fill(kFooter, kPanel);
     c.text({8, 224, 210, 9}, "Etat securite prioritaire", kRed);
@@ -155,9 +177,12 @@ void draw_chrome(Canvas& c, const View& view) {
   const bool stopping=s.reason==Reason::Busy && !s.subpage;
   const bool confirmed=(s.flags & (1u<<11)) && (s.flags&1) &&
       s.reason!=Reason::FfbLocked && s.reason!=Reason::Usb && !stopping;
-  c.text({218,9,46,9},active?"FFB ON":s.reason==Reason::Usb?"ERR USB":
-         stopping?"STOP...":confirmed?"STOP OK":"FFB ?",
-         active || !confirmed ? kAmber : kMuted);
+  const bool vehicle = !view.is_demo && !(s.flags & (1u<<10)) && (car_valid || s.ffb_cap_permille);
+  const bool locked = s.flags & (1u<<11);
+  const auto ffb = vehicle ? (active ? "FFB ON" : locked ? "FFB OFF" : s.ffb_preference ? "FFB REQ" : "FFB ?") :
+      (active ? "FFB ON" : s.reason==Reason::Usb ? "ERR USB" :
+       stopping ? "STOP..." : confirmed ? "STOP OK" : "FFB ?");
+  c.text({218,9,46,9},ffb,active || (!vehicle && !confirmed) ? kAmber : kMuted);
 
   if (view.is_demo) {
     c.fill({266, 4, 48, 20}, kPanelAlt);
@@ -185,13 +210,26 @@ void draw_chrome(Canvas& c, const View& view) {
     case UiMode::Edit:
       c.text({8, 224, 304, 9}, "Edition  Enter: valider / Rond: annuler", kCyan);
       break;
-    case UiMode::View:
+    case UiMode::View: {
+      const bool driving = vehicle && view.page() == Page::Drive && !s.subpage;
       if (s.subpage != 0 || view.page() == Page::Unknown ||
-          s.local_state == State::Boot || s.local_state == State::ArmPending) {
+          s.local_state == State::Boot || (!driving && s.local_state == State::ArmPending)) {
         if (view.is_demo) c.text_right({220, 224, 92, 9}, "SIMULATION", kAmber);
         break;
       }
-      c.text({8, 224, 78, 9}, "< > Pages", kMuted);
+      if (driving) {
+        const bool available = s.ffb_cap_permille && car_valid;
+        const bool armable = (s.flags & (1u << 12)) && car_valid;
+        const bool armed = s.local_state == State::Armed;
+        c.text({8,224,86,9},armed ? "Share desarme" :
+               s.local_state == State::ArmPending ? "Attente" :
+               armable ? "Options 1s" :
+               s.reason == Reason::NotNeutral ? "Au neutre" : "ARM bloque",
+               armed || armable ? kCyan : kAmber);
+        c.text_right({170,224,142,9},active ? "Carre coupe le FFB" :
+                     !available || armed ? "FFB verrouille" : s.ffb_preference ?
+                     "FFB demande" : "R3 1s pour FFB", active ? kWhite : kMuted);
+      } else c.text({8, 224, 78, 9}, "< > Pages", kMuted);
       for (unsigned i = 0; i < kTitles.size(); ++i) {
         const auto page = static_cast<Page>(i + 1);
         const bool restricted = s.local_state == State::Armed &&
@@ -203,6 +241,7 @@ void draw_chrome(Canvas& c, const View& view) {
           c.fill(dot, view.page() == page ? kCyan : kMuted);
         }
       }
+      if (driving) break;
       if (view.is_demo) {
         c.text_right({182, 224, 130, 9}, "SIMULATION", kAmber);
       } else {
@@ -210,6 +249,7 @@ void draw_chrome(Canvas& c, const View& view) {
         else c.text_right({182, 224, 130, 9}, "Triangle: accueil", kMuted);
       }
       break;
+    }
     case UiMode::Subpage:
       c.text({8, 224, 220, 9}, "Rond: retour / Triangle: accueil", kMuted);
       if (view.is_demo) c.text_right({232, 224, 80, 9}, "SIMULATION", kAmber);

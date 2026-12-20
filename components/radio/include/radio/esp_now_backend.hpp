@@ -16,7 +16,14 @@ class EspNowBackend final : public Backend {
   bool encrypted_peer_ready() const override;
   bool fresh_nonce(std::uint64_t&) override;
   bool try_send(Bytes) override;
-  void poll(Session&, std::uint32_t now_ms);
+  // Use the returned time for observation and scheduling after poll(). A
+  // callback may have arrived after the caller first sampled esp_timer.
+  std::uint32_t poll(Session&, std::uint32_t now_ms);
+  bool tx_available() const {
+    return ready_.load(std::memory_order_acquire) &&
+      !in_flight_.load(std::memory_order_acquire) &&
+      !failed_.load(std::memory_order_acquire);
+  }
 #ifdef RC_ISOLATED_IMU_BENCH
   // Only present in the exclusive bench image; no Session consumes this queue.
   std::optional<Packet> bench_receive() { return ingress_.pop(); }

@@ -65,6 +65,10 @@ struct UsbRuntimeSnapshot {
   unsigned prepare_rejects{};
   const char* prepare_reason="none";
 #endif
+
+#ifdef RC_PROTOTYPE
+  unsigned proto_generation{};
+#endif
   unsigned stop_sequence{}, stop_epoch{}, boot_count{};
   unsigned ffb_state{}, ffb_completed{}, ffb_errors{};
   bool hid_batch_valid{};

@@ -301,8 +301,11 @@ void service_client_task(void*) {
 #ifdef RC_G29_WATCHDOG
     next.wd_trace=host.wd_trace;
 #endif
+#ifdef RC_PROTOTYPE
+    next.proto_generation=proto::generation.load();
+#endif
     next.stop_sequence=host.stop_sequence();
-#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
+#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4) || defined(RC_PROTOTYPE)
     next.stop_epoch=host.stop_epoch();
     next.boot_count=host.boot_count();
 #endif
@@ -373,6 +376,8 @@ void service_client_task(void*) {
     xSemaphoreGive(svc_mutex);
 #ifdef G29_FFB_SUPERVISED_V1
     ++rc::supervised::usb_cycles;
+#elif defined(RC_PROTOTYPE)
+    ++proto::usb_cycles;
 #endif
     vTaskDelay(1);
   }
@@ -448,6 +453,10 @@ bool UsbRuntimeService::request_get_report() {
   return !svc_get_req.exchange(true);
 }
 bool UsbRuntimeService::request_ffb_bench(int command, BenchSpring spring) {
+#ifdef RC_PROTOTYPE
+  if (command) return false;
+  proto::revoke();
+#endif
 #ifdef G29_FFB_DRIVE_V5
   if (command) return false;
   drive5::cancel();

@@ -120,6 +120,7 @@ void Session::receive_impl(Bytes bytes, std::uint32_t received, std::uint32_t no
   if(c && (c->flags & (kCommandStop|kCommandDisarm))) {
     const bool stop=(c->flags & kCommandStop)!=0;
     const bool prior_stop=stop_;
+    received_stop_|=stop;
     invalidate(); stop_=prior_stop || stop; if(!stop) disarm_=true;
     ++accepted_; return;
   }

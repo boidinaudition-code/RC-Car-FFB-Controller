@@ -11,18 +11,19 @@ namespace rc::cyd_app {
 
 inline constexpr std::uint32_t kSnapshotTimeoutMs = 500;
 inline constexpr std::uint32_t kDiagTimeoutMs = 500;
-inline constexpr std::uint32_t kCydFirmwareVersion = (1u << 24) | (5u << 16) | 0u;
+inline constexpr std::uint32_t kCydFirmwareVersion = (1u << 24) | (6u << 16) | 0u;
 
 class UartLink {
 public:
   explicit UartLink(std::uint64_t cyd_epoch);
 
   void feed_byte(std::uint8_t byte, std::uint32_t now_ms);
+  bool epoch_expired(std::uint32_t now_ms) const;
   bool should_send_hello(std::uint32_t now_ms);
   std::optional<std::size_t> encode_hello(contracts::MutableBytes out);
   std::optional<std::size_t> encode_ui_status(std::uint32_t render_counter,
                                               bool render_ok,
-                                              contracts::MutableBytes out) const;
+                                              contracts::MutableBytes out);
 
   bool has_fresh_snapshot(std::uint32_t now_ms) const;
   bool has_fresh_diag(std::uint32_t now_ms) const;
@@ -40,6 +41,8 @@ private:
   std::uint32_t last_snapshot_ms_{};
   std::uint32_t last_diag_ms_{};
   std::uint32_t last_hello_ms_{};
+  std::uint32_t first_hello_ms_{};
+  std::uint32_t rx_seq_{}, status_seq_{};
   bool hello_sent_{};
   bool seen_snapshot_{};
   bool seen_diag_{};

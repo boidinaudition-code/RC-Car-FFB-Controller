@@ -54,9 +54,19 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
       h.wd_=Wd::Idle;
     }
 #endif
+#ifdef RC_PROTOTYPE
+    proto::revoke();
+    h.prototype_live_=false;
+#endif
     h.device_gone_=true;
     h.transport_.disconnect(); h.closing_=true; h.reading_=false;
+#ifdef RC_PROTOTYPE
+    // The station separately latches USB loss. A fresh epoch still needs a
+    // complete stop sequence. Never carry the old lease across enumeration.
+    if (h.ffb_state_!=0) h.ffb_stop(false);
+#else
     if (h.ffb_state_!=0) h.ffb_stop(true);
+#endif
     h.ffb_stop_pending_=false; // aucun OUT possible après retrait physique
     h.ffb_recover_=false;
     // Si on attendait la réénumération C24F, ne pas annuler ; pending_address_ sera re-rempli.
@@ -68,6 +78,10 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
 }
 
 void IdfHost::fail(Error e) {
+#ifdef RC_PROTOTYPE
+  proto::revoke();
+  prototype_live_=false;
+#endif
   transport_.fail(e); closing_=true; reading_=false;
   if (ffb_state_!=0) ffb_stop(true); // tenter STOP avant drainage si le device existe encore
   if (switch_state_==ModeSwitchState::Cmd1Pending ||
@@ -245,7 +259,16 @@ void IdfHost::ffb_buttons(const std::uint8_t* p) {
   }
 #endif
   // Observe each report before EP0 masking or coalescing of input events.
+#ifdef RC_PROTOTYPE
+  const bool held=proto::stop_button(p);
+  if (held && !ffb_button_held_) {
+    proto::revoke();
+    if (prototype_live_) ffb_stop(false);
+  }
+  ffb_button_held_=held;
+#else
   ffb_button_held_=p[0]!=8 || p[1]!=0 || p[2]!=0 || p[3]!=0;
+#endif
 #ifdef RC_G29_WATCHDOG
   if (ffb_button_held_ && wd_!=Wd::Idle) ffb_stop(true);
 #endif
@@ -265,12 +288,12 @@ bool IdfHost::ffb_motion_safe() const {
       r.bytes[6]>=250 && r.bytes[7]>=250 && r.bytes[8]>=250;
 #endif
 }
-#ifdef G29_FFB_SUPERVISED_V1
+#if defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
 static constexpr unsigned kOutDeadline=30;
 #else
 static constexpr unsigned kOutDeadline=100;
 #endif
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
 // Native C24F only. Never play a constant, even at neutral, at power-up.
 // Preserve the original F0 STOP/F5 pair for emergency and post-test stops.
 static constexpr std::uint8_t kRampInit[][7] = {
@@ -655,6 +678,13 @@ void IdfHost::tick4() {
 #endif
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 #ifndef RC_FFB_FAKE_MOTOR
+#ifdef RC_PROTOTYPE
+  if (!stop_sequence) {
+    if (!prototype_live_ || payload!=prototype_packet_.data() || !prototype_ok() ||
+        prototype_packet_!=proto::packet(prototype_lease_,proto::raw(transport_.latest().bytes.data()),
+                                         ffb_state_==3)) return false;
+  } else
+#endif
 #ifdef G29_FFB_SUPERVISED_V3
   if (!stop_sequence) {
     if ((payload!=leds[0] && payload!=leds[1]) || !boot_epoch_ ||
@@ -736,7 +766,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   } else
 #endif
   {
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
   if (!stop_sequence || !ffb_stop_pending_ || ffb_stage_>=kRampInitCount ||
       (ffb_stage_>=2 && (stop_sequence_ || !session_stop_started_ || closing_ ||
                          ffb_state_!=1)) ||
@@ -763,6 +793,10 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   return true;
 }
 void IdfHost::ffb_stop(bool fault) {
+#ifdef RC_PROTOTYPE
+  proto::revoke();
+  prototype_live_=false;
+#endif
 #ifdef G29_FFB_DRIVE_V5
   drive5::cancel();
 #endif
@@ -828,6 +862,10 @@ bool IdfHost::ffb_out_recover() {
 }
 
 bool IdfHost::ffb_request(int command, BenchSpring spring) {
+#ifdef RC_PROTOTYPE
+  if (command) return false;
+  proto::revoke();
+#endif
 #ifdef G29_FFB_DRIVE_V5
   if (command) return false;
 #endif
@@ -1057,6 +1095,50 @@ void IdfHost::wd_tick() {
   if (!ffb_submit(report)) ffb_fault();
 }
 #endif
+#ifdef RC_PROTOTYPE
+bool IdfHost::prototype_ok() const {
+  const auto& r=transport_.latest();
+  return prototype_lease_.current(transfer_epoch_) && prototype_lease_.valid(now_) &&
+      transfer_epoch_==boot_epoch_ && transfer_epoch_==transport_.epoch() && stop_sequence_ &&
+      !ffb_errors_ && (ffb_state_==0 || ffb_state_==3) && !ffb_stop_pending_ &&
+      interface_.endpoint==0x81 && interface_.packet_bytes==16 && ffb_healthy() &&
+      now_-r.local_ms<proto::lease_ms && !ffb_button_held_ && !proto::stop_button(r.bytes.data());
+}
+
+void IdfHost::prototype_tick() {
+  if (!proto::qualified) return;
+  auto next=prototype_lease_;
+  proto::mailbox.read(next);
+  // The station can publish on the other core during handle_events(). Defer
+  // such an update to the next service tick, never use a future timestamp.
+  if (next.sent_ms-now_>10 || next.sent_ms==now_) prototype_lease_=next;
+  if (!prototype_lease_.current(transfer_epoch_)) {
+    if (prototype_live_) ffb_stop(false);
+    return;
+  }
+  if (!prototype_ok()) {
+    ffb_stop(!ffb_button_held_ && prototype_lease_.current(transfer_epoch_));
+    return;
+  }
+  prototype_live_=true;
+  if (ffb_pending_) return;
+  const bool refresh=ffb_state_==3;
+  const auto packet=proto::packet(prototype_lease_,proto::raw(transport_.latest().bytes.data()),refresh);
+  // Drop the slot immediately on centre crossing. Rate-limit only refreshes
+  // and increases. A numerical zero does not authorize another ARM.
+  if (!refresh && packet[0]==0x13) return;
+  if (refresh && packet[6]>=prototype_packet_[6] && now_-ffb_last_update_<20) return;
+  prototype_packet_=packet;
+  if (!ffb_submit(prototype_packet_.data())) {
+    if (prototype_lease_.current(transfer_epoch_)) ffb_fault();
+    else ffb_stop(false);
+    return;
+  }
+  ffb_state_=3;
+  ffb_last_update_=now_;
+}
+#endif
+
 void IdfHost::ffb_tick() {
 #ifdef RC_FFB_PREFLIGHT
   // Stopping does not require fresh axes or a lossless HID history.
@@ -1083,6 +1165,9 @@ void IdfHost::ffb_tick() {
       (boot_epoch_ && now_-native_start>=1000 && !ffb_healthy()))) ffb_stop(false);
   tick4();
 #endif
+#ifdef RC_PROTOTYPE
+  if (!ffb_stop_pending_ && ffb_state_!=4) prototype_tick();
+#else
   if (ffb_state_==3 && (!ffb_motion_safe() ||
 #ifdef G29_FFB_DRIVE_V5_3
       now_-ffb_started_>=center53::sessionMs || !drive5::held(pulse.epoch,pulse.settings.first,now_))) {
@@ -1096,6 +1181,7 @@ void IdfHost::ffb_tick() {
   }
   if (ffb_state_==2 && (!ffb_healthy() || std::uint32_t(now_-ffb_ready_ms_)>=10000)) ffb_state_=0;
   if (ffb_prepare_pending_ && !ffb_motion_safe()) ffb_prepare_pending_=false;
+#endif
 
   if (ffb_stop_pending_) {
     if (!ffb_target()) { ffb_stop_pending_=false; return; }
@@ -1110,7 +1196,7 @@ void IdfHost::ffb_tick() {
     }
     if (ffb_pending_) return;
     if (ffb_stop_failures_>=3) { ffb_stop_pending_=false; return; }
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
     if (ffb_stage_>=kRampInitCount || !ffb_submit(kRampInit[stop_index()],true)) {
 #else
     const std::uint8_t stop[]{0x13,0,0,0,0,0,0};
@@ -1121,6 +1207,7 @@ void IdfHost::ffb_tick() {
     }
     return;
   }
+#ifndef RC_PROTOTYPE
   // Aucun FIFO de forces : recalculer la dernière position au moment d'envoyer.
   if (ffb_state_!=3 || !ffb_center_polarity_ || ffb_pending_ ||
       std::uint32_t(now_-ffb_last_update_)<20) return;
@@ -1146,9 +1233,16 @@ void IdfHost::ffb_tick() {
   if (!ffb_submit(level?force:zero)) { ffb_fault(); return; }
   ffb_level_=level;
 #endif
+#endif
 }
 
 void IdfHost::open(std::uint8_t address) {
+#ifdef RC_PROTOTYPE
+  proto::revoke();
+  prototype_live_=false;
+  prototype_lease_={};
+  ffb_button_held_=false;
+#endif
 #ifdef G29_FFB_DRIVE_V5
   drive5::cancel(); drive5::checked_epoch=0;
 #ifdef G29_FFB_DRIVE_V5_1
@@ -1287,6 +1381,15 @@ void IdfHost::completed(usb_transfer_t* t) {
       return;
     }
     ++h.ffb_completed_;
+#ifdef RC_PROTOTYPE
+    if (!h.ffb_tx_stop_) {
+      if (h.transfer_epoch_!=h.transport_.epoch() ||
+          std::memcmp(t->data_buffer,h.prototype_packet_.data(),7)!=0) h.ffb_fault();
+      else if (h.prototype_live_ && !h.ffb_stop_pending_ && h.prototype_packet_[0]==0x13)
+        h.ffb_state_=0;
+      return;
+    }
+#endif
 #ifdef G29_FFB_SUPERVISED_V4
     if (!h.ffb_tx_stop_) {
 #ifdef G29_FFB_DRIVE_V5
@@ -1399,7 +1502,7 @@ void IdfHost::completed(usb_transfer_t* t) {
     }
 #endif
     if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
       const bool boot=!h.stop_sequence_ && !h.boot_epoch_ && h.session_stop_started_ &&
           h.ffb_state_==1 && !h.closing_
 #ifdef G29_RAMP24_V2
@@ -1444,9 +1547,9 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
           }
 #endif
-#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1)
+#if defined(G29_RAMP24_V2) || defined(G29_FFB_SUPERVISED_V1) || defined(RC_PROTOTYPE)
           // An early user STOP before automatic initialization cannot grant readiness.
-#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
+#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4) || defined(RC_PROTOTYPE)
           if (boot) {
             if (!h.transport_.connected() || h.transfer_epoch_!=h.transport_.epoch()) {
               h.ffb_fault();
@@ -1497,6 +1600,13 @@ void IdfHost::completed(usb_transfer_t* t) {
           ++h.get_superseded_;
         } else {
           h.ffb_buttons(p);
+#ifdef RC_PROTOTYPE
+          // The interrupt generation check above prevents EP0 overwriting newer
+          // levels. A stationary wheel may need EP0 even for its first report.
+          if (h.transport_.input(h.transfer_epoch_,p,12,h.now_)==Error::None)
+            ++h.get_accepted_;
+          else { ++h.get_invalid_; h.get_report_result_=3; }
+#else
           // EP0 level snapshot: preserve interrupt button levels to avoid false edges.
           std::uint8_t sample[12];
           std::memcpy(sample,p,12);
@@ -1507,6 +1617,7 @@ void IdfHost::completed(usb_transfer_t* t) {
               ++h.get_accepted_;
             else { ++h.get_invalid_; h.get_report_result_=3; }
           } else { ++h.get_invalid_; h.get_report_result_=3; }
+#endif
         }
       }
     }
@@ -1620,6 +1731,9 @@ void IdfHost::step(std::uint32_t now) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
   }
+#ifdef RC_PROTOTYPE
+  const bool poll=!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=10;
+#else
 #ifdef G29_RAMP24_V2
   auto& capture=wd_trace.capture;
   const bool fast=wd_trace.cycles && wd_trace.epoch==transfer_epoch_ &&
@@ -1633,14 +1747,18 @@ void IdfHost::step(std::uint32_t now) {
 #endif
       std::uint32_t(now-transport_.latest().local_ms)>=kPollMs &&
       (!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=kPollMs);
+#endif
   if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&
+#ifndef RC_PROTOTYPE
       (transport_.latest().valid
 #ifdef G29_FFB_SUPERVISED_V4
        || native_live
 #endif
-      ) && poll) {
+      ) &&
+#endif
+      poll) {
     request_get_report();
   }
   if (reading_ && !closing_ && !input_pending_) {

@@ -63,8 +63,13 @@ Error Lsm6dsox::read_pair(const RawSample& timing, RawSample& out) {
   if(status[1]&0x68) {++overruns_; return fail(Error::Fifo);}
   const unsigned count=status[0]+256u*(status[1]&3u);
   if(count<2) return Error::Stale; // no sample; caller's monotone timeout still runs
-  std::array<std::array<std::uint8_t,7>,2> words{};
+  Pair words{};
   for(auto& word:words) {e=bus_.read(0x78,word.data(),word.size(),1);if(e!=Error::None) return fail(e);}
+  return decode_pair(words,timing,out);
+}
+Error Lsm6dsox::decode_pair(const Pair& words, const RawSample& timing, RawSample& out) {
+  out={}; if(!configured_) return Error::Configuration;
+  auto fail=[this](Error e){configured_=false;counter_seen_=false;return e;};
   const auto tag0=words[0][0]>>3, tag1=words[1][0]>>3;
   const auto ctr0=(words[0][0]>>1)&3, ctr1=(words[1][0]>>1)&3;
   if(!((tag0==1&&tag1==2)||(tag0==2&&tag1==1))||ctr0!=ctr1||
@@ -79,7 +84,7 @@ Error Lsm6dsox::read_pair(const RawSample& timing, RawSample& out) {
     if((word[0]>>3)==1) sample.gyro[i]=raw*0.070*kPi/180;
     else sample.accel[i]=raw*0.000488*kGravity;
   }
-  e=sample_error(sample); if(e!=Error::None) return fail(e);
+  const auto e=sample_error(sample); if(e!=Error::None) return fail(e);
   if(counter_seen_&&(sample.sequence!=static_cast<std::uint32_t>(last_sequence_+1u)||
      sample.acquired_us<=last_acquired_us_||sample.acquired_us-last_acquired_us_<3000||
      sample.acquired_us-last_acquired_us_>=15000)) return fail(Error::Gap);

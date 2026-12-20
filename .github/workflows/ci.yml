@@ -12,6 +12,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - firmware: station-prototype
+            project: station-s3
+            target: esp32s3
+          - firmware: car-prototype
+            project: car
+            target: esp32s3
+          - firmware: station-prototype-passive
+            project: station-s3
+            target: esp32s3
+          - firmware: car-prototype-passive
+            project: car
+            target: esp32s3
           - firmware: g29-wdt-s3
             target: esp32s3
           - firmware: station-drive-v5-3
@@ -78,6 +90,19 @@ jobs:
           . /opt/esp/idf/export.sh
           out="$GITHUB_WORKSPACE/build/${{ matrix.firmware }}"
           args=()
+          case "${{ matrix.firmware }}" in
+            station-prototype|car-prototype)
+              # Ephemeral test fixture. No binary or local key material is uploaded.
+              pair="$(mktemp -d)"
+              python tools/rc_pair.py --station-mac 02:00:00:01:02:03 --car-mac 02:00:00:01:02:04 --channel 6 --out "$pair" --bench-isolated
+              args+=(-D RC_PROTOTYPE=ON -D RC_PAIRING_DIR="$pair")
+              if [[ "${{ matrix.firmware }}" == station-prototype ]]; then
+                args+=(-D RC_CONTROLS_QUALIFIED=ON -D RC_FFB_QUALIFIED=ON)
+              else
+                python tools/rc_car_config.py --dir "$pair" --board ci --mounting ci --servo ci --esc ci --imu ci --qualification ci --axes +X+Y+Z --address 0x6a --servo-us 1700 1500 1300 --esc-us 1500 1800 --cap-pct 5 --revision 1 --qualify-pwm-50hz
+              fi ;;
+            *-prototype-passive) args+=(-D RC_PROTOTYPE=ON) ;;
+          esac
           if [[ "${{ matrix.firmware }}" == "station-drive-v5-3" ]]; then args+=(-D G29_FFB_DRIVE_V5_3=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-drive-v5-2" ]]; then args+=(-D G29_FFB_DRIVE_V5_2=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
           if [[ "${{ matrix.firmware }}" == "station-drive-v5-1" ]]; then args+=(-D G29_FFB_DRIVE_V5_1=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi

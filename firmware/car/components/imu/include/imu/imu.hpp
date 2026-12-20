@@ -46,6 +46,9 @@ class Lsm6dsox {
   // One bounded FIFO pair. Acquisition timestamp/sequence must come from a
   // qualified FIFO/clock backend, NEVER the time of this I2C read or nominal ODR.
   Error read_pair(const RawSample& timing, RawSample& out);
+  // Timestamped FIFO also uses this decoder after separating the time word.
+  using Pair = std::array<std::array<std::uint8_t,7>,2>;
+  Error decode_pair(const Pair& words, const RawSample& timing, RawSample& out);
   std::uint32_t overruns() const { return overruns_; }
   std::optional<std::uint8_t> identity() const { return identity_; }
   bool configured() const { return configured_; }

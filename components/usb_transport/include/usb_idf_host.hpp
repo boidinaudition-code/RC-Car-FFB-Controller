@@ -3,6 +3,9 @@
 #include "pulse4.hpp"
 #endif
 #include "usb_transport.hpp"
+#ifdef RC_PROTOTYPE
+#include "prototype_ffb.hpp"
+#endif
 #include "usb/usb_host.h"
 
 namespace rc::usb {
@@ -107,6 +110,13 @@ class IdfHost {
   bool ffb_out_recover();
   bool ffb_healthy() const;
   void ffb_tick();
+#ifdef RC_PROTOTYPE
+  void prototype_tick();
+  bool prototype_ok() const;
+  bool prototype_live_{};
+  proto::Lease prototype_lease_{};
+  proto::Packet prototype_packet_{};
+#endif
   // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.
 #ifdef RC_G29_WATCHDOG
   enum class Wd { Idle, Fixed, Arm, Refresh, Observe, Disable, Restore

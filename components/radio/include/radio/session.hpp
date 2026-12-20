@@ -47,6 +47,8 @@ class Session {
   }
   std::optional<Command> take_command() { auto c=command_; command_.reset(); return c; }
   bool take_stop() { const auto v=stop_; stop_=false; return v; }
+  // Distinguish an explicit peer STOP from the local loss-of-session latch.
+  bool take_received_stop() { const auto v=received_stop_; received_stop_=false; return v; }
   bool take_disarm() { const auto v=disarm_; disarm_=false; return v; }
   RadioLog status(std::uint32_t now_ms) const;
   bool start_capture(std::uint8_t seconds, std::uint32_t now_ms) {
@@ -76,7 +78,7 @@ class Session {
   void accept_ack(const RadioHeader&, const Tx&, std::uint32_t now_ms);
   void reject(Reject r) { ++rejected_; last_reject_=r; }
   std::array<Tx,64> history_{}; std::size_t history_next_{};
-  bool ack_seen_{}, stop_{}, disarm_{};
+  bool ack_seen_{}, stop_{}, disarm_{}, received_stop_{};
   std::uint32_t ack_seq_{}, accepted_{}, rejected_{}, session_id_{};
   std::optional<std::uint32_t> rtt_{};
   Reject last_reject_{Reject::None}; std::optional<Command> command_{};
