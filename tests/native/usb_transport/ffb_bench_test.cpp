@@ -160,11 +160,69 @@ extern "C" bool rc_led_suspended() { return suspended; }
 #endif
 int main() {
 #ifdef G29_FFB_SUPERVISED_V4
+  const auto step=[](Fixture& f,int raw) {
+    f.advance(10);
+    f.report(raw);
+    if (ctrl) finish_control();
+  };
+  const auto qualify=[&](Fixture& f) {
+    const auto epoch=f.transport.epoch();
+    assert(f.host.request4(0,epoch,31122));
+    for (int j=0;j<4;++j) step(f,30122);
+    assert(f.host.pulse.phase==Pulse4::Right);
+    for (int j=0;j<4;++j) step(f,32122);
+    assert(f.host.pulse.phase==Pulse4::Center);
+    for (int j=0;j<52;++j) step(f,31122);
+    assert(f.host.pulse.phase==Pulse4::Ready && f.host.pulse.proof(f.t));
+    assert(packets.size()==7);
+  };
+  for (int scenario=0;scenario<8;++scenario) {
+    Fixture f;
+    const auto epoch=f.transport.epoch();
+    if (scenario<5) {
+      assert(f.host.request4(0,epoch,31122));
+      for (int j=0;j<70;++j) {
+        if (scenario==0) step(f,31122);
+        if (scenario==1) step(f,j<5?30122:31122);
+        if (scenario==2) step(f,j<5?30122:32122);
+        if (scenario==3) step(f,j<5?30122:j<10?32122:(j%2?31022:31222));
+        if (scenario==4) step(f,32122);
+      }
+    } else {
+      qualify(f);
+      if (scenario==5) step(f,31422);
+      if (scenario==6) for (int j=0;j<601;++j) step(f,31122);
+      if (scenario==7) f.advance(30);
+    }
+    assert(!f.host.request4(1,epoch,31122) && !f.host.pulse.played);
+    for (const auto& packet:packets) assert(packet[0]!=0x11);
+  }
+  {
+    Pulse4 p;
+    p.phase=Pulse4::Ready; p.verified=true; p.prepared=UINT32_MAX-2999;
+    assert(p.proof(2999) && !p.proof(3000));
+    assert(p.remaining(2699)==1 && !p.remaining(2700));
+    Pulse4 q;
+    q.phase=Pulse4::Center; q.center=q.anchor=32744;
+    q.stable_count=30; q.last_check=500;
+    assert(q.check_sample(500,33000) && !q.stable_count);
+    q.phase=Pulse4::Left; q.hits=2;
+    assert(q.check_sample(500,32744) && !q.hits);
+  }
+  {
+    Fixture f;
+    assert(f.host.request4(0,f.transport.epoch(),32744)==false);
+    f.report(32744);
+    assert(f.host.request4(0,f.transport.epoch(),32744));
+    for (int j=0;j<90;++j) step(f,32744);
+    assert(!f.host.request4(-1,f.transport.epoch(),32744));
+    assert(!f.host.pulse.verified && packets.size()==7);
+  }
   // After PLAY, every abort must preempt the timer and cannot replay.
   for (int reason=0;reason<5;++reason) {
     Fixture f;
     const unsigned epoch=f.transport.epoch();
-    assert(f.host.request4(0,epoch,31122) && f.host.request4(-1,epoch,31122));
+    qualify(f); assert(f.host.request4(-1,epoch,31122));
     for (unsigned j=1;j<=10;++j) { f.advance(10); if (ctrl) finish_control(); }
     assert_packet(0x11,-1);
     finish_out();
@@ -188,7 +246,7 @@ int main() {
     const auto epoch=f.transport.epoch();
     assert(!f.host.request4(sign,epoch,31122));
     assert(!f.host.request4(0,epoch+1,31122));
-    assert(f.host.request4(0,epoch,31122));
+    qualify(f);
     assert(f.host.request4(sign,epoch,31122));
     for (unsigned j=1;j<=38;++j) {
       f.advance(10);
@@ -206,7 +264,7 @@ int main() {
   for (int mode=0;mode<7;++mode) {
     Fixture f;
     const auto epoch=f.transport.epoch();
-    assert(f.host.request4(0,epoch,31122));
+    qualify(f);
     if (mode==0) { f.advance(10000); assert(!f.host.request4(1,epoch,31122)); continue; }
     assert(f.host.request4(1,epoch,31122));
     if (mode==1) f.advance(30);
