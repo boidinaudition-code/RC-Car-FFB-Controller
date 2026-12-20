@@ -215,7 +215,7 @@ static bool eligible(const UsbRuntimeSnapshot& u,unsigned now) {
       !u.hid_dropped && !u.ffb_errors && !stalled && !stop_needed && feeds.load()>0 && available;
 }
 bool permit4(const UsbRuntimeSnapshot& u,unsigned now,int sign) {
-  if (attempted || latched() || !eligible(u,now) ||
+  if (attempted || latched() || !eligible(u,now) || (sign && !u.pulse.remaining(now)) ||
       u.pulse.phase!=(sign?usb::Pulse4::Ready:usb::Pulse4::Idle)) return false;
   if (sign) {
     attempted=true;
@@ -242,12 +242,15 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
     return fault==Clear?R"({"ack":true,"output_enabled":false})":R"({"ack":false,"output_enabled":false})";
   }
   static constexpr const char* labels[]={"none","reset","usb","storage","deadline","trial"};
-  char msg[768];
+  char msg[1024];
 #ifdef G29_FFB_SUPERVISED_V4
   const auto& p=u.pulse;
-  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4","phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_1","center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+    p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
+    unsigned(p.remaining(now) && u.usb_epoch==p.epoch && ok && !latched()),
+    p.remaining(now),
     p.name(),labels[stalled?Deadline:fault],unsigned(ok),
-    (p.phase==usb::Pulse4::Ready || p.phase==usb::Pulse4::Before || (p.played && !p.stop_ack))?"false":"true",
+    ((p.remaining(now) && ok && !latched()) || p.phase==usb::Pulse4::Before || (p.played && !p.stop_ack))?"false":"true",
     p.played && !p.stop_ack?"true":"false",unsigned(u.usb_epoch),u.stop_epoch,
     unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence)),
     unsigned(native(u) && confirmed(u.usb_epoch,u.stop_epoch,u.stop_sequence) &&
