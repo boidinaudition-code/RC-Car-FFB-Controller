@@ -146,6 +146,23 @@ void console_task(void* arg) {
             ffb_cmd=(neg?-1:1)*(*p-'0');
         }
 #ifdef RC_G29_WATCHDOG
+#ifdef G29_RAMP24_V2
+        if (std::strcmp(line.data(),"ramp_trace")==0) {
+          const auto usb=ctx->usb.snapshot();
+          const auto& w=usb.wd_trace;
+          const auto& cap=w.capture;
+          reply="{\"origin_raw\":"+std::to_string(w.origin)+",\"ms_raw\":[";
+          bool first=true;
+          for (unsigned i=0;i<cap.points.size();++i) {
+            if (!first) reply+=",";
+            first=false;
+            if (!cap.sent || !(cap.valid&(1ULL<<i))) { reply+="null"; continue; }
+            const auto& p=cap.points[i];
+            reply+="["+std::to_string(i<10?-int(p.ms):int(p.ms))+","+std::to_string(p.raw)+"]";
+          }
+          reply+="]}";
+        } else
+#endif
 #ifdef G29_RAMP_QUAL
         if (std::strcmp(line.data(),"ramp_status")==0 || std::strcmp(line.data(),"ffb_status")==0) {
 #else
@@ -153,7 +170,15 @@ void console_task(void* arg) {
 #endif
           const auto usb=ctx->usb.snapshot();
           const auto& w=usb.wd_trace;
-#ifdef G29_RAMP24
+#ifdef G29_RAMP24_V2
+          const auto& cap=w.capture;
+          const unsigned gap=cap.sent?std::max(cap.gap,120u-unsigned(cap.last-cap.start)):0;
+          char msg[512];
+          std::snprintf(msg,sizeof(msg),R"({"profile":"G29_RAMP24_V2","result":"%s","fixed_ack":%u,"ramp_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"cleanup_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"min_delta_raw":%d,"max_delta_raw":%d,"state":%u,"stops":%u,"errors":%u})",
+              w.result,unsigned(w.fixed_ack),unsigned(w.ramp_ack),w.elapsed,w.stop_ms,
+              unsigned(w.cleanup_ack),cap.before,cap.during,cap.after,gap,cap.low,cap.high,
+              unsigned(usb.ffb_state),unsigned(usb.stop_sequence),unsigned(usb.ffb_errors));
+#elif defined(G29_RAMP24)
           char msg[384];
           std::snprintf(msg,sizeof(msg),R"({"profile":"G29_RAMP24","result":"%s","fixed_ack":%u,"ramp_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"cleanup_ack":%u,"samples":%u,"peak_delta_raw":%d,"state":%u,"stops":%u,"errors":%u})",
               w.result,unsigned(w.fixed_ack),unsigned(w.ramp_ack),w.elapsed,w.stop_ms,
@@ -307,7 +332,13 @@ extern "C" void app_main() {
     ctx.storage_ok=false;
     ESP_LOGE(kTag,"Station storage unavailable");
   }
-  xTaskCreate(console_task, "station_console", 6144, &ctx, 4, nullptr);
+  xTaskCreate(console_task, "station_console",
+#ifdef G29_RAMP24_V2
+              10240,
+#else
+              6144,
+#endif
+               &ctx, 4, nullptr);
 
   Codec codec;
   UartReceiver rx;
