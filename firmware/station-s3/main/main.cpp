@@ -153,7 +153,13 @@ void console_task(void* arg) {
 #endif
           const auto usb=ctx->usb.snapshot();
           const auto& w=usb.wd_trace;
-#ifdef G29_RAMP_QUAL
+#ifdef G29_RAMP24
+          char msg[384];
+          std::snprintf(msg,sizeof(msg),R"({"profile":"G29_RAMP24","result":"%s","fixed_ack":%u,"ramp_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"cleanup_ack":%u,"samples":%u,"peak_delta_raw":%d,"state":%u,"stops":%u,"errors":%u})",
+              w.result,unsigned(w.fixed_ack),unsigned(w.ramp_ack),w.elapsed,w.stop_ms,
+              unsigned(w.cleanup_ack),w.samples,w.peak,unsigned(usb.ffb_state),
+              unsigned(usb.stop_sequence),unsigned(usb.ffb_errors));
+#elif defined(G29_RAMP_QUAL)
           char msg[320];
           std::snprintf(msg,sizeof(msg),R"({"profile":"G29_RAMP_QUAL","result":"%s","fixed_ack":%u,"ramp_ack":%u,"elapsed_ms":%u,"stop_ack":%u,"cleanup_ack":%u,"state":%u,"stops":%u,"errors":%u})",
               w.result,unsigned(w.fixed_ack),unsigned(w.ramp_ack),w.elapsed,unsigned(w.stop_ack),
@@ -179,7 +185,14 @@ void console_task(void* arg) {
 #ifdef G29_RAMP_QUAL
         } else if (ramp_command(line.data())!=kFfbBenchNoRequest) {
           const auto usb=ctx->usb.snapshot();
+#ifdef G29_RAMP24
+          const bool prepare=ramp_command(line.data())==kRampCheck;
+          const bool ok=usb.stop_sequence && !usb.ffb_errors &&
+              (prepare ? (!usb.wd_trace.cycles && !usb.ffb_state) :
+                         (usb.wd_trace.ready && usb.ffb_state==1)) &&
+#else
           const bool ok=!usb.wd_trace.cycles && usb.stop_sequence && !usb.ffb_state &&
+#endif
               !ctx->writing && !ctx->app.waiting_stop() && ctx->app.ui_mode()==0 &&
               ctx->usb.request_ffb_bench(ramp_command(line.data()));
 #elif defined(RC_G29_LED_SILENCE)
