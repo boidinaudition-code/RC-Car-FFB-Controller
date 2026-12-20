@@ -11,18 +11,32 @@ struct Pulse4 {
   unsigned check_start{}, last_check{}, stable_start{}, hits{}, stable_count{};
   int raw{}, anchor{};
   bool verified{};
+  static constexpr unsigned step_ms=5000;
+  const char* cause=nullptr;
+  const char* reason() const {
+    return cause?cause:(phase==Abort?"stop_or_interlock":"none");
+  }
+  unsigned step_remaining(unsigned now) const {
+    return checking() && now-check_start<step_ms ? step_ms-(now-check_start) : 0;
+  }
+  bool timely(unsigned now) {
+    if (now-last_check>=60) cause="hid_gap";
+    else if (!step_remaining(now)) cause="step_timeout";
+    else return true;
+    return false;
+  }
   bool checking() const { return phase>=Left && phase<=Center; }
   bool proof(unsigned now) const {
     return verified && (phase==Ready || phase==Before) && now-prepared<6000;
   }
   unsigned remaining(unsigned now) const {
     const unsigned age=now-prepared;
-    return phase==Ready && proof(now) && age<5700 ? 5700-age : 0;
+    return phase==Ready && proof(now) && age<5000 ? 5000-age : 0;
   }
   bool check_sample(unsigned now,int value) {
     const unsigned dt=now-last_check;
-    if (dt>=60 || now-check_start>=20000 || value-center>2500 || value-center< -2500)
-      return false;
+    if (!timely(now)) return false;
+    if (value-center>2500 || value-center< -2500) { cause="travel_limit"; return false; }
     // Multiple reports can be delivered in one USB service tick.
     // Count at most once, but never ignore evidence against stability.
     if (!dt) {
@@ -38,7 +52,7 @@ struct Pulse4 {
     if (phase==Left || phase==Right) {
       const bool reached=phase==Left ? d<=-900 : d>=900;
       hits=reached ? hits+1 : 0;
-      if (hits>=3) { phase=phase==Left?Right:Center; hits=0; }
+      if (hits>=3) { phase=phase==Left?Right:Center; hits=0; check_start=now; }
     } else if (phase==Center) {
       if (d< -200 || d>200) stable_count=0;
       else {
