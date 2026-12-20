@@ -257,8 +257,8 @@ std::string console(const UsbRuntimeSnapshot& u,std::uint32_t now,bool ack) {
   char msg[1024];
 #ifdef G29_FFB_SUPERVISED_V4
   const auto& p=u.pulse;
-  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_2","effect":"%s","config_ack":%u,"trial_id":%u,"series":%u,"level":%u,"requested_ms":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
-    p.settings.spring?"center":"constant",unsigned(p.config_ack),p.seq,p.series,p.settings.level,p.settings.ms,p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
+  std::snprintf(msg,sizeof(msg),R"({"profile":"G29_FFB_SUPERVISED_V4_3","method":"%s","effect":"%s","config_ack":%u,"trial_id":%u,"series":%u,"level":%u,"requested_ms":%u,"center_raw":%d,"steer_raw":%d,"sensor_ok":%u,"remaining_ms":%u,"phase":"%s","fault":"%s","healthy":%u,"locked":%s,"output_enabled":%s,"epoch":%u,"stop_epoch":%u,"boot_stop_ok":%u,"stop_ok":%u,"sign":%d,"play_ack":%u,"stop_request_ms":%u,"stop_ack_ms":%u,"stop_ack":%u,"pre":%u,"samples":%u,"post":%u,"max_gap_ms":%u,"origin_raw":%d,"min_delta_raw":%d,"max_delta_raw":%d,"usb_cycles":%u,"station_cycles":%u,"model_cycles":%u,"feeds":%u,"stops":%u,"errors":%u,"state":%u,"twdt_ms":200,"iwdt_ms":300,"rtc_ms":500})",
+    p.settings.method(),p.settings.spring?"center":"constant",unsigned(p.config_ack),p.seq,p.series,p.settings.level,p.settings.ms,p.center,u.last_report_bytes.size()==12?u.last_report_bytes[4]+256*u.last_report_bytes[5]:-1,
     unsigned(p.remaining(now) && u.usb_epoch==p.epoch && ok && !latched()),
     p.remaining(now),
     p.name(),labels[stalled?Deadline:fault],unsigned(ok),
