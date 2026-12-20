@@ -8,7 +8,7 @@ inline std::atomic<bool> stop_needed{}, stalled{};
 
 // The supervisor consumes a complete set of independent heartbeats.
 // Never use a mutex shared with the USB client on this path.
-#ifdef G29_FFB_SUPERVISED_V2
+#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4)
 enum class Target : unsigned { None, Model, Usb, Station, Monitor, Irq, Rtc };
 #ifdef G29_FFB_SUPERVISED_V3
 inline std::atomic<unsigned> led_epoch{}, led_request{}, led_result{};
