@@ -159,6 +159,11 @@ void console_task(void* arg) {
         if (!std::strcmp(line.data(),"center off")) std::strcpy(line.data(),"ffb_stop");
         Pulse4::Settings settings{};
         const int sign=Pulse4::parse(line.data(),settings);
+        if (sign==9 && !std::strncmp(line.data(),"mix",3)) {
+          xSemaphoreGive(ctx->mutex);
+          std::puts(R"({"queued":false,"syntax":"mix S p+ N T [linux|new]","limit":"S + 100*N/127 <= 5, T=60..150 step 10"})");
+          pos=0; continue;
+        }
         if (sign==9 && !std::strncmp(line.data(),"center ",7)) {
           xSemaphoreGive(ctx->mutex);
           std::puts(R"({"queued":false,"syntax":"center 1..5 30..150 ms step 10"})");
@@ -441,7 +446,7 @@ extern "C" void app_main() {
   std::array<std::uint8_t, 128> rx_buf{};
 
 #ifdef G29_FFB_SUPERVISED_V4
-  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_4 bench");
+  ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V4_5 bench");
 #elif defined(G29_FFB_SUPERVISED_V3)
   ESP_LOGI(kTag, "G29_FFB_SUPERVISED_V3 started (bench-only)");
 #else
@@ -492,6 +497,11 @@ extern "C" void app_main() {
       hint_ms=ms;
       last_phase=usb_snap.pulse.phase;
       if (last_phase==Pulse4::Done || (last_phase==Pulse4::Abort && trial_status.played)) {
+        if (trial_status.overlay_ack) {
+          const auto& b=trial_status.overlay_bytes;
+          std::printf(R"({"overlay_tx":"%02X%02X%02X%02X%02X%02X%02X","delay_ms":%u})" "\n",
+            unsigned(b[0]),unsigned(b[1]),unsigned(b[2]),unsigned(b[3]),unsigned(b[4]),unsigned(b[5]),unsigned(b[6]),trial_status.overlay_delay);
+        }
         if (trial_status.play_ack) {
           const auto& b=trial_status.play_bytes;
           std::printf(R"({"method":"%s","play_tx":"%02X%02X%02X%02X%02X%02X%02X"})" "\n",
@@ -502,7 +512,7 @@ extern "C" void app_main() {
       }
       if (last_phase==Pulse4::Ready && usb_snap.native_live)
         std::puts("READY NATIVE | p+ 1 60 linux ou new | limite globale 60 s | ffb_stop");
-      else if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ ou p- niveau ms [linux|new] | center niveau ms | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
+      else if (last_phase==Pulse4::Ready) std::printf("READY %u s | p+ ou p- niveau ms [linux|new] | center on | mix S p+ N T [linux|new] | ffb_stop pour annuler\n",Pulse4::ready_ms/1000);
       if (last_phase==Pulse4::Abort && trial_status.can_prepare())
         std::puts("Apres STOP et recentrage, relancer pulse_prepare si aucun defaut.");
       // Do not block the station on console I/O during the pulse.
