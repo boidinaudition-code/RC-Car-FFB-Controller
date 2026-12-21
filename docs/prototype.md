@@ -73,7 +73,7 @@ Après ces vérifications et celles des calibrations, reprogrammer la station, s
 python tools/rc_prototype.py --only station --bench-isolated --controls-qualified --build --flash
 ```
 
-Pour chaque essai, rétablir l’alimentation du G29 en laissant le volant dégagé. Attendre la fin du cycle, les deux états désarmés et les données fraîches. Sur Conduite, déplacer légèrement le volant de plus de 400 unités brutes du centre, revenir au centre et garder les pédales relâchées 500 ms. Pendant les 30 s suivantes, dès l’invite du CYD, maintenir **Options seul 1 s**. Vérifier la confirmation sur les deux cartes. Une reconnexion n’autorise aucune reprise automatique.
+Pour chaque essai, rétablir l’alimentation du G29 en laissant le volant dégagé. Attendre la fin du cycle, les deux états désarmés et les données fraîches. Sur Conduite, tourner le volant d’environ 15° d’un côté, le ramener droit et garder les pédales relâchées 500 ms. La station exige une sortie de la zone neutre puis au moins 400 unités brutes de variation jusqu’au retour au neutre. Un angle figé ne renouvelle pas cette preuve. Pendant les 30 s suivantes, dès l’invite du CYD, maintenir **Options seul 1 s**. Vérifier la confirmation sur les deux cartes. Une reconnexion n’autorise aucune reprise automatique.
 
 Contrôler d’abord les signaux à vide, puis le servo seul. Vérifier gauche, centre, droite, retour, STOP, contact NC, perte radio, coupure USB et perte du CYD. Vérifier au banc le comportement du variateur en cas de perte du signal. Le délai de 120 ms concerne l’expiration de la commande radio. Le délai d’arrêt physique dépend aussi de l’émission PWM et du variateur.
 

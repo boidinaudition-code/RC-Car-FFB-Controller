@@ -25,7 +25,7 @@ Pour rouler sans FFB avec les contrôles vérifiés, omettre uniquement `--ffb-q
 ## Utilisation
 
 1. Vérifier la station, la voiture, le CYD et les calibrations avec la traction débranchée. Contrôler physiquement l’affectation des boutons avec la sortie de force verrouillée avant de la déclarer qualifiée. Les indices bruts attendus sont PS 24, Share 8, Options 9, Carré 1 et R3 10.
-2. Après la calibration automatique du G29, vérifier la direction au CYD. Sur la page Conduite, station et voiture désarmées et liaison saine, tourner légèrement le volant (au moins 400 unités brutes du centre), revenir au neutre et relâcher les pédales. Le geste est utilisable pendant 30 s.
+2. Après la calibration automatique du G29, vérifier la direction au CYD. Sur la page Conduite, station et voiture désarmées et liaison saine, tourner le volant d’environ 15° d’un côté, revenir au centre et relâcher les pédales. Deux rapports distincts doivent montrer une excursion hors de la zone neutre et un retour au neutre avec au moins 400 unités brutes de variation. Le geste est utilisable pendant 30 s.
 3. Pour autoriser le rappel pendant cette session, maintenir R3 seul au moins une seconde puis relâcher. Pour rouler sans rappel, passer cette étape.
 4. Après le neutre de 500 ms, maintenir Options seul une seconde. L’effet reste interdit tant que l’armement de la voiture et de la station n’est pas confirmé. Le premier mouvement après confirmation permet le rappel.
 5. Carré coupe le FFB pour le reste de la session. Share désarme. PS demande le STOP. En cas de force inattendue, utiliser la coupure physique 24 V. Pour autoriser à nouveau le FFB, revenir à l’état désarmé et refaire la procédure. Une perte de liaison, une reconnexion ou un redémarrage ne relance aucun effet.

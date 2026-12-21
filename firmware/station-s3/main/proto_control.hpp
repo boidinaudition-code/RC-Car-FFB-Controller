@@ -124,13 +124,28 @@ class Control {
     const bool ui=safety::fresh(f.ui,f.now,1000,true);
     const bool vehicle=link && imu && (t.validity&64) && !l.remote_fault;
     if (!stable || !w.valid || f.lost || !ui || !link || local_stop || disarm ||
-        f.calibration || f.transport_fault || !f.stop_verified) {
-      moved_=false; authorized_=false; r3_tracking_=false;
-    } else if (!active && std::abs(f.offset)>=400) {
-      moved_=true; moved_ms_=f.now;
+        f.calibration || f.transport_fault || !f.stop_verified ||
+        (!active && (!vehicle || !f.configured || p.page!=1 || p.ui_mode!=0 ||
+                     p.subpage!=0 || f.busy || f.save_failed))) {
+      moved_=false; authorized_=false; r3_tracking_=false; excursion_=0;
+    } else if (!active) {
+      // The unpowered G29 can keep returning the same HID position. In
+      // particular, 500 raw counts can still be neutral at a 900° range.
+      // Prove an actual trip back into neutral on a different report.
+      if (moved_ && f.now-moved_ms_>=30000) {
+        moved_=false; authorized_=false; r3_tracking_=false;
+      }
+      if (excursion_ && f.now-excursion_ms_>=30000) excursion_=0;
+      if (w.steering_permille!=0 && std::abs(f.offset)>=400 &&
+          (!excursion_ || (excursion_>0)!=(f.offset>0) ||
+           std::abs(f.offset)>std::abs(excursion_))) {
+        excursion_=f.offset; excursion_ms_=f.now; report_ms_=w.received_ms;
+      } else if (excursion_ && !w.steering_permille && w.received_ms!=report_ms_ &&
+                 std::abs(excursion_-f.offset)>=400) {
+        moved_=true; moved_ms_=f.now; excursion_=0;
+      }
     }
     epoch_=w.input_epoch;
-    if (!active && f.now-moved_ms_>=30000) moved_=false;
     if (square_off || !vehicle || !f.configured || !f.ffb_qualified) authorized_=false;
     SafetyInput i{};
     i.now_ms=f.now; i.wheel=w;
@@ -180,7 +195,7 @@ class Control {
     o=safety::station_step(state_,i);
     out.invalidate=state_.session_invalidated;
     if (out.invalidate || o.state==State::Failsafe || (active && !driving(o.state))) {
-      authorized_=false; moved_=false;
+      authorized_=false; moved_=false; excursion_=0;
     }
     out.authorized=authorized_;
     out.admissible=admission && o.state==State::Disarmed && l.remote_state==State::Disarmed &&
@@ -206,6 +221,8 @@ class Control {
  private:
   safety::StationState state_{};
   unsigned epoch_{},moved_ms_{},r3_since_{};
+  int excursion_{};
+  unsigned excursion_ms_{},report_ms_{};
   bool moved_{},authorized_{},r3_tracking_{};
 };
 

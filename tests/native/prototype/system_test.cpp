@@ -198,6 +198,28 @@ void service(bool calibrated) {
 } // namespace
 
 int main() {
+  for (int side : {-1,1}) {
+    Rig frozen;
+    frozen.pad.offset=side*500;
+    frozen.pad.wheel=prototype::axes(32672+frozen.pad.offset,0,32672,65535,900,0,0);
+    frozen.pad.wheel.input_epoch=7;
+    assert(!frozen.pad.wheel.steering_permille);
+    frozen.idle(65);
+    frozen.idle(110,prototype::options);
+    frozen.idle(2);
+    assert(!frozen.so.admissible);
+    // A real excursion past the dead zone, followed by a new neutral report.
+    frozen.pad.offset=side*1100;
+    frozen.pad.wheel.steering_permille=-side*14;
+    frozen.tick();
+    frozen.pad.offset=side*500;
+    frozen.pad.wheel.steering_permille=0;
+    frozen.idle(60);
+    assert(frozen.so.admissible);
+    frozen.idle(3001);
+    assert(!frozen.so.admissible);
+    frozen.idle(110,prototype::options);
+  }
   Rig neutral;
   neutral.idle(3);
   neutral.move();
