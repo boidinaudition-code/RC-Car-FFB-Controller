@@ -204,6 +204,23 @@ int main() {
   // A press before the 500 ms neutral dwell cannot arm even if held.
   neutral.idle(160,prototype::options);
   neutral.idle(2);
+  neutral.pad.wheel.accelerator_permille=600;
+  neutral.idle(60);
+  neutral.idle(20,prototype::options);
+  neutral.pad.wheel.accelerator_permille=0;
+  neutral.idle(160,prototype::options); // release and press again required
+
+  Rig nc;
+  nc.arm_and_drive();
+  nc.car_input.nc_clear=false;
+  nc.emit(); // independent guard reacts before next station or car control tick
+  assert(nc.pulses.expired && (!nc.pulses.emit || nc.pulses.esc_us==nc.config.esc_neutral_us));
+  nc.tick();
+  assert(!nc.vo.run && !nc.vo.pwm && nc.vo.telemetry.state==State::Failsafe);
+  assert(nc.vo.telemetry.fault_mask&safety::bit(Fault::StopNc));
+  nc.car_input.nc_clear=true;
+  nc.idle(20);
+
   for (const auto button : {prototype::share,prototype::ps}) {
     Rig r;
     r.arm_and_drive();

@@ -221,11 +221,22 @@ public:
     if (prototype_ == enable) return;
     cancel_controls();
     prototype_ = enable;
+    vehicle_visible_ = false;
+    captured_here_ = 0;
     if (!enable) prototype_steering(false);
   }
   void prototype_steering(bool enable) {
     prototype_steering_ = prototype_ && enable;
     if (!prototype_steering_) disable_steering_display();
+  }
+  // The ESC is never configured remotely. The linked dashboard exposes
+  // only the station's independent acceleration limit (parameter 3).
+  void vehicle_visible(bool linked) {
+    vehicle_visible_ = prototype_ && linked;
+    if (!vehicle_visible_ && params_.editing_param() == ParamId::AccelLimitPct) {
+      params_.cancel_edit();
+      ui_mode_ = 0;
+    }
   }
   void lock_controls(bool locked) {
     controls_locked_ = locked;
@@ -315,7 +326,7 @@ public:
 
 private:
   ImuWizard wizard_{};
-  bool prototype_{}, prototype_steering_{}, controls_locked_{}, blocked_step_{};
+  bool prototype_{}, prototype_steering_{}, vehicle_visible_{}, controls_locked_{}, blocked_step_{};
   std::uint32_t pressed_{}, released_{}, observed_{};
   void cancel_controls() {
     wizard_.invalidate();

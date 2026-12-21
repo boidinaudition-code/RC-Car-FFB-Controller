@@ -17,7 +17,8 @@ class Ffb {
     return !fault(u) && u.state==usb::UsbHostState::NativeReady && u.interface_claimed &&
            !u.compat_mode && u.usb_epoch && u.stop_epoch==u.usb_epoch && u.stop_sequence &&
            u.last_error==usb::Error::None && !u.hid_dropped && u.last_report_valid &&
-           u.last_report_bytes.size()==12 && d.has_interface_0 && d.vid==0x046d &&
+           u.last_report_bytes.size()==12 && (u.last_report_bytes[0]&15)<=8 &&
+           !(u.last_report_bytes[3]&0xe0) && d.has_interface_0 && d.vid==0x046d &&
            d.pid==0xc24f && d.bcd_device==0x6401 && d.in_ep==0x81 && d.in_mps==16 &&
            d.out_ep==1 && d.out_mps==64 &&
            (u.ffb_state==0 || u.ffb_state==1 || u.ffb_state==3);

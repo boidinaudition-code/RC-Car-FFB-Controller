@@ -136,7 +136,20 @@ public:
   }
 
   void project(contracts::Snapshot& out, Time now) const {
+    // Also scrub a reused buffer. An interrupted or superseded request must
+    // never retain even the previous "record valid" bit.
+    out.imu_cal_transaction = out.imu_cal_revision = 0;
+    out.imu_cal_request = 0;
+    out.imu_cal_phase = Phase::Absent;
+    out.imu_cal_reason = contracts::ImuReason::None;
+    out.imu_cal_progress_pct = out.imu_cal_faces = 0;
+    out.imu_cal_record_flags = out.imu_cal_valid = 0;
+    if (out.page == 5 && out.subpage == 5) {
+      out.subpage = out.ui_mode = 0;
+      out.calibration_step = out.calibration_total = 0;
+    }
     if (!visible()) return;
+    out.calibration_step = out.calibration_total = 0;
     out.page = out.subpage = 5;
     out.ui_mode = 2;
     out.selection = 2;

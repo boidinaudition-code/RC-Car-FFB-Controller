@@ -16,19 +16,37 @@ Le script suppose station **COM6** et CYD **COM5**. Les options `--station-port`
 
 **Avant toute lecture série ou programmation**, débrancher le moteur de traction, le servo et le 24 V du G29. Vérifier l’alimentation logique et l’absence de retour de courant USB selon le [câblage](wiring.md). L’option `--bench-isolated` est une attestation locale de ces conditions. La lecture par esptool redémarre la carte et peut ainsi relancer son ancien firmware.
 
-Pour la première liaison au banc avec les sorties inhibées, exécuter une seule commande après ces vérifications.
+Pour la première liaison au banc, vérifier [le raccordement et l’orientation du LSM6DSOX](prototype-imu.md). L’exemple convient à un capteur à l’adresse `0x6a` dont les axes bruts +X, +Y et +Z pointent respectivement vers l’avant du châssis, sa gauche et le haut. Adapter `--axes` et `--address` à la réalité du montage. L’autre adresse acceptée est `0x6b`. Une orientation comportant un signe moins se saisit également avec le signe égal, par exemple `--axes=-X-Y+Z`.
+
+Choisir un identifiant unique pour ce montage, ici `rustler-01`. Utiliser 1 à 64 caractères ASCII parmi lettres, chiffres, point, tiret, deux-points et soulignement.
+
+```powershell
+python tools/rc_prototype.py --car-port $carPort --bench-isolated --setup-imu rustler-01 --axes=+X+Y+Z --address 0x6a --build --flash
+```
+
+L’assistant lit les deux adresses par le port série. Si la paire existe déjà, il vérifie les adresses. Sinon, il crée les clés. Il crée ensuite le manifeste du montage et l’en-tête du profil voiture **avec les sorties PWM inhibées**. La S3 voiture est identifiée par sa MAC. Les identifiants du servo, du variateur, de l’IMU, du montage et de sa qualification dérivent de `rustler-01`. Ils identifient le matériel déclaré. Tout remplacement ou changement de montage impose un nouvel identifiant, un nouveau profil et une nouvelle calibration. Préserver les anciens fichiers dans leur dossier privé et utiliser un nouveau dossier via `--out` pour une installation distincte.
+
+L’assistant compile les trois projets avant de flasher le CYD, puis la station et enfin la voiture. Chaque flash est précédé d’une nouvelle lecture du port. Une erreur interrompt la suite. Les cartes déjà programmées conservent leur nouvelle image. Le script ne demande aucun effacement global et n’envoie aucune commande de mouvement. Vérifier `PWM profile=disabled` à la console voiture. Effectuer ensuite [la calibration sur le CYD](prototype-imu.md).
+
+**Si le profil existe déjà**, notamment après un échec de compilation ou de flash, le raccourci de première installation refuse d’écraser les fichiers. Pour reprendre à matériel inchangé, enlever ensemble `--setup-imu`, `--axes` et `--address`.
 
 ```powershell
 python tools/rc_prototype.py --car-port $carPort --bench-isolated --build --flash
 ```
 
-L’assistant lit les deux adresses par le port série. Si la paire existe déjà, il vérifie les adresses. Sinon, il crée les clés. Il compile les trois projets avant de flasher le CYD, puis la station et enfin la voiture. Chaque flash est précédé d’une nouvelle lecture du port. Une erreur interrompt la suite. Les cartes déjà programmées conservent leur nouvelle image. Le script ne demande aucun effacement global de flash et n’envoie aucune commande de mouvement.
+Le manifeste `rc_car_manifest.json` et l’en-tête `rc_car_local.hpp` doivent correspondre. Si un seul fichier subsiste, si les deux divergent ou si la MAC voiture du raccourci est différente, l’assistant refuse le flash. Restaurer les deux fichiers cohérents d’une sauvegarde du même montage ou recréer l’installation dans un dossier vide. Pour gérer les six identifiants indépendamment, voir [le mode détaillé de configuration voiture](prototype-car.md).
 
-Les paramètres propres à l’IMU et les valeurs physiques mesurées des sorties sont gérés séparément avec [la configuration voiture](prototype-car.md). Pour intégrer ce fichier dès le premier flash, créer uniquement la paire, préparer le fichier voiture dans le même dossier avec `tools/rc_car_config.py --dir $localRC` et les paramètres du montage, puis reprendre la commande de compilation et de flash ci-dessus.
+## Ajouter les mesures PWM au même montage
+
+Suivre d’abord les [contrôles électriques et les mesures de banc](prototype-car.md). Une fois les mesures validées et le banc à nouveau isolé, reprendre les variables PowerShell de cette procédure. L’option `--reuse-manifest` relit et vérifie l’identité d’origine. La commande ci-dessous conserve ainsi l’empreinte associée à la calibration IMU. Contrôler que l’empreinte imprimée correspond à celle du premier profil. Le plafond initial de 0 % impose le neutre de traction et laisse la direction disponible après armement.
 
 ```powershell
-python tools/rc_prototype.py --car-port $carPort --bench-isolated
+python tools/rc_car_config.py --dir $localRC --reuse-manifest --servo-us $left $centre $right --esc-us $neutral $forward --cap-pct 0 --revision $rev --qualify-pwm-50hz
+if ($LASTEXITCODE -ne 0) { throw "Profil PWM refuse" }
+python tools/rc_prototype.py --only car --car-port $carPort --bench-isolated --build --flash
 ```
+
+L’appel de `rc_car_config.py` avec `--reuse-manifest` seul retire les paramètres PWM du prochain firmware. Pour simplement consulter l’empreinte sans modifier le profil, utiliser `(Get-FileHash (Join-Path $localRC "rc_car_manifest.json") -Algorithm SHA256).Hash`.
 
 ## Recompiler et mettre à jour une carte
 

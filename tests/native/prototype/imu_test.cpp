@@ -111,6 +111,43 @@ void test_transaction() {
   CHECK(remounted.status().record_flags==0 && !remounted.pipeline.calibrated());
 }
 
+void test_marker_wrap() {
+  MockFlash flash;
+  const auto kind=CalibrationKind::Imu;
+  auto& previous=flash.slots["imu_a"];
+  const auto encoded=settings::CalibrationV1{}.encode_calibration(
+    {kind,UINT32_MAX,ImuCalibrationV1{hw,imu::kIdentity}},context,
+    {previous.bytes.data(),previous.bytes.size()});
+  CHECK(encoded.value);
+  previous.size=*encoded.value;
+  Rig first(flash);
+  CHECK(first.pipeline.calibrated());
+  const auto invalidate=first.store.request_invalidation(kind);
+  CHECK(invalidate.value);
+  for(unsigned i=0;i<12;++i) first.store.work();
+  CHECK(first.store.poll(*invalidate.value).state==CommitState::Verified);
+  Rig marked(flash);
+  CHECK(!marked.pipeline.calibrated() && marked.request(1,ImuAction::Query,0,43));
+  CHECK(marked.status().record_flags==2);
+  marked.through_review();
+  marked.save();
+  CHECK(marked.status().phase==ImuPhase::Committed && marked.status().durable_revision==0);
+  Rig reloaded(flash);
+  CHECK(reloaded.pipeline.calibrated() && reloaded.request(1,ImuAction::Query));
+  CHECK(reloaded.status().record_flags==1 && reloaded.status().durable_revision==0);
+}
+
+void test_stability() {
+  // The bounding box can extend beyond the sphere without a single bad
+  // sample. Such a window must fall back to the full per-sample check.
+  for(double distance : {0.01,0.2,0.25,0.26}) {
+    imu::WindowStats stats{};
+    const imu::Vec samples[]={{distance,0,0},{-distance,0,0},{0,distance,0},{0,-distance,0}};
+    for(unsigned i=0;i<4;++i) stats.add(samples[i],i==0);
+    CHECK(stats.stable(samples,4,0.25)==(distance<=0.25));
+  }
+}
+
 void test_failures() {
   MockFlash flash;
   Rig r(flash);
@@ -159,7 +196,9 @@ void test_failures() {
 
 int main() {
   test_fifo();
+  test_stability();
   test_transaction();
+  test_marker_wrap();
   test_failures();
   std::cout << "Prototype IMU FIFO, calibration, persistence and telemetry PASS (synthetic)\n";
 }

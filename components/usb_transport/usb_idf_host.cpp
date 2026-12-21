@@ -784,6 +784,9 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   std::memcpy(ffb_out_->data_buffer,payload,7);
   ffb_out_->device_handle=device_; ffb_out_->bEndpointAddress=interface_.out_endpoint;
   ffb_out_->num_bytes=7; ffb_out_->timeout_ms=kOutDeadline;
+#ifdef RC_PROTOTYPE
+  if (!stop_sequence && !prototype_lease_.current(transfer_epoch_)) return false;
+#endif
   if (usb_host_transfer_submit(ffb_out_)!=ESP_OK) return false;
 #ifdef G29_RAMP24_V2
   if (!stop_sequence && wd_==Wd::Arm) wd_trace.capture.trigger(now_);
@@ -1632,6 +1635,11 @@ void IdfHost::completed(usb_transfer_t* t) {
 #endif
         }
       }
+#ifdef RC_PROTOTYPE
+      // SET_IDLE may legitimately STALL. A corrupt GET_REPORT during a
+      // drive lease, however, cannot be hidden behind a good older sample.
+      if (h.get_report_result_==3 && h.prototype_live_) h.ffb_stop(true);
+#endif
     }
     return;
   }

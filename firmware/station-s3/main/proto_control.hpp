@@ -91,7 +91,7 @@ inline bool linked(const Frame& f) {
 }
 inline bool imu_ok(const Frame& f) {
   return linked(f) && (f.link.telemetry->validity&33)==33 &&
-      f.link.telemetry->imu_age_ms<30 && !(f.link.remote_fault&bit(Fault::ImuInvalid));
+      f.link.telemetry->imu_age_ms<15; // present data, separate from the sticky fault mask
 }
 inline bool can_service(const Frame& f) {
   return linked(f) && (f.link.remote_state==State::Disarmed || f.link.remote_state==State::Failsafe) &&

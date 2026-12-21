@@ -73,14 +73,14 @@ void Session::accept_ack(const RadioHeader& h, const Tx& t, std::uint32_t now) {
   }
 }
 void Session::receive(Bytes bytes, std::uint32_t now) { receive_at(bytes,now,now); }
-void Session::receive_at(Bytes bytes, std::uint32_t received, std::uint32_t now) {
-  receive_impl(bytes,received,now);
+void Session::receive_at(Bytes bytes, std::uint32_t received, std::uint32_t now, std::int8_t rssi) {
+  receive_impl(bytes,received,now,rssi);
   if(capture_active(now)) {
     if(capture_write_-capture_read_<capture_.size()) capture_[capture_write_++%capture_.size()]=status(now);
     else ++capture_dropped_;
   }
 }
-void Session::receive_impl(Bytes bytes, std::uint32_t received, std::uint32_t now) {
+void Session::receive_impl(Bytes bytes, std::uint32_t received, std::uint32_t now, std::int8_t rssi) {
   tick(now); // Expiration inclusive AVANT les données au même instant.
   if(elapsed_ms(now,received)>=(role_==Role::Car ? kCommandTimeoutMs : kTelemetryTimeoutMs)) {
     reject(Reject::Age); return;
@@ -140,7 +140,7 @@ void Session::receive_impl(Bytes bytes, std::uint32_t received, std::uint32_t no
   if(establishing) { phase_=Phase::Active; phase_ms_=now; ++session_id_; obs_.session={true,nonce_,epoch_}; }
   rx_distance_+=distance;
   driving_rx_seq_=rx_seq_=h.seq; ++accepted_; accept_ack(h,*ack,received);
-  if(c) { command_=*c; obs_.command_health={true,true,received,received}; }
+  if(c) { command_=*c; obs_.command_rssi=rssi<=0?rssi:-128; obs_.command_health={true,true,received,received}; }
   if(auto t=std::get_if<Telemetry>(&f.payload)) {
     obs_.link_health={true,true,received,received}; obs_.remote_state_valid=true;
     obs_.remote_state=t->state; obs_.remote_fault=t->fault_mask;
@@ -194,7 +194,7 @@ bool Session::send_service(const ImuCalStatus& s, std::uint32_t now) {
 }
 Observation Session::observation(std::uint32_t now) const {
   auto o=obs_;
-  if(o.command_health.valid && elapsed_ms(now,o.command_health.last_valid_ms)>=kCommandTimeoutMs) o.command_health.valid=false;
+  if(o.command_health.valid && elapsed_ms(now,o.command_health.last_valid_ms)>=kCommandTimeoutMs) { o.command_health.valid=false; o.command_rssi=-128; }
   if(o.link_health.valid && elapsed_ms(now,o.link_health.last_valid_ms)>=kTelemetryTimeoutMs) {
     o.link_health.valid=false; o.remote_state_valid=false; o.remote_state=State::Unknown; o.remote_fault=0; o.telemetry.reset();
   }

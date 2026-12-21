@@ -293,6 +293,7 @@ std::uint8_t StationApp::max_selection_for_page(std::uint8_t page) const {
 }
 
 std::optional<ParamId> StationApp::param_for_selection(std::uint8_t page, std::uint8_t sel) const {
+  if (page == 5 && sel == 3 && vehicle_visible_) return ParamId::AccelLimitPct;
   if (page == 2) {
     // Page Réglages rapides (selon UI approuvée) :
     // 0: Gain FFB global, 1: Profil actif, 2: Luminosité, 3: Expo direction,
@@ -657,7 +658,10 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
 
   clock_=now_ms;
   ffb_state_=usb_snap.ffb_state;
-  const bool healthy=steering_identity_ok_ && qual_.pedals_qualified && cyd_ok(now_ms);
+  const bool healthy=steering_identity_ok_ && qual_.pedals_qualified && cyd_ok(now_ms) &&
+      (!prototype_ || (usb_snap.last_report_valid && usb_snap.last_report_bytes.size()==12 &&
+                       usb_snap.usb_epoch && usb_snap.stop_epoch==usb_snap.usb_epoch &&
+                       !usb_snap.ffb_errors));
   calibration_allowed_=healthy && ffb_state_==0 && usb_snap.stop_sequence!=0 &&
                        (!prototype_ || !controls_locked_);
   if (waiting_stop_) {
@@ -681,7 +685,10 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
     if (count_<64) ++count_;
   }
   if (prototype_) {
-    if (!healthy || !qual_.buttons_qualified) cancel_controls();
+    if (!healthy || !qual_.buttons_qualified) {
+      blocked_step_ = true;
+      cancel_controls();
+    }
     wizard_.tick(now_ms, calibration_allowed_ && qual_.buttons_qualified &&
                  qual_.steering_qualified && !waiting_stop_ && !ui_mode_ &&
                  !params_.is_dirty() && !params_.is_editing());
@@ -702,7 +709,7 @@ void StationApp::step(std::uint32_t now_ms, const rc::usb::UsbRuntimeSnapshot& u
       if (ev.epoch != usb_snap.usb_epoch || ev.size != 12 ||
           now_ms - ev.timestamp_ms >= kReportStaleMs) { valid = false; continue; }
       const auto raw = rc::g29::decode_native_report(ev.data.data(), ev.size);
-      if (!raw) { valid = false; continue; }
+      if (!raw || (prototype_ && !raw->dpad_is_valid())) { valid = false; continue; }
       observed_ |= raw->buttons_mask;
       if (prototype_) {
         // An excursion within the batch must not disappear behind a neutral
@@ -746,7 +753,8 @@ bool StationApp::on_ui_status(const UiStatus& ui, std::uint64_t station_boot,
   if (prototype_ && has_ui_status_ && !ui.render_fault &&
       (!sequence_newer(ui.rendered_snapshot_seq, last_ui_status_.rendered_snapshot_seq) ||
        !sequence_newer(ui.render_counter, last_ui_status_.render_counter))) return false;
-  if (prototype_ && ui.render_fault) cancel_controls();
+  if (prototype_ && (ui.render_fault || (has_ui_status_ &&
+      now_ms - last_ui_status_ms_ >= kCydTimeoutMs))) cancel_controls();
   last_ui_status_ = ui;
   last_ui_status_ms_ = now_ms;
   has_ui_status_ = true;
@@ -855,7 +863,9 @@ Snapshot StationApp::build_snapshot(std::uint32_t now_ms) const {
   s.ffb_permille = 0;
   if (prototype_) {
     s.flags &= ~(1u << 10);
-    wizard_.project(s, now_ms);
+    // A real, unexpected active FFB indication must never be hidden
+    // behind a CAL_IMU snapshot, even during interlock loss.
+    if (!(s.flags & (1u<<3))) wizard_.project(s, now_ms);
   }
   return s;
 }

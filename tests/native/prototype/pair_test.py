@@ -14,12 +14,14 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 import rc_pair as pair
 import rc_prototype as proto
+import rc_car_config as car_config
 
 STATION = pair.mac("02:00:00:00:00:01")
 CAR = pair.mac("02:00:00:00:00:02")
 CYD = pair.mac("02:00:00:00:00:03")
 PORTS = {"COM6": STATION, "COM7": CAR, "COM5": CYD}
 FLASH = ["--build", "--flash", "--bench-isolated", "--car-port", "COM7"]
+SETUP = ["--setup-imu", "bench-1", "--axes=+Y-X+Z", "--address", "0x6a"]
 
 
 class Provisioning(unittest.TestCase):
@@ -156,14 +158,75 @@ class Provisioning(unittest.TestCase):
             build = Path(cmd[cmd.index("-B")+1])
             self.assertIn(self.out, build.parents)
             self.assertIn("SDKCONFIG=" + (build / "sdkconfig").as_posix(), cmd)
-        (self.out / "rc_car_local.hpp").touch()
         run.reset_mock()
         read.reset_mock()
-        self.cli(*FLASH, "--only", "car")
+        self.cli(*FLASH, "--only", "car", *SETUP)
         self.assertEqual(pair.load(self.out), known)
         self.assertEqual(run.call_count, 2)
         self.assertEqual({c.args[0] for c in read.call_args_list}, {"COM7"})
         self.assertIn("car-paired-local", " ".join(run.call_args.args[0]))
+
+    @patch.object(pair, "read_mac", side_effect=lambda port, *a: PORTS[port])
+    @patch.object(subprocess, "run")
+    def test_setup_imu_and_reuse(self, run, read):
+        output = self.cli(*FLASH, *SETUP)
+        self.assertNotIn(CAR.hex().upper(), output)
+        profile = car_config.load_profile(self.out)
+        self.assertEqual(profile["board"], "S3-" + CAR.hex().upper())
+        self.assertEqual(profile["address"], 0x6a)
+        self.assertEqual(profile["axes"], "+Y-X+Z")
+        for field in ("servo", "esc", "imu", "mounting", "qualification"):
+            self.assertEqual(profile[field], field + "-bench-1")
+        self.assertFalse(profile.get("qualify_pwm_50hz"))
+        manifest = self.out / "rc_car_manifest.json"
+        initial = manifest.read_bytes()
+        with redirect_stdout(io.StringIO()):
+            car_config.main(["--dir", str(self.out), "--reuse-manifest", "--qualify-pwm-50hz",
+                             "--servo-us", "1100", "1500", "1700", "--esc-us", "1400", "1900",
+                             "--cap-pct", "0", "--revision", "1"])
+        self.assertEqual(initial, manifest.read_bytes())
+        calibrated = car_config.load_profile(self.out)
+        self.assertTrue(calibrated["qualify_pwm_50hz"])
+        read.reset_mock()
+        run.reset_mock()
+        with self.assertRaisesRegex(ValueError, "Retirer --setup-imu"):
+            self.cli(*FLASH, *SETUP)
+        self.assertEqual(car_config.load_profile(self.out), calibrated)
+        run.assert_not_called()
+        read.assert_not_called()
+        self.cli(*FLASH, "--only", "car")
+        self.assertEqual(run.call_count, 2)
+
+    @patch.object(pair, "read_mac")
+    @patch.object(subprocess, "run")
+    def test_setup_requires_full_input(self, run, read):
+        for args in (SETUP[:2], SETUP[:-2], SETUP[2:], [*SETUP, "--only", "station"]):
+            with self.assertRaises(ValueError):
+                self.cli(*FLASH, *args)
+        with self.assertRaises(ValueError):
+            self.cli("--build", *SETUP)
+        self.assertFalse(self.file.exists())
+        read.assert_not_called()
+        run.assert_not_called()
+
+    @patch.object(pair, "read_mac", side_effect=lambda port, *a: PORTS[port])
+    @patch.object(subprocess, "run")
+    def test_incomplete_profile_and_swapped_board(self, run, read):
+        self.cli("--bench-isolated", "--car-port", "COM7", *SETUP)
+        for path in (self.out / name for name in proto.PROFILE):
+            raw = path.read_bytes()
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "incomplet"):
+                self.cli(*FLASH)
+            with self.assertRaisesRegex(ValueError, "Retirer --setup-imu"):
+                self.cli(*FLASH, *SETUP)
+            self.assertFalse(path.exists())
+            path.write_bytes(raw)
+        self.file.unlink()
+        pair.provision(self.out, STATION, CYD, 6, True)
+        with self.assertRaisesRegex(ValueError, "S3 voiture"):
+            self.cli("--build", "--flash", "--only", "car", "--car-port", "COM5", "--bench-isolated")
+        run.assert_not_called()
 
     @patch.object(pair, "read_mac")
     @patch.object(subprocess, "run")

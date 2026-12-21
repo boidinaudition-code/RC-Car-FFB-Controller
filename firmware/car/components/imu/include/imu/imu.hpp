@@ -117,6 +117,7 @@ class Pipeline {
 #endif
   bool calibration(const contracts::ImuCalibrationV1& record,
                    const contracts::CalibrationContext& context);
+  void withdraw_calibration() { begin_attempt(); }
   // Volatile attitude must be acquired at flat +Z for 3 continuous seconds.
   bool initialize_flat(const RawSample& s);
   bool process(const RawSample& s);

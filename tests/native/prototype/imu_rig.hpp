@@ -25,7 +25,7 @@ struct MockFlash final : settings::BlobIo {
     return {settings::IoStatus::Ok,blob.size};
   }
   bool write(const char* key,Bytes b) override {
-    CHECK(std::string(key)=="imu_a" || std::string(key)=="imu_b");
+    CHECK(std::string(key)=="imu_a" || std::string(key)=="imu_b" || std::string(key)=="imu_invalid");
     auto& blob=slots[key];
     CHECK(b.size<=80);
     blob.size=b.size;

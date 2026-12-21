@@ -8,11 +8,20 @@ import sys
 
 if __package__:
     from . import rc_pair as pair
+    from . import rc_car_config as car_config
 else:
     import rc_pair as pair
+    import rc_car_config as car_config
 
 TARGETS = {"cyd": ("dashboard-cyd", "esp32"), "station": ("station-s3", "esp32s3"),
            "car": ("car", "esp32s3")}
+PROFILE = ("rc_car_manifest.json", "rc_car_local.hpp")
+
+
+def installation(value):
+    if len(value) > 64:
+        raise argparse.ArgumentTypeError("L’identifiant du montage est limité à 64 caractères")
+    return car_config.identity(value)
 
 
 def idf_command():
@@ -37,6 +46,11 @@ def parameters():
     p.add_argument("--only", choices=tuple(TARGETS), help="Ne traiter qu'une carte déjà appairée ou le CYD")
     p.add_argument("--channel", type=int, choices=range(1, 12),
                    help="Canal fixe d’une nouvelle paire, 6 proposé par défaut, à vérifier au banc")
+    p.add_argument("--setup-imu", type=installation, metavar="ID",
+                   help="Première installation sans PWM. Changer cet identifiant si le montage change")
+    p.add_argument("--axes", type=car_config.axes, help="Axes bruts signés donnant avant, gauche, haut")
+    p.add_argument("--address", type=lambda x: int(x, 0), choices=(0x6a, 0x6b), metavar="0x6a|0x6b",
+                   help="Adresse I2C réelle du LSM6DSOX")
     p.add_argument("--bench-isolated", action="store_true",
                    help="Confirme que traction, servo et 24 V sont débranchés. "
                         "Autorise la lecture série et la préparation de la paire locale.")
@@ -64,11 +78,42 @@ def verify(role, port, known):
         raise ValueError(f"{role} sur {port} ne correspond pas à la paire locale")
 
 
-def vehicle_profile(out):
-    profile = out / "rc_car_local.hpp"
-    if profile.is_symlink():
-        raise ValueError("Le profil voiture doit être un fichier local")
-    return profile.read_bytes() if profile.exists() else None
+def board_id(known):
+    return "S3-" + known.car.hex().upper()
+
+
+def profile_exists(out):
+    return any((out / name).exists() or (out / name).is_symlink() for name in PROFILE)
+
+
+def vehicle_profile(out, known):
+    if not profile_exists(out):
+        return None
+    for name in PROFILE:
+        path = out / name
+        if not path.is_file() or path.is_symlink():
+            raise ValueError("Profil voiture incomplet. Vérifier rc_car_manifest.json et rc_car_local.hpp")
+    profile = car_config.load_profile(out)
+    if re.fullmatch(r"S3-[0-9A-Fa-f]{12}", profile["board"]) and profile["board"].upper() != board_id(known):
+        raise ValueError("L’identité du profil IMU ne correspond pas à la S3 voiture")
+    return profile
+
+
+def setup_imu(out, known, args):
+    # Generate with the same canonical manifest, identity and axes as the
+    # explicit vehicle configuration tool. This path accepts no PWM values.
+    profile = dict(board=board_id(known), axes=args.axes, address=args.address)
+    for role in ("servo", "esc", "imu", "mounting", "qualification"):
+        profile[role] = role + "-" + args.setup_imu
+    manifest, header, digest = car_config.render(profile)
+    # Exclusive writes protect an existing profile even after concurrent
+    # generation. Incomplete pairs are rejected by vehicle_profile().
+    for name, data in zip(PROFILE, (manifest, header)):
+        with (out / name).open("xb") as file:
+            file.write(data.encode("ascii"))
+    if vehicle_profile(out, known) != profile:
+        raise ValueError("Échec de relecture du profil voiture")
+    print(f"Profil IMU créé, PWM inhibé. Empreinte {digest}", flush=True)
 
 
 def configuration(out, role, unpaired, qualified, controls):
@@ -113,6 +158,13 @@ def run(args):
     if args.only == "cyd" and not args.build:
         raise ValueError("Aucun appairage sur le CYD")
     out = pair.external(args.out)
+    imu_args = (args.setup_imu, args.axes, args.address)
+    if any(v is not None for v in imu_args):
+        if None in imu_args or not args.bench_isolated or "car" not in targets:
+            raise ValueError("--setup-imu ID, --axes et --address s’utilisent ensemble sur la voiture avec --bench-isolated")
+        if profile_exists(out):
+            raise ValueError("Profil voiture déjà présent. Retirer --setup-imu, --axes et --address "
+                             "et reprendre avec --bench-isolated --build --flash")
     ports = {role: getattr(args, role + "_port") for role in targets}
     radio_roles = [role for role in targets if role != "cyd"]
     if args.bench_isolated:
@@ -133,11 +185,13 @@ def run(args):
             known = pair.provision(out, pair.read_mac(ports["station"]), pair.read_mac(ports["car"]),
                                    args.channel if args.channel is not None else 6, args.bench_isolated)
         print(f"Paire locale vérifiée, canal {known.channel}.", flush=True)
+    if args.setup_imu:
+        setup_imu(out, known, args)
     if not args.build:
         return
+    vehicle = vehicle_profile(out, known) if "car" in targets and not args.unpaired else None
     if args.flash and "cyd" in targets:
         verify("cyd", ports["cyd"], known)
-    vehicle = vehicle_profile(out) if "car" in targets and not args.unpaired else None
     commands = {role: idf + configuration(out, role, args.unpaired, args.ffb_qualified, args.controls_qualified)
                 for role in targets}
     for role, cmd in commands.items():
@@ -150,7 +204,7 @@ def run(args):
     for role, cmd in commands.items():
         if known and pair.load(out) != known:
             raise ValueError("Appairage modifié pendant la compilation")
-        if "car" in targets and vehicle_profile(out) != vehicle:
+        if "car" in targets and vehicle_profile(out, known) != vehicle:
             raise ValueError("Profil voiture modifié pendant la compilation")
         verify(role, ports[role], known)
         print(f"Flash de {role} sur {ports[role]}", flush=True)

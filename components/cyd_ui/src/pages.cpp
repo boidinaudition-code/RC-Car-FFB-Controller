@@ -26,17 +26,17 @@ std::string_view profile_label(std::uint8_t id) {
 
 std::string_view imu_step_instruction(std::uint8_t step) {
   switch (step) {
-    case 1: return "Debrancher moteur. Degager roues.";
-    case 2: return "Voiture a plat, roues en bas (+Z)";
+    case 1: return "Vérifier l’isolement du moteur";
+    case 2: return "Voiture à plat, roues en bas (+Z)";
     case 3: return "Retourner, roues en haut (-Z)";
     case 4: return "Nez vers le haut (+X)";
     case 5: return "Nez vers le bas (-X)";
-    case 6: return "Cote droit en bas (+Y)";
-    case 7: return "Cote gauche en bas (-Y)";
-    case 8: return "Reposer a plat. Ne plus bouger.";
-    case 9: return "A plat, attendre le signal";
-    case 10: return "IMU verifiee. Enregistrer ?";
-    default: return "Consultation etat IMU";
+    case 6: return "Côté droit en bas (+Y)";
+    case 7: return "Côté gauche en bas (-Y)";
+    case 8: return "Reposer à plat. Ne plus bouger.";
+    case 9: return "À plat, attendre le signal";
+    case 10: return "IMU vérifiée. Enregistrer ?";
+    default: return "Consultation état IMU";
   }
 }
 
@@ -44,13 +44,13 @@ std::string_view imu_phase_label(ImuPhase phase) {
   switch (phase) {
     case ImuPhase::Wait: return "ATTENTE";
     case ImuPhase::Capturing: return "MESURE";
-    case ImuPhase::Retry: return "A REFAIRE";
+    case ImuPhase::Retry: return "À REFAIRE";
     case ImuPhase::Review: return "REVUE";
     case ImuPhase::Saving: return "SAUVEGARDE";
-    case ImuPhase::Committed: return "VALIDE";
-    case ImuPhase::Cancelled: return "ANNULE";
+    case ImuPhase::Committed: return "VALIDÉ";
+    case ImuPhase::Cancelled: return "ANNULÉ";
     case ImuPhase::Error: return "ERREUR";
-    case ImuPhase::RecordStatus: return "MEMOIRE";
+    case ImuPhase::RecordStatus: return "MÉMOIRE";
     default: return kUnknown;
   }
 }
@@ -70,16 +70,16 @@ Color imu_phase_color(ImuPhase phase) {
 std::string_view imu_reason_label(ImuReason reason) {
   switch (reason) {
     case ImuReason::None: return "";
-    case ImuReason::Moving: return "Mouvement detecte";
+    case ImuReason::Moving: return "Mouvement détecté";
     case ImuReason::WrongFace: return "Mauvaise face";
-    case ImuReason::Sensor: return "Defaut capteur";
+    case ImuReason::Sensor: return "Défaut capteur";
     case ImuReason::Orientation: return "Orientation invalide";
     case ImuReason::Interlock: return "Conditions non remplies";
-    case ImuReason::Timeout: return "Delai expire";
-    case ImuReason::SaveFailed: return "Echec sauvegarde";
-    case ImuReason::Busy: return "Occupe";
+    case ImuReason::Timeout: return "Délai expiré";
+    case ImuReason::SaveFailed: return "Échec sauvegarde";
+    case ImuReason::Busy: return "Occupé";
     case ImuReason::Link: return "Liaison perdue";
-    case ImuReason::InvalidRequest: return "Requete invalide";
+    case ImuReason::InvalidRequest: return "Requête invalide";
     default: return kUnknown;
   }
 }
@@ -152,14 +152,15 @@ void draw_imu_wizard(Canvas& c, const View& view) {
   c.stroke_rect({8, 57, 224, 44}, kBorder, 1);
   auto instruction = imu_step_instruction(step);
   if (interrupted) instruction = "Service interrompu";
-  else if (committed) instruction = "Remettre la voiture a plat";
-  else if (phase == ImuPhase::Saving) instruction = "Ecriture et controle en cours";
+  else if (committed) instruction = "Remettre la voiture à plat";
+  else if (phase == ImuPhase::Saving) instruction = "Écriture et contrôle en cours";
   else if (step == 9 && measuring)
-    instruction = s.imu_cal_progress_pct < 50 ? "Rester a plat, ne pas bouger" :
-                  "Pivoter a gauche puis reposer";
-  else if (phase == ImuPhase::Error || phase == ImuPhase::Cancelled) instruction = "Service termine";
+    instruction = s.imu_cal_progress_pct < 50 ? "Rester à plat, ne pas bouger" :
+                  s.imu_cal_progress_pct == 50 ? "Pivoter à gauche de 45°" :
+                  "Ne plus bouger, rester à plat";
+  else if (phase == ImuPhase::Error || phase == ImuPhase::Cancelled) instruction = "Service terminé";
   c.text({14, 63, 212, 9}, instruction, kWhite);
-  c.text({14, 80, 212, 9}, pending ? (interrupted ? "RESULTAT INCONNU" :
+  c.text({14, 80, 212, 9}, pending ? (interrupted ? "RÉSULTAT INCONNU" :
           isolate ? "ISOLER LA TRACTION" : "ATTENTE VOITURE") : imu_phase_label(phase),
           pending ? kAmber : imu_phase_color(phase));
 
@@ -184,8 +185,8 @@ void draw_imu_wizard(Canvas& c, const View& view) {
     }
 
   } else if (isolate) {
-    c.text({14, 116, 296, 9}, "Moteur deja debranche hors tension ?", kAmber);
-    c.text({14, 132, 296, 9}, "Roues degagees et voiture stable ?", kAmber);
+    c.text({14, 116, 296, 9}, "Moteur débranché hors tension ?", kAmber);
+    c.text({14, 132, 296, 9}, "Roues dégagées et voiture stable ?", kAmber);
   } else if (record) {
     c.text({14, 116, 296, 9}, s.imu_cal_valid ? "Calibration actuelle valide" :
              "Calibration actuelle invalide", s.imu_cal_valid ? kGreen : kAmber);
@@ -196,33 +197,33 @@ void draw_imu_wizard(Canvas& c, const View& view) {
   const auto detail = imu_reason_label(s.imu_cal_reason);
   const char* action = "Croix pour capturer   Rond pour annuler";
   if (interrupted) {
-    c.text({14, 165, 290, 9}, "Verifier la liaison avant de reprendre.", kAmber);
-    c.text({14, 177, 290, 9}, "Consulter ensuite la memoire IMU.", kMuted);
+    c.text({14, 165, 290, 9}, "Vérifier la liaison avant de reprendre.", kAmber);
+    c.text({14, 177, 290, 9}, "Consulter ensuite la mémoire IMU.", kMuted);
     action = "Rond pour sortir";
   } else if (isolate) {
-    c.text({14, 165, 290, 9}, "Confirmer le moteur physiquement debranche.", kWhite);
-    c.text({14, 177, 290, 9}, "Fleche haut pour consulter la memoire.", kMuted);
+    c.text({14, 165, 290, 9}, "Ne jamais débrancher le moteur sous tension.", kWhite);
+    c.text({14, 177, 290, 9}, "Flèche haut pour consulter la mémoire.", kMuted);
     action = "Croix pour confirmer   Rond pour annuler";
   } else if (record || committed) {
-    if (committed) c.text({14, 165, 290, 9}, "IMU enregistree et relue", kGreen);
-    c.text({14, 177, 130, 9}, "Revision en memoire", kMuted);
+    if (committed) c.text({14, 165, 290, 9}, "IMU enregistrée et relue", kGreen);
+    c.text({14, 177, 130, 9}, "Révision en mémoire", kMuted);
     c.text({146, 177, 100, 9}, integer(s.imu_cal_valid, s.imu_cal_revision).view(), kWhite);
     action = "Croix pour quitter le service";
   } else if (phase == ImuPhase::Error || phase == ImuPhase::Cancelled) {
     c.text({14, 165, 290, 9}, detail, kAmber);
-    c.text({14, 177, 290, 9}, "Verifier la calibration en memoire.", kMuted);
+    c.text({14, 177, 290, 9}, "Vérifier la calibration en mémoire.", kMuted);
     action = "Rond pour sortir";
   } else if (phase == ImuPhase::Retry) {
     c.text({14, 165, 290, 9}, detail, kAmber);
-    action = "Croix pour reessayer   Rond pour annuler";
+    action = "Croix pour réessayer   Rond pour annuler";
   } else if (phase == ImuPhase::Review) {
-    c.text({14, 165, 290, 9}, "Six faces, gyroscope et lacet valides.", kGreen);
+    c.text({14, 165, 290, 9}, "Six faces, gyroscope et lacet validés.", kGreen);
     action = "Croix pour enregistrer   Rond pour annuler";
   } else if (pending || phase == ImuPhase::Saving) {
-    action = "Attendre la reponse de la voiture";
+    action = "Attendre la réponse de la voiture";
   } else {
     c.text({14, 165, 290, 9}, step == 8 ? "Immobile 6 s pour le gyroscope" :
-           step == 9 ? "Immobile 3 s, rotation a gauche, immobile 3 s" :
+           step == 9 ? "Immobile 3 s, rotation à gauche, immobile 3 s" :
                        "Maintenir la position 3 s", kWhite);
     if (measuring) action = "Mesure en cours   Rond pour annuler";
   }
@@ -428,10 +429,23 @@ void page_system(Canvas& c, const View& view) {
   const bool car = wire::radio_link_ok(s) && (s.validity & kCarValid);
   const bool armed = s.local_state == State::Armed || s.local_state == State::ArmPending ||
                      (car && s.car_state == State::Armed);
-  draw_row(c, 2, "Calibration IMU", !car ? "SANS LIEN" : armed ? "DESARMER" :
-           (s.steering || s.accel || s.brake) ? "AU NEUTRE" : "OUVRIR",
-           sel == 2, false, !car || armed);
-  draw_row(c, 3, "Qualification ESC", "SERVICE LOCAL", sel == 3, false, true);
+  const auto imu = !car ? "SANS LIEN" : armed ? "DESARMER" :
+                   !(s.flags & 64u) ? "VOLANT+PED." : !(s.flags & 1u) ? "VERIFIER USB" :
+                   (s.steering || s.accel || s.brake) ? "AU NEUTRE" :
+                   (s.flags & 256u) ? "ATTENDRE" : "OUVRIR";
+  draw_row(c, 2, "Calibration IMU", imu, sel == 2, false, !car || armed);
+  if (car && !view.is_demo && !(s.flags & (1u<<10))) {
+    // The station edits only its own limit. Show the vehicle's
+    // independent cap beside it without ever turning it into an editor.
+    const bool editing = view.mode() == UiMode::Edit && s.edit_param == 3 && !armed;
+    draw_row(c, 3, "Accél. station / voiture", "", sel == 3, editing, armed);
+    const int limit = editing ? s.candidate : s.accel_limit_pct;
+    c.text_right({226,133,32,9}, integer(true,limit,"%").view(), editing ? kCyan : kWhite);
+    c.text({264,133,8,9}, "/", kMuted);
+    c.text_right({272,133,32,9}, integer(s.validity & (1u<<11),s.car_accel_cap_pct,"%").view(), kMuted);
+  } else {
+    draw_row(c, 3, "Qualification ESC", "SERVICE LOCAL", sel == 3, false, true);
+  }
 
   const bool diag_ok = view.diag && (view.diag->diag_validity != 0);
   draw_row(c, 4, "Diagnostics",
@@ -439,7 +453,7 @@ void page_system(Canvas& c, const View& view) {
            sel == 4, false, !diag_ok);
 
   const std::uint32_t ver = view.diag ? view.diag->station_version : view.cyd_version;
-  draw_row(c, 5, "Versions & Comms",
+  draw_row(c, 5, car ? "Versions et liaison" : "Versions & Comms",
            version_str(ver != 0, ver).view(), sel == 5, false, false);
 }
 

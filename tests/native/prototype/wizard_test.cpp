@@ -139,6 +139,9 @@ void complete_workflow() {
   f.w.confirm(f.now);
   assert(!f.w.active() && !f.w.visible() && f.w.take_reset() && !f.w.take_reset());
   assert(!f.w.receive(reply,f.now) && !f.project().imu_cal_transaction);
+  f.w.project(committed,f.now);
+  assert(!committed.subpage && !committed.imu_cal_transaction && !committed.imu_cal_valid &&
+         !committed.imu_cal_faces && committed.imu_cal_phase==ImuPhase::Absent);
   f.advance(1); f.advance(500);
   assert(!f.w.open(f.now));
   f.session.car_epoch++;
@@ -297,6 +300,11 @@ void controls() {
   loss.now+=1000;
   loss.event(); loss.run(false);
   assert(!loss.app.imu_active() && loss.app.take_imu_reset());
+  Panel stop;
+  stop.imu();
+  stop.usb.stop_epoch++;
+  stop.send();
+  assert(!stop.app.imu_active() && stop.app.take_imu_reset());
   Panel epoch;
   epoch.imu();
   epoch.app.set_cyd_epoch(3);
@@ -336,6 +344,46 @@ void calibration_evidence() {
   ++p.usb.usb_epoch;
   p.send();
   assert(!p.app.calibrated_here());
+}
+
+void station_limit() {
+  auto select_limit = [](Panel& p) {
+    p.system();
+    for (int i=0;i<3;i++) p.tap(0,4);
+    assert(p.app.selection()==3);
+    p.tap(1);
+  };
+  Panel bench(false);
+  bench.app.vehicle_visible(true);
+  select_limit(bench);
+  assert(!bench.app.param_for_selection(5,3) && bench.app.ui_mode()==0);
+  Panel p;
+  select_limit(p);
+  assert(!p.app.param_for_selection(5,3) && p.app.ui_mode()==0);
+  p.app.vehicle_visible(true);
+  assert(p.app.param_for_selection(5,3)==ParamId::AccelLimitPct);
+  p.tap(1);
+  p.tap(1u<<22);
+  const auto pending=p.app.build_snapshot(p.now);
+  assert(pending.edit_param==3 && pending.candidate==15 && pending.accel_limit_pct==20);
+  p.app.vehicle_visible(false);
+  assert(!p.app.params().is_dirty() && p.app.ui_mode()==0);
+  p.app.vehicle_visible(true);
+  p.tap(1); p.tap(0,4);
+  p.app.lock_controls(true);
+  p.tap(1);
+  assert(!p.app.params().is_dirty() && !p.app.params().is_editing());
+  p.app.lock_controls(false);
+  p.tap(1);
+  for (int i=0;i<6;i++) p.tap(1u<<22);
+  assert(p.app.params().candidate()==0);
+  for (int i=0;i<6;i++) p.tap(1u<<21);
+  assert(p.app.params().candidate()==20);
+  p.tap(1u<<22); p.tap(1);
+  assert(p.app.params().is_dirty() && p.app.params().get(ParamId::AccelLimitPct)==15);
+  assert(!p.app.calibrated_here());
+  ParamStore reboot;
+  assert(reboot.restore(p.app.params().record()) && reboot.get(ParamId::AccelLimitPct)==15);
 }
 
 void display_and_link() {
@@ -390,6 +438,28 @@ void display_and_link() {
   assert(link.epoch_expired(650));
   feed(3,1,650);
   assert(!link.has_fresh_snapshot(650));
+  link=UartLink(3);
+  assert(link.should_send_hello(660));
+  assert(link.epoch_expired(1160));
+  link=UartLink(2);
+  assert(link.should_send_hello(1200));
+  StationApp app(1,2);
+  app.proto_enabled(true);
+  for (unsigned n=1;n<=2;++n) {
+    const auto now=1200+200*n;
+    feed(20*n,1,now);
+    std::array<std::uint8_t,kMaxCobsBytes + 1> buf{};
+    const auto size=link.encode_ui_status(n,true,{buf.data(),buf.size()});
+    assert(size && *size>1);
+    const auto v=rc::wire::Codec{}.decode_uart({buf.data(),*size-1},Direction::CydToStation);
+    assert(v.value && v.value->header.seq==n);
+    const auto& ui=std::get<UiStatus>(v.value->payload);
+    assert(ui.rendered_snapshot_seq==20*n && ui.render_counter==n);
+    assert(app.on_ui_status(ui,1,2,now) && app.cyd_ok(now));
+    assert(!app.on_ui_status(ui,1,2,now+1));
+  }
+  assert(app.on_ui_status({41,2,1,0},1,2,1700));
+  assert(!app.cyd_ok(1700));
 }
 
 }  // namespace
@@ -399,5 +469,6 @@ int main() {
   timeouts_and_interlocks();
   controls();
   calibration_evidence();
+  station_limit();
   display_and_link();
 }

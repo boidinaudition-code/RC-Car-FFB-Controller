@@ -6,10 +6,14 @@ foreach(qualified IN ITEMS 0 1)
     "${ffb_root}/tests/native/usb_transport/ffb_bench_test.cpp"
     "${ffb_root}/components/usb_transport/usb_transport.cpp"
     "${ffb_root}/components/usb_transport/usb_idf_host.cpp"
+    "${ffb_root}/components/safety/safety.cpp"
     "${ffb_root}/components/ffb_model/model.cpp")
   target_include_directories(${ffb_target} PRIVATE
     "${ffb_root}/tests/native/usb_transport/fakes"
     "${ffb_root}/components/usb_transport/include"
+    "${ffb_root}/components/safety/include"
+    "${ffb_root}/components/radio/include"
+    "${ffb_root}/components/wire/include"
     "${ffb_root}/components/ffb_model/include"
     "${ffb_root}/components/contracts/include"
     "${ffb_root}/firmware/station-s3/main")

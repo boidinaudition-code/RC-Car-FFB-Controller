@@ -44,7 +44,7 @@ extern "C" void app_main() {
 
   std::uint64_t epoch{};
   esp_fill_random(&epoch, sizeof(epoch));
-  rc::cyd_app::UartLink link(epoch);
+  static rc::cyd_app::UartLink link(epoch);
 
   bool first = true;
   bool was_linked = false;
@@ -88,14 +88,15 @@ extern "C" void app_main() {
 
     if (linked && ok) ++render_counter;
     const auto rendered = now_ms();
+    const bool render_fault = !ok;
     if (linked && link.has_fresh_snapshot(rendered) &&
-        (!reported || ok == fault_reported ||
+        (!reported || render_fault != fault_reported ||
          (link.snapshot_seq()!=last_rendered_seq && rendered - last_status >= 200))) {
       std::uint8_t out[rc::contracts::kMaxCobsBytes + 1];
       if (const auto len = link.encode_ui_status(render_counter, ok, {out, sizeof(out)})) {
         uart_write_bytes(kUartPort, out, *len);
         reported = true;
-        fault_reported = !ok;
+        fault_reported = render_fault;
         last_status = rendered;
         last_rendered_seq = link.snapshot_seq();
       }

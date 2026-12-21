@@ -226,7 +226,8 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
     f.ui=panel.display.health;
     if (replaced) { f.ui={}; f.lost=true; }
     const bool active=driving(control.state());
-    app.lock_controls(active);
+    app.lock_controls(active || (linked(f) && driving(f.link.remote_state)));
+    app.vehicle_visible(linked(f));
     f.configured=ctx.storage_ok;
     f.save_failed=ctx.failed;
     f.busy=ctx.writing;

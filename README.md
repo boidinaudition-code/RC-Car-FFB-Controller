@@ -2,7 +2,11 @@
 
 Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G29 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
-**Statut : architecture électrique/logicielle v0.6 ; CAO volant V0.7 approuvée pour prototypage ; intégration véhicule vidéo V0.6 GM3 (prototype sur platine V0.4) + commande V0.5 documentée — aucun montage ni firmware encore validé sur le matériel réel.**
+## Prototype intégré G29 et Rustler
+
+Commencer par le **[guide du prototype et les commandes PowerShell](docs/prototype.md)**. Le profil `RC_PROTOTYPE` relie la station S3, le CYD et la voiture S3 par UART et ESP-NOW chiffré. La première installation permet de vérifier les commandes et de calibrer le LSM6DSOX depuis le volant, sorties inhibées. L’utilisation des sorties demande les mesures du véhicule réel.
+
+Les versions de banc décrites ci-dessous restent indépendantes du prototype. La qualification physique du montage intégré reste à réaliser.
 
 ## Firmware intégré `station-s3` V2 (banc G29 USB + UART v5) — 19/12/2026
 

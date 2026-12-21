@@ -15,7 +15,8 @@ struct Pulses {
 };
 class PulseGuard {
     VehicleCalibrationV1 v_;
-    bool valid_{}, engaged_{}, expired_{};
+    bool valid_{}, expired_{};
+    std::uint8_t neutral_frames_{};
     int previous_{};
 public:
     explicit PulseGuard(VehicleCalibrationV1 v) :
@@ -36,13 +37,19 @@ public:
                 d.esc_us > std::max(v_.esc_neutral_us, max_esc)) {
                 expired_ = true;
             } else {
-                engaged_ = true;
+                // Repeat the neutral command even if steering is already at
+                // center. A single missed pulse must not be our only stop.
+                neutral_frames_ = 3;
                 previous_ = d.steer_us;
                 return {d.steer_us, d.esc_us, true, false};
             }
         }
-        if (!d.armed && !d.center_allowed) engaged_ = false;
-        if (!engaged_) return {0, 0, false, expired_};
+        if (!d.armed && !d.center_allowed) {
+            neutral_frames_ = 0;
+            previous_ = v_.servo_center_us;
+        }
+        if (!neutral_frames_ && previous_ == v_.servo_center_us)
+            return {0, 0, false, expired_};
         // Only a previously armed session can issue a neutralization train.
         // Reduce the last steering offset by at most 4% of that side per frame.
         const int center = v_.servo_center_us;
@@ -51,7 +58,7 @@ public:
         const int span = end > center ? end - center : center - end;
         const int limit = (span + 24) / 25;
         previous_ += std::clamp(center - previous_, -limit, limit);
-        if (previous_ == center) engaged_ = false;
+        if (neutral_frames_) --neutral_frames_;
         return {static_cast<std::uint16_t>(previous_), v_.esc_neutral_us, true, expired_};
     }
 };

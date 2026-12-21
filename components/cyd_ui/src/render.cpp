@@ -177,10 +177,11 @@ void draw_chrome(Canvas& c, const View& view) {
       s.reason!=Reason::FfbLocked && s.reason!=Reason::Usb && !stopping;
   const bool vehicle = !view.is_demo && !(s.flags & (1u<<10)) && (car_valid || s.ffb_cap_permille);
   const bool locked = s.flags & (1u<<11);
-  const auto ffb = vehicle ? (active ? "FFB ON" : locked ? "FFB OFF" : s.ffb_preference ? "FFB REQ" : "FFB ?") :
+  const auto ffb = vehicle ? (active ? "FFB ON" : s.reason==Reason::Usb ? "ERR USB" :
+       locked ? "FFB OFF" : s.ffb_preference ? "FFB PRET" : "FFB ?") :
       (active ? "FFB ON" : s.reason==Reason::Usb ? "ERR USB" :
        stopping ? "STOP..." : confirmed ? "STOP OK" : "FFB ?");
-  c.text({218,9,46,9},ffb,active || (!vehicle && !confirmed) ? kAmber : kMuted);
+  c.text({216,9,48,9},ffb,active || (!vehicle && !confirmed) ? kAmber : kMuted);
 
   if (view.is_demo) {
     c.fill({266, 4, 48, 20}, kPanelAlt);
@@ -202,9 +203,10 @@ void draw_chrome(Canvas& c, const View& view) {
     c.text({86, 224, 42, 9}, integer(car_valid, s.car_fault).view(), kWhite);
     const auto mask=s.local_fault | (car_valid ? s.car_fault : 0u);
     const bool local=(s.local_fault & unsigned(Fault::ConfigInvalid)) && !(s.flags & 64u);
-    const auto detail = local ? "Systeme > Volant + pedales" :
-        (mask & unsigned(Fault::ImuInvalid)) ? "Systeme > Calibration IMU" :
-        (mask & unsigned(Fault::ConfigInvalid)) ? "Configuration incomplete" : "Verifier defauts";
+    const auto detail = s.subpage == 5 ? "Conduite bloquée" :
+        local ? "Système > Volant + pédales" :
+        (mask & unsigned(Fault::ImuInvalid)) ? "Système > Calibration IMU" :
+        (mask & unsigned(Fault::ConfigInvalid)) ? "Configuration incomplète" : "Vérifier défauts";
     c.text_right({130, 224, 182, 9}, view.is_demo ? "DEMO" : detail, kAmber);
     return;
   }
@@ -229,8 +231,8 @@ void draw_chrome(Canvas& c, const View& view) {
                armable ? "Options 1s" :
                s.reason == Reason::NotNeutral ? "Au neutre" : "ARM bloque",
                armed || armable ? kCyan : kAmber);
-        c.text_right({170,224,142,9},active ? "Carre coupe le FFB" :
-                     !available || armed ? "FFB verrouille" : s.ffb_preference ?
+        c.text_right({170,224,142,9},active ? "Carré coupe le FFB" :
+                     !available || armed ? "FFB verrouillé" : s.ffb_preference ?
                      "FFB demande" : "R3 1s pour FFB", active ? kWhite : kMuted);
       } else c.text({8, 224, 78, 9}, "< > Pages", kMuted);
       for (unsigned i = 0; i < kTitles.size(); ++i) {

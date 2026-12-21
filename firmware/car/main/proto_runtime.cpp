@@ -140,6 +140,10 @@ extern "C" void app_main() {
         }
         session.inhibit_driving(imu_busy());
         auto& t = out.telemetry;
+        if (in.link.command_health.valid && in.link.command_rssi > -128) {
+            t.rssi = in.link.command_rssi;
+            t.validity |= 1u << 4;
+        }
         if (in.imu_healthy) {
             t.ax = imu.ax; t.ay = imu.ay; t.az = imu.az;
             t.gx = imu.gx; t.gy = imu.gy; t.gz = imu.gz;

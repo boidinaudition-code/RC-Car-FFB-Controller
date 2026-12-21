@@ -3,7 +3,6 @@
 #include "car_calibration_store.hpp"
 #include "contracts/validation.hpp"
 #include "imu/calibration.hpp"
-#include <algorithm>
 #include <string_view>
 
 namespace rc::car {
@@ -67,7 +66,7 @@ class ImuSession {
     revision_=0;
     frame_={};
     // Withdraw any previously installed record, including after failed writes.
-    pipeline_.calibration({},{});
+    pipeline_.withdraw_calibration();
     const auto facts=store_.capture_imu_ram();
     if(!context_.identity_attested || !facts || !facts->marker.verified ||
        (facts->obstacles & (NotLoaded|LoadContractBroken|GlobalJob|LocalJob|
@@ -248,7 +247,7 @@ class ImuSession {
       if(!write_) { finish(Phase::Error,Reason::SaveFailed); return; }
       raw_us_=0;
       frame_={};
-      pipeline_.calibration({},{});
+      pipeline_.withdraw_calibration();
       resolved_=false;
       flags_=0;
     }

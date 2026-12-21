@@ -21,6 +21,7 @@ struct Observation {
   bool remote_state_valid{}; State remote_state{State::Unknown};
   std::uint32_t remote_fault{};
   std::optional<Telemetry> telemetry{};
+  std::int8_t command_rssi{-128}; // only the last accepted COMMAND
 };
 struct ServiceEnvelope { RadioFrame frame{}; std::uint32_t received_ms{}; };
 // Un seul propriétaire (tâche radio). Jamais appelé depuis le callback Wi-Fi.
@@ -30,7 +31,7 @@ class Session {
   bool begin(std::uint32_t now_ms);
   void tick(std::uint32_t now_ms);
   void receive(Bytes, std::uint32_t now_ms);
-  void receive_at(Bytes, std::uint32_t received_ms, std::uint32_t now_ms);
+  void receive_at(Bytes, std::uint32_t received_ms, std::uint32_t now_ms, std::int8_t rssi=-128);
   void invalidate();
   void set_local_telemetry(const Telemetry& t) { local_=t; }
   void set_outputs_safe(bool safe) { outputs_safe_=safe; }
@@ -63,7 +64,7 @@ class Session {
   }
   std::uint32_t capture_dropped() const { return capture_dropped_; }
  private:
-  void receive_impl(Bytes, std::uint32_t received_ms, std::uint32_t now_ms);
+  void receive_impl(Bytes, std::uint32_t received_ms, std::uint32_t now_ms, std::int8_t rssi);
   std::array<RadioLog,32> capture_{};
   std::uint32_t capture_start_{}, capture_duration_{}, capture_read_{}, capture_write_{}, capture_dropped_{};
   struct Tx {

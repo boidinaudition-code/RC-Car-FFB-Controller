@@ -1,5 +1,6 @@
 #pragma once
 #include "proto_ffb.hpp"
+#include "proto_control.hpp"
 #include <limits>
 
 // Included by the existing USB bench so that enumeration, EP0, DMA and
@@ -30,7 +31,7 @@ struct Drive {
     assert(station.ready(snapshot) && !station.fault(snapshot));
   }
 
-  rc::contracts::FfbOutput tick(bool armed,int position) {
+  rc::contracts::FfbOutput tick(bool armed,int position,bool calibrated=false) {
     // Controls from the preceding cycle. Throttle is deliberately nonzero.
     if (ctrl) finish_control();
     f.t+=10;
@@ -42,7 +43,7 @@ struct Drive {
     snapshot.last_report_ms=input.wheel.received_ms=input.now_ms=f.t;
     const auto r=sample(position,150);
     snapshot.last_report_bytes.assign(r.begin(),r.end());
-    input.wheel.steering_permille=std::int16_t((center-position)/10);
+    if (!calibrated) input.wheel.steering_permille=std::int16_t((center-position)/10);
     auto result=station.step(snapshot,input,session,armed,center);
     f.advance(0);
     return result;
@@ -57,10 +58,73 @@ struct Drive {
     assert((packets.back()==Payload{0x11,0x0b,127,127,0,170,3}));
   }
 };
+
+// Real station grants and safety policy. The incoming telemetry and ARM ACK
+// are synthetic, as are the operator's button edges.
+void operator_sequence() {
+  using namespace rc::contracts;
+  namespace app=rc::prototype;
+  Drive d;
+  app::Control control;
+  app::Frame frame{};
+  frame.configured=frame.controls_qualified=true;
+  frame.ffb_qualified=proto::qualified;
+  frame.panel.page=1;
+  frame.panel.gain_pct=30;
+  frame.panel.center_pct=25;
+  frame.panel.damping_pct=20;
+  frame.link.session=d.session;
+  frame.link.remote_state_valid=true;
+  frame.link.telemetry=Telemetry{};
+  auto& tele=*frame.link.telemetry;
+  tele.state=frame.link.remote_state=State::Disarmed;
+  tele.validity=97; tele.imu_age_ms=4; tele.local_accel_cap_pct=5;
+  const auto step=[&](unsigned held=0,int dx=0) {
+    frame.now=d.f.t+10;
+    frame.offset=dx;
+    frame.wheel=app::axes(d.center+dx,0,d.center,65535,270,0,0);
+    frame.wheel.input_epoch=d.f.transport.epoch();
+    frame.wheel.received_ms=frame.now;
+    frame.pressed=held&~frame.held;
+    frame.released=frame.held&~held;
+    frame.held=held;
+    frame.link.link_health=frame.link.ack_health=frame.ui={true,true,frame.now,frame.now};
+    frame.stop_verified=d.station.ready(d.snapshot);
+    frame.transport_fault=d.station.fault(d.snapshot);
+    auto action=control.step(frame);
+    d.input=action.model;
+    const auto request=d.tick(action.safety.run_allowed,d.center+dx,true);
+    assert(!d.station.fault(d.snapshot));
+    if (!action.safety.ffb_allowed) assert(request.stop_requested);
+    return action;
+  };
+  step(); step(0,500);
+  for (int i=0;i<60;++i) step();
+  assert(step().admissible);
+  for (int i=0;i<100;++i) assert(!step(app::r3).authorized && !out);
+  assert(step(app::r3).authorized==proto::qualified && !out);
+  step();
+  for (int i=0;i<100;++i) assert(!step(app::options).safety.request_arm && !out);
+  assert(step(app::options).safety.request_arm && !out);
+  const auto sent=frame.now;
+  const unsigned epoch=d.f.transport.epoch();
+  frame.link.arm_request={true,d.session,epoch,sent,123};
+  frame.link.arm_confirmation={true,d.session,epoch,123,sent,456,123,sent,sent+10,ArmAckKind::Arm};
+  tele.state=frame.link.remote_state=State::Armed;
+  assert(step().safety.run_allowed && !out);
+  auto o=step(0,3000);
+  assert(o.safety.ffb_allowed==proto::qualified && bool(out)==proto::qualified);
+  if (out) { assert(packets.back()[1]==0x0b); finish_out(); }
+  o=step(app::square,3000);
+  assert(o.safety.run_allowed && !o.safety.ffb_allowed);
+  if (proto::qualified) d.f.stop_end();
+  assert(!step(0,3000).safety.ffb_allowed && !out);
+}
 }
 
 void prototype_ffb_tests() {
   using namespace rc::usb;
+  operator_sequence();
   // No direct bench or console activation. STOP remains available.
   {
     Fixture f;
@@ -182,6 +246,13 @@ void prototype_ffb_tests() {
     d.f.stop_end();
     assert(d.tick(true,35672).stop_requested && !out);
     assert(!d.station.fault(d.snapshot));
+  }
+  {
+    Drive d; d.start(); finish_out();
+    assert(ctrl);
+    finish_control(USB_TRANSFER_STATUS_COMPLETED,15);
+    assert(d.f.host.get_invalid() && d.f.host.ffb_state()==4);
+    d.f.stop_end(4);
   }
   {
     Drive d; d.start(); finish_out();

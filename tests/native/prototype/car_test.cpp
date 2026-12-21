@@ -112,6 +112,36 @@ void service() {
     }
     assert(out.can_begin && out.service_allowed);
 
+    // Saving a good IMU cannot clear the retained fault while a PWM
+    // qualification is still absent. The IMU validity bit is independent.
+    for (unsigned t = 1060; t <= 1640; t += 20) {
+        Frame f = frame(t);
+        f.link.session.car_epoch = 101;
+        out = empty.step(f);
+        assert(!out.run && !out.pwm && out.telemetry.state == State::Failsafe);
+        assert(out.telemetry.fault_mask == (safety::bit(Fault::ImuInvalid) |
+                                            safety::bit(Fault::ConfigInvalid)));
+    }
+    assert(out.can_begin && out.service_allowed);
+
+    for (int event = 0; event < 2; ++event) {
+        Control locked;
+        Frame first = frame(0);
+        first.nc_clear = event != 0;
+        first.stop = event == 1;
+        first.imu_healthy = false;
+        auto fault = locked.step(first);
+        assert(fault.invalidate && !fault.service_allowed);
+        for (unsigned t = 20; t < 900; t += 20) {
+            Frame f = frame(t);
+            f.link.session.car_epoch = 102;
+            f.imu_healthy = false;
+            fault = locked.step(f);
+            assert(!fault.service_allowed && !fault.can_begin && !fault.pwm);
+            assert(fault.telemetry.fault_mask & safety::bit(event ? Fault::StopGt : Fault::StopNc));
+        }
+    }
+
     Control valid(fixture());
     prepare(valid);
     auto f = frame(520);
@@ -180,6 +210,15 @@ void movement() {
 
 void autonomous_stop() {
     PulseGuard guard(fixture());
+    Demand on_center{5, 5, 0, 1400, 1425, true, false};
+    assert(guard.apply(on_center, 5, true).emit);
+    Demand stop{};
+    stop.center_allowed = true;
+    for (unsigned t : {25u, 45u, 65u}) {
+        const auto p = guard.apply(stop, t, true);
+        assert(p.emit && p.esc_us == 1470 && p.steer_us == 1400);
+    }
+    assert(!guard.apply(stop, 85, true).emit);
     Demand d{100, 100, 0, 1750, 1425, true, false};
     assert(!PulseGuard({}).apply(d, 100, true).emit);
     assert(!guard.apply({}, 100, true).emit);

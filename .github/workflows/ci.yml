@@ -12,6 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - firmware: station-prototype-setup
+            project: station-s3
+            target: esp32s3
+          - firmware: car-prototype-setup
+            project: car
+            target: esp32s3
+          - firmware: station-prototype-controls
+            project: station-s3
+            target: esp32s3
           - firmware: station-prototype
             project: station-s3
             target: esp32s3
@@ -91,6 +100,20 @@ jobs:
           out="$GITHUB_WORKSPACE/build/${{ matrix.firmware }}"
           args=()
           case "${{ matrix.firmware }}" in
+            *-prototype-setup|station-prototype-controls)
+              # Exercise the actual installer in its offline build mode.
+              set -e
+              pair="$(mktemp -d)"
+              python tools/rc_pair.py --station-mac 02:00:00:01:02:03 --car-mac 02:00:00:01:02:04 --channel 6 --out "$pair" --bench-isolated
+              target=station
+              if [[ "${{ matrix.firmware }}" == car-prototype-setup ]]; then
+                target=car
+                python tools/rc_car_config.py --dir "$pair" --board S3-020000010204 --mounting ci --servo ci --esc ci --imu ci --qualification ci --axes=+X+Y+Z --address 0x6a
+              elif [[ "${{ matrix.firmware }}" == station-prototype-controls ]]; then
+                args+=(--controls-qualified)
+              fi
+              python tools/rc_prototype.py --out "$pair" --only "$target" --build "${args[@]}" 2>&1 | tee firmware-build.log
+              exit 0 ;;
             station-prototype|car-prototype)
               # Ephemeral test fixture. No binary or local key material is uploaded.
               pair="$(mktemp -d)"

@@ -61,12 +61,18 @@ int main() {
   auto frame=confirm; frame.header.type=RadioType::Command; frame.header.seq=2;
   frame.header.ack_valid=true; frame.header.ack_seq=1; frame.payload=Command{};
   n=codec.encode_radio(frame,Direction::StationToCar,{encoded.data(),encoded.size()}); CHECK(n.value);
+  wifi_pkt_rx_ctrl_t physical{-62}; info.rx_ctrl=&physical;
   clock_us=4000;
   rx_cb(&info,encoded.data(),static_cast<int>(*n.value));
+  physical.rssi=-31; // callback must not retain this pointer
   clock_us=5000;
   const auto updated=b->poll(car,3);
   CHECK(updated==5 && car.take_command().has_value());
   CHECK(car.observation(updated).command_health.last_valid_ms==4);
+  CHECK(car.observation(updated).command_rssi==-62);
+  rx_cb(&info,encoded.data(),static_cast<int>(*n.value)); b->poll(car,5);
+  CHECK(car.observation(5).command_rssi==-62); // replay cannot refresh the indicator
+  CHECK(car.observation(124).command_rssi==-128);
   for(unsigned i=0;i<9;++i) rx_cb(&info,encoded.data(),static_cast<int>(*n.value));
   b->poll(car,5); CHECK(b->rx_dropped()==1);
   CHECK(!car.observation(5).session.valid && car.take_stop() && !car.take_command());

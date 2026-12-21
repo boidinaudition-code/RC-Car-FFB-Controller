@@ -38,7 +38,6 @@ class CarConfigTests(unittest.TestCase):
         digest = hashlib.sha256(manifest).digest()
         expected = ", ".join(f"0x{b:02x}" for b in digest)
         self.assertIn(expected, header)
-        self.args[-1] = "-X-Y+Z"
         self.args[-2:] = ["--axes=-X-Y+Z"]
         self.assertNotIn(expected, self.run_config())
 
@@ -64,6 +63,47 @@ class CarConfigTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.run_config(*attempt)
         self.assertFalse((self.folder / "rc_car_local.hpp").exists())
+
+    def test_existing_installation(self):
+        passive = self.run_config()
+        original = (self.folder / "rc_car_manifest.json").read_bytes()
+        self.args = ["--dir", str(self.folder), "--reuse-manifest"]
+        active = self.run_config(*self.pwm)
+        self.assertIn(passive, active)
+        self.assertEqual(original, (self.folder / "rc_car_manifest.json").read_bytes())
+        loaded = config.load_profile(self.folder)
+        self.assertEqual(loaded["board"], "test1")
+        self.assertEqual(loaded["axes"], "+X+Y+Z")
+        self.assertEqual(loaded["address"], 0x6a)
+        self.assertEqual(loaded["cap_pct"], 6)
+        for field in ("--board", "--esc", "--servo", "--imu", "--qualification",
+                      "--mounting", "--axes", "--address"):
+            with self.assertRaises(SystemExit):
+                self.run_config(field, "0x6a")
+            self.assertEqual((self.folder / "rc_car_local.hpp").read_text("ascii"), active)
+        self.assertEqual(self.run_config(), passive)
+
+    def test_refuse_tampering(self):
+        header = self.run_config()
+        json_path = self.folder / "rc_car_manifest.json"
+        hpp_path = self.folder / "rc_car_local.hpp"
+        manifest = json_path.read_text("ascii")
+        self.args = ["--dir", str(self.folder), "--reuse-manifest"]
+        for bad_json, bad_header in (
+                (manifest + " ", header), (manifest.replace("test1", "test7"), header),
+                (manifest.replace("0x6a", "0x6b"), header), ("[]", header),
+                (manifest, header.replace("+X+Y+Z", "-X-Y+Z")),
+                (manifest, header + "#define EXTRA 1\n"), (manifest, "")):
+            json_path.write_bytes(bad_json.encode("ascii"))
+            hpp_path.write_bytes(bad_header.encode("ascii"))
+            with self.assertRaises(SystemExit):
+                self.run_config(*self.pwm)
+            self.assertEqual(hpp_path.read_bytes(), bad_header.encode("ascii"))
+            self.assertEqual(json_path.read_bytes(), bad_json.encode("ascii"))
+        hpp_path.unlink()
+        with self.assertRaises(SystemExit):
+            self.run_config(*self.pwm)
+        self.assertFalse(hpp_path.exists())
 
 
 if __name__ == "__main__":
