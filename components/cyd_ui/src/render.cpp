@@ -203,9 +203,17 @@ void draw_chrome(Canvas& c, const View& view) {
     c.text({86, 224, 42, 9}, integer(car_valid, s.car_fault).view(), kWhite);
     const auto mask=s.local_fault | (car_valid ? s.car_fault : 0u);
     const bool local=(s.local_fault & unsigned(Fault::ConfigInvalid)) && !(s.flags & 64u);
+    // A virgin car may retain ImuInvalid until a PWM profile is installed.
+    // Live data and an actual calibration result take priority over an old
+    // advisory. Keep both fault masks and the red FAILSAFE header visible.
+    const bool current_imu=car_valid && (s.flags & 4u) && (s.validity & 16u) &&
+        (s.validity & 1024u) && s.imu_age_ms<15;
+    const bool no_pwm=car_valid && !(s.validity & 2048u) &&
+        (s.car_fault & unsigned(Fault::ConfigInvalid));
     const auto detail = s.subpage == 5 ? "Conduite bloquée" :
         local ? "Système > Volant + pédales" :
-        (mask & unsigned(Fault::ImuInvalid)) ? "Système > Calibration IMU" :
+        no_pwm && current_imu ? "IMU OK / PWM inhibé" :
+        (mask & unsigned(Fault::ImuInvalid)) && !current_imu ? "Système > Calibration IMU" :
         (mask & unsigned(Fault::ConfigInvalid)) ? "Configuration incomplète" : "Vérifier défauts";
     c.text_right({130, 224, 182, 9}, view.is_demo ? "DEMO" : detail, kAmber);
     return;

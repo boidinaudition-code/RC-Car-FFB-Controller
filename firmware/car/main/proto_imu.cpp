@@ -26,7 +26,7 @@ struct Mailbox {
   std::optional<ImuCalRequest> action{};
   std::optional<ImuCalStatus> reply{};
   ImuFrame frame{};
-  std::uint64_t generation{}, heartbeat_us{}, updated_us{};
+  std::uint64_t generation{}, heartbeat_us{}, updated_us{}, raw_us{};
   bool enabled{}, authorized{}, entered{}, revoked{}, writing{};
 
   void revoke() {
@@ -68,6 +68,7 @@ void publish(const ImuSession& session, std::uint64_t generation) {
   box.updated_us=clock_us();
   box.expire(box.updated_us);
   box.frame=frame;
+  box.raw_us=session.last_raw_us();
   box.writing=session.writing();
   if(box.generation==generation && box.authorized)
     box.reply=valid ? status : std::nullopt;
@@ -205,6 +206,12 @@ bool imu_request(const ImuCalRequest& r) {
   box.action=r;
   if(r.action==ImuAction::Begin) box.entered=true;
   return true;
+}
+
+bool imu_sampling() {
+  Guard guard;
+  const auto now=clock_us();
+  return box.raw_us && now>=box.raw_us && now-box.raw_us<15000;
 }
 
 bool imu_busy() {

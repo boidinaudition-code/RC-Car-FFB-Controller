@@ -169,7 +169,10 @@ class Provisioning(unittest.TestCase):
     @patch.object(pair, "read_mac", side_effect=lambda port, *a: PORTS[port])
     @patch.object(subprocess, "run")
     def test_setup_imu_and_reuse(self, run, read):
-        output = self.cli(*FLASH, *SETUP)
+        with patch.object(proto.rc_check, "watch") as check:
+            output = self.cli(*FLASH, *SETUP, "--check")
+            check.assert_called_once_with({"cyd":"COM5","station":"COM6","car":"COM7"})
+            self.assertEqual([cmd.args[0][-1] for cmd in run.call_args_list], ["build"]*3+["flash"]*3)
         self.assertNotIn(CAR.hex().upper(), output)
         profile = car_config.load_profile(self.out)
         self.assertEqual(profile["board"], "S3-" + CAR.hex().upper())
@@ -194,6 +197,9 @@ class Provisioning(unittest.TestCase):
         self.assertEqual(car_config.load_profile(self.out), calibrated)
         run.assert_not_called()
         read.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "sans autorisation PWM"):
+            self.cli(*FLASH, "--check")
+        run.assert_not_called()
         self.cli(*FLASH, "--only", "car")
         self.assertEqual(run.call_count, 2)
 

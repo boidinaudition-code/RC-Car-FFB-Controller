@@ -34,7 +34,7 @@ $carPort = Read-Host "Port COM de la voiture"
 Repérer les ports en connectant les cartes une par une. Les deux S3 sont identiques. Vérifier leurs rôles avant le premier appairage. L’exemple suppose un capteur à **0x6a** dont +X pointe vers le nez, +Y vers la gauche et +Z vers le haut. Corriger les deux options selon [le montage réel](prototype-imu.md). Par exemple, avec +Y vers le nez et +X vers la droite, utiliser `--axes=+Y-X+Z`.
 
 ```powershell
-python tools/rc_prototype.py --car-port $carPort --bench-isolated --setup-imu rustler-01 --axes=+X+Y+Z --address 0x6a --build --flash
+python tools/rc_prototype.py --car-port $carPort --bench-isolated --setup-imu rustler-01 --axes=+X+Y+Z --address 0x6a --build --flash --check
 ```
 
 Le script vérifie les cartes, crée la paire radio et le profil IMU dans `$HOME\RC-local`, compile les trois images puis programme le CYD, la station et la voiture. La station remplace alors le firmware de banc. Conserver ce dossier privé, y compris les clés et le manifeste. Ne pas effacer la NVS. Si le profil existe déjà et correspond au montage, reprendre **sans** les trois options de création.
@@ -44,6 +44,27 @@ python tools/rc_prototype.py --car-port $carPort --bench-isolated --build --flas
 ```
 
 [Autres ports, mises à jour d’une seule carte et diagnostic de la paire](prototype-radio.md)
+
+### Contrôle automatique des liaisons
+
+Laisser les deux S3 sur leurs ports de programmation, le CYD alimenté et le G29 connecté à l’hôte USB, **24 V coupé**. Le contrôle dure au maximum 30 s. Le PC n’envoie aucune commande série. Il lit deux bilans successifs de chaque S3. Chaque bilan couvre une seconde de fonctionnement. Les journaux du PC ne contiennent ni clés ni adresses radio. La S3 station réalise son STOP USB de démarrage habituel.
+
+Si la programmation est terminée et que le contrôle échoue, corriger la liaison puis relancer seulement la lecture. Elle ne modifie aucun fichier d’appairage et ne fait appel ni à esptool ni au compilateur. L’ouverture des ports peut redémarrer les cartes selon le pont série. Garder les sorties isolées.
+
+```powershell
+python tools/rc_prototype.py --car-port $carPort --bench-isolated --check
+```
+
+| Information manquante | Premier point à examiner |
+|---|---|
+| Station ou voiture muette | Vérifier les ports et les versions. Seules les images de première installation émettent les bilans `RCCHK1` sur leurs ports respectifs. |
+| Radio station ou voiture | Vérifier la paire et le canal des deux S3. Le contrôle exige des commandes neutres et de la télémétrie avec progression des acquittements. |
+| Rendu CYD | Vérifier la masse et le croisement TX/RX. La station attend de nouveaux numéros de trames effectivement rendues. |
+| USB G29 + STOP | Vérifier le port hôte, le câble et l’énumération native. L’angle peut rester figé hors 24 V, même avec un résultat USB correct. |
+| NC fermé et PWM inhibé | Vérifier le contact et le faisceau. Après un défaut NC, redémarrer la voiture isolée avec le contact fermé. |
+| Acquisition IMU | Vérifier 3V3, masse, SDA, SCL, tirages et adresse. Des échantillons horodatés récents sont requis, même avant la première calibration. |
+
+Les deux résultats supplémentaires sur le dossier G29 et les mesures IMU calibrées peuvent rester à vérifier au premier lancement. Le contrôle ne mesure ni la tension moteur ni le couple, et n’autorise aucun mouvement. Après installation des profils de conduite, utiliser le CYD. Le contrôle USB ne remplace pas les essais physiques.
 
 ## 3. Premier démarrage et calibration
 

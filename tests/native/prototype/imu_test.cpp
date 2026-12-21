@@ -171,7 +171,9 @@ void test_failures() {
   CHECK(r.status().phase==ImuPhase::Cancelled && r.status().reason==ImuReason::Timeout);
   r.service.withdraw();
   r.through_review();
+  CHECK(r.service.last_raw_us() && r.now-r.service.last_raw_us()<15000);
   r.service.tick(r.now+15000);
+  CHECK(!r.service.last_raw_us());
   CHECK(r.status().reason==ImuReason::Sensor);
   CHECK(!r.request(10,ImuAction::Save,10));
   r.service.withdraw();

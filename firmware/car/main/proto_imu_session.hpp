@@ -116,6 +116,7 @@ class ImuSession {
              imu::Pipeline& pipeline, imu::Calibration& engine)
     :store_(store),context_(context),pipeline_(pipeline),engine_(engine) {}
 
+  std::uint64_t last_raw_us() const { return raw_us_; }
   bool load() { return reload(); }
   ImuFrame frame() const { return frame_; }
   std::optional<ImuCalStatus> status() const { return reply_; }

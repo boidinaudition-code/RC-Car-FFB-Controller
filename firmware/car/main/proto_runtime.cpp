@@ -3,6 +3,9 @@
 #include "proto_pwm.hpp"
 #include "proto_vehicle.hpp"
 #include "radio/prototype.hpp"
+#ifndef RC_CAR_REVISION
+#include "radio/setup_probe.hpp"
+#endif
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_task_wdt.h"
@@ -94,6 +97,10 @@ extern "C" void app_main() {
     static radio::Session session(radio::Role::Car, *backend);
     Control control(vehicle);
     Reporter reporter;
+#ifndef RC_CAR_REVISION
+    static radio::SetupProbe probe;
+    probe.start('C');
+#endif
     auto first_fault = reset_fault();
     ESP_LOGI(tag, "Prototype. PWM profile=%s, cap=%u%%, NC=%s",
              valid_vehicle(vehicle) ? "loaded" : "disabled",
@@ -158,6 +165,13 @@ extern "C" void app_main() {
         session.set_outputs_safe(isolated);
         session.set_local_telemetry(t);
         reporter.tick(session, *backend, in, out.invalidate, allowed);
+#ifndef RC_CAR_REVISION
+        const bool radio_ok=!out.invalidate && in.link.session.valid &&
+            safety::fresh(in.link.command_health,in.now_ms,radio::kCommandTimeoutMs) &&
+            safety::fresh(in.link.ack_health,in.now_ms,radio::kCommandTimeoutMs,true);
+        const bool nc_ok=fb.nc_clear && !(t.fault_mask & safety::bit(contracts::Fault::StopNc));
+        probe.sample(in.now_ms,radio_ok,nc_ok && isolated,imu_sampling(),in.imu_healthy);
+#endif
         if (esp_task_wdt_reset() != ESP_OK) {
             pwm_publish({});
             session.invalidate();

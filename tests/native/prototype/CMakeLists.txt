@@ -28,6 +28,6 @@ prototype_test(wizard "${root}/firmware/dashboard-cyd/main/uart_link.cpp"
    "${components}/cyd_ui/src/pages.cpp" "${components}/cyd_ui/src/render.cpp"
    "${components}/cyd_ui/src/canvas.cpp")
 include(ffb.cmake)
-foreach(script IN ITEMS pair car_config)
+foreach(script IN ITEMS pair car_config check)
   add_test(NAME prototype_${script} COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/${script}_test.py")
 endforeach()

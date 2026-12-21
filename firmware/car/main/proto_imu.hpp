@@ -12,6 +12,7 @@ bool imu_start();
 void imu_interlock(contracts::SessionIdentity session, bool isolated_and_healthy);
 bool imu_request(const contracts::ImuCalRequest& request);
 std::optional<contracts::ImuCalStatus> imu_status();
+bool imu_sampling();
 bool imu_busy(); // Excludes ARM/RUN until the tuple changes after a BEGIN.
 bool imu_telemetry(contracts::Telemetry& telemetry);
 } // namespace rc::car

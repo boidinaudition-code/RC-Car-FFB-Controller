@@ -7,9 +7,11 @@ import subprocess
 import sys
 
 if __package__:
+    from . import rc_check
     from . import rc_pair as pair
     from . import rc_car_config as car_config
 else:
+    import rc_check
     import rc_pair as pair
     import rc_car_config as car_config
 
@@ -55,6 +57,8 @@ def parameters():
                    help="Confirme que traction, servo et 24 V sont débranchés. "
                         "Autorise la lecture série et la préparation de la paire locale.")
     p.add_argument("--build", action="store_true", help="Compiler les cartes sélectionnées")
+    p.add_argument("--check", action="store_true",
+                   help="Contrôle série passif des deux S3 après flash ou sans recompilation")
     p.add_argument("--flash", action="store_true", help="Flasher après compilation et vérification des cartes")
     p.add_argument("--unpaired", action="store_true", help="Compilation seule, sans matériel ni clés")
     p.add_argument("--ffb-qualified", action="store_true",
@@ -158,6 +162,18 @@ def run(args):
     if args.only == "cyd" and not args.build:
         raise ValueError("Aucun appairage sur le CYD")
     out = pair.external(args.out)
+    if args.check:
+        if (not args.bench_isolated or args.only or qualified or args.unpaired or
+                args.build != args.flash or (not args.flash and any(
+                    x is not None for x in (args.setup_imu, args.axes, args.address, args.channel)))):
+            raise ValueError("--check requiert les deux images passives et --bench-isolated, "
+                             "seul ou avec --build --flash")
+        if not args.flash:
+            ports = {"station": args.station_port, "car": args.car_port}
+            check_ports(ports)
+            if any(not p or p.startswith(("-", "@")) or "://" in p for p in ports.values()):
+                raise ValueError("Deux ports série locaux sont requis")
+            return rc_check.watch(ports)
     imu_args = (args.setup_imu, args.axes, args.address)
     if any(v is not None for v in imu_args):
         if None in imu_args or not args.bench_isolated or "car" not in targets:
@@ -190,6 +206,8 @@ def run(args):
     if not args.build:
         return
     vehicle = vehicle_profile(out, known) if "car" in targets and not args.unpaired else None
+    if args.check and (not vehicle or vehicle.get("qualify_pwm_50hz")):
+        raise ValueError("--check nécessite un profil IMU sans autorisation PWM")
     if args.flash and "cyd" in targets:
         verify("cyd", ports["cyd"], known)
     commands = {role: idf + configuration(out, role, args.unpaired, args.ffb_qualified, args.controls_qualified)
@@ -210,6 +228,8 @@ def run(args):
         print(f"Flash de {role} sur {ports[role]}", flush=True)
         subprocess.run(cmd + ["-p", ports[role], "flash"], check=True)
     print("Flash terminé. Vérifier les états de démarrage avant de poursuivre.")
+    if args.check:
+        rc_check.watch(ports)
 
 
 def main():

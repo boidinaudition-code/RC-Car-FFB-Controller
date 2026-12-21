@@ -2,6 +2,9 @@
 #include "proto_control.hpp"
 #include "proto_ffb.hpp"
 #include "radio/prototype.hpp"
+#if !defined(RC_CONTROLS_QUALIFIED) && !defined(RC_FFB_QUALIFIED)
+#include "radio/setup_probe.hpp"
+#endif
 #include "esp_task_wdt.h"
 
 extern "C" void station_rtc_start(void);
@@ -194,6 +197,10 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
   if (radio) session.emplace(rc::radio::Role::Station,*radio);
   static Panel panel(boot);
   Control control;
+#if !defined(RC_CONTROLS_QUALIFIED) && !defined(RC_FFB_QUALIFIED)
+  static rc::radio::SetupProbe probe;
+  probe.start('S');
+#endif
   Ffb ffb;
   unsigned last_attempt=now_ms()-600, last_tx=now_ms()-20, usb_count=0, last_buttons=0;
   bool tx_failed=false;
@@ -293,6 +300,10 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
     if (ctx.inhibited) ctx.last_command_ms=f.now;
     auto snap=project(f,out,force,session?session->status(f.now).rtt_ms:std::nullopt);
     panel.send(app,snap,f.now);
+#if !defined(RC_CONTROLS_QUALIFIED) && !defined(RC_FFB_QUALIFIED)
+    probe.sample(f.now,linked(f),rc::safety::fresh(f.ui,f.now,500,true),
+                 f.stop_verified && f.wheel.valid,f.configured && !f.save_failed);
+#endif
     xSemaphoreGive(ctx.mutex);
     if (!active && !driving(out.safety.state) && last_buttons!=f.held) {
       last_buttons=f.held;
