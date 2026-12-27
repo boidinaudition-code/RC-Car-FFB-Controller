@@ -8,6 +8,8 @@ Commencer par le **[guide du prototype et les commandes PowerShell](docs/prototy
 
 Les versions de banc décrites ci-dessous restent indépendantes du prototype. La qualification physique du montage intégré reste à réaliser.
 
+**Banc radio ESP32-S3 ↔ D1 Mini Pro (ESP8266) :** [station G29/CYD](docs/station-d1-radio-banc.md) · [firmware D1](firmware/d1/README.md) · [simulation des deux firmwares](tests/integration/interop/README.md). Ce banc expérimental ne permet ni conduite ni retour de force. Ne pas utiliser l’installateur du prototype à deux S3 pour le D1.
+
 ## Firmware intégré `station-s3` V2 (banc G29 USB + UART v5) — 19/12/2026
 
 - **Bascule USB G29 automatique** : détection identité stricte (VID 0x046D, PID 0xC294, bcdDevice 0x1350) → séquence native `F8 0A 00 00 00 00 00` puis `F8 09 05 01 01 00 00` → réénumération C24F/6400. Machine d'états `ModeSwitchState`, 3 tentatives max, budget par **connexion physique** (reset `switch_attempts_` sur nouvelle connexion, `expected_reconnect_` distingue réénumération interne).

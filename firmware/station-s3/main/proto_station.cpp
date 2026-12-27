@@ -16,8 +16,20 @@ extern "C" void station_rtc_feed(void);
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#ifdef RC_D1_RADIO_BENCH
+#include "d1_bench.hpp"
+#include "sdkconfig.h"
+#if defined(RC_CONTROLS_QUALIFIED) || defined(RC_FFB_QUALIFIED) || defined(RC_ISOLATED_IMU_BENCH)
+#error "RC_D1_RADIO_BENCH is an isolated profile without driving or FFB qualifications"
+#endif
+#if defined(CONFIG_ESP_WIFI_NVS_ENABLED) || defined(CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE) || \
+    defined(CONFIG_ESP_PHY_INIT_DATA_IN_PARTITION)
+#error "RC_D1_RADIO_BENCH requires Wi-Fi and PHY without persistence; use a fresh SDKCONFIG"
+#endif
+#else
 #include "nvs.h"
 #include "nvs_flash.h"
+#endif
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -37,6 +49,13 @@ using namespace rc::station;
 using namespace rc::usb;
 using namespace rc::wire;
 using namespace rc::prototype;
+
+#ifdef RC_D1_RADIO_BENCH
+constexpr bool kD1Bench=true;
+static_assert(!Ffb::qualified, "No USB force lease on the D1 radio bench");
+#else
+constexpr bool kD1Bench=false;
+#endif
 
 constexpr const char* kTag = "station_s3";
 constexpr uart_port_t kUartPort = UART_NUM_1;
@@ -67,9 +86,12 @@ struct AppContext {
   SemaphoreHandle_t mutex = nullptr;
   bool writing=false, storage_ok=false, failed=false, inhibited=false, record_seen=false;
   std::uint32_t last_command_ms=0;
+#ifndef RC_D1_RADIO_BENCH
   nvs_handle_t nvs{};
+#endif
 };
 
+#ifndef RC_D1_RADIO_BENCH
 constexpr const char* kBenchKey="g29_6401_v1";
 bool read_record(nvs_handle_t handle, BenchRecord& data) {
   size_t size=data.size();
@@ -109,6 +131,7 @@ void storage_task(void* arg) {
     if (!ok) vTaskDelay(pdMS_TO_TICKS(5000));
   }
 }
+#endif
 
 class Panel {
  public:
@@ -194,7 +217,15 @@ void sample(Frame& f,const UsbRuntimeSnapshot& u,const StationApp& app) {
 
 void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
   static std::optional<rc::radio::Session> session;
+#ifdef RC_D1_RADIO_BENCH
+  if (radio) {
+    static d1_bench::Backend guarded(*radio);
+    session.emplace(rc::radio::Role::Station,guarded);
+    session->inhibit_driving(true); // Set before the first poll; survives invalidate()/begin().
+  }
+#else
   if (radio) session.emplace(rc::radio::Role::Station,*radio);
+#endif
   static Panel panel(boot);
   Control control;
 #if !defined(RC_CONTROLS_QUALIFIED) && !defined(RC_FFB_QUALIFIED)
@@ -227,13 +258,17 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
       f.lost=session->take_stop();
     }
     f.lost|=tx_failed; tx_failed=false;
+#ifdef RC_D1_RADIO_BENCH
+    // Panel interruptions also set f.lost for safety, not for radio diagnostics.
+    const bool radio_lost=f.lost;
+#endif
     auto& app=ctx.app;
     xSemaphoreTake(ctx.mutex,portMAX_DELAY);
     const bool replaced=panel.read(app,f.now);
     f.ui=panel.display.health;
     if (replaced) { f.ui={}; f.lost=true; }
     const bool active=driving(control.state());
-    app.lock_controls(active || (linked(f) && driving(f.link.remote_state)));
+    app.lock_controls(kD1Bench || active || (linked(f) && driving(f.link.remote_state)));
     app.vehicle_visible(linked(f));
     f.configured=ctx.storage_ok;
     f.save_failed=ctx.failed;
@@ -245,6 +280,7 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
     f.controls_qualified=true;
 #endif
     sample(f,u,app);
+#ifndef RC_D1_RADIO_BENCH
     const bool service=f.configured && !active && !f.lost && !u.ffb_state && can_service(f);
     app.imu_context(f.now,f.link.session,service,
                     f.batch_neutral && rc::safety::neutral(f.wheel),esp_random());
@@ -254,22 +290,32 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
           app.imu_status(*status,evt->received_ms);
       }
     }
+#endif
     app.step(f.now,u);
+#ifndef RC_D1_RADIO_BENCH
     if (!ctx.record_seen && app.params().is_dirty()) app.defer_calibration_save();
     if (app.take_calibration_stop()) ctx.usb.request_ffb_bench(0);
+#endif
     const auto& q=app.qualification();
-    f.wheel.valid&=q.report_fresh && q.steering_qualified && q.pedals_qualified &&
+    const bool hid_ready=f.wheel.valid && q.report_fresh && q.pedals_qualified &&
         q.buttons_qualified && q.usb_native_ready;
+    f.wheel.valid=!kD1Bench && hid_ready && q.steering_qualified;
     f.held=app.held_this_step(); f.observed|=app.observed_this_step();
     f.pressed=app.pressed_this_step(); f.released=app.released_this_step();
     f.button_block=!app.last_decoded().valid || app.last_decoded().dpad_nibble!=8;
     f.panel=app.build_snapshot(f.now);
-    const bool exit=app.take_imu_reset();
+    const bool exit=!kD1Bench && app.take_imu_reset();
     f.calibration=app.imu_visible() || app.waiting_stop() || app.ui_mode()==2 || exit;
     auto out=control.step(f);
+#ifdef RC_D1_RADIO_BENCH
+    out.command=d1_bench::command(out.safety);
+#else
     if (exit && out.command.flags!=kCommandStop) out.command={0,0,0,kCommandDisarm};
+#endif
     if (session) {
+#ifndef RC_D1_RADIO_BENCH
       session->inhibit_driving(app.imu_active());
+#endif
       if (f.link.session.valid) {
         const auto flags=out.command.flags;
         const bool urgent=flags==kCommandStop || flags==kCommandDisarm || flags==kCommandArm;
@@ -277,19 +323,32 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
           if (!radio->tx_available() || !session->send_command(out.command,f.now,u.usb_epoch)) {
             session->invalidate(); tx_failed=true;
           } else last_tx=f.now;
-        } else if (app.imu_active() && radio->tx_available()) {
+        }
+#ifndef RC_D1_RADIO_BENCH
+        else if (app.imu_active() && radio->tx_available()) {
           if (auto req=app.imu_request(f.now)) {
             if (!session->send_service(*req,f.now)) { session->invalidate(); tx_failed=true; }
           }
         }
+#endif
         if (out.invalidate || exit) session->invalidate();
       }
     }
+#ifdef RC_D1_RADIO_BENCH
+    // RCCHK1 needs fresh telemetry and ACK progress on the same tuple AFTER
+    // TX / STOP / DISARM. Never restore the link cleared below for safety.
+    const bool probe_link=!radio_lost && session && linked(f) &&
+        rc::safety::same_session(f.link.session,session->observation(f.now).session);
+#endif
     if (tx_failed || f.lost || exit || out.invalidate) {
       out.model.allowed=false;
       out.safety.ffb_allowed=false;
       f.link={};
     }
+#ifdef RC_D1_RADIO_BENCH
+    // No FFB calculation or lease, including during local UI interactions.
+    const FfbOutput force{0,false,false,true};
+#else
     auto force=ffb.step(u,out.model,f.link.session,out.safety.run_allowed,
                         app.params().calibration().center);
     if (ffb.fault(u) && out.safety.run_allowed && session) {
@@ -298,11 +357,24 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
     }
     ctx.inhibited=driving(out.safety.state) || app.imu_visible() || u.ffb_state!=0;
     if (ctx.inhibited) ctx.last_command_ms=f.now;
+#endif
     auto snap=project(f,out,force,session?session->status(f.now).rtt_ms:std::nullopt);
+#ifdef RC_D1_RADIO_BENCH
+    // A verified, idle USB host is diagnostic evidence, not steering authority.
+    const bool usb_ready=hid_ready && f.stop_verified && !u.ffb_state;
+    snap.flags|=1u<<10; // BENCH: hide the unqualified steering axis on CYD.
+    if (usb_ready) {
+      snap.flags|=1; snap.validity|=2;
+      snap.accel=f.panel.accel; snap.brake=f.panel.brake;
+    }
+#elif !defined(RC_CONTROLS_QUALIFIED) && !defined(RC_FFB_QUALIFIED)
+    const bool usb_ready=f.stop_verified && f.wheel.valid;
+    const bool probe_link=linked(f);
+#endif
     panel.send(app,snap,f.now);
 #if !defined(RC_CONTROLS_QUALIFIED) && !defined(RC_FFB_QUALIFIED)
-    probe.sample(f.now,linked(f),rc::safety::fresh(f.ui,f.now,500,true),
-                 f.stop_verified && f.wheel.valid,f.configured && !f.save_failed);
+    probe.sample(f.now,probe_link,rc::safety::fresh(f.ui,f.now,500,true),
+                 usb_ready,f.configured && !f.save_failed);
 #endif
     xSemaphoreGive(ctx.mutex);
     if (!active && !driving(out.safety.state) && last_buttons!=f.held) {
@@ -325,7 +397,9 @@ void run(AppContext& ctx,rc::radio::EspNowBackend* radio,std::uint64_t boot) {
 
 extern "C" void app_main() {
   init_uart();
+#ifndef RC_D1_RADIO_BENCH
   ESP_ERROR_CHECK(nvs_flash_init()); // preserve existing wheel calibration even on failure
+#endif
   auto* radio=rc::radio::start_prototype(rc::radio::Role::Station);
   std::uint64_t boot{};
   esp_fill_random(&boot,sizeof(boot));
@@ -333,15 +407,22 @@ extern "C" void app_main() {
   static AppContext ctx(boot);
   ctx.mutex=xSemaphoreCreateMutex();
   ESP_ERROR_CHECK(ctx.mutex?ESP_OK:ESP_ERR_NO_MEM);
+#ifndef RC_D1_RADIO_BENCH
   ESP_ERROR_CHECK(nvs_open("rc_station",NVS_READWRITE,&ctx.nvs));
   BenchRecord data{};
   ctx.storage_ok=read_record(ctx.nvs,data) && ctx.app.restore(data);
   ctx.record_seen=ctx.storage_ok;
+#endif
   ctx.app.proto_enabled(true);
-  ctx.app.prototype_steering(true);
+  ctx.app.prototype_steering(!kD1Bench);
   ESP_ERROR_CHECK(ctx.usb.start()?ESP_OK:ESP_FAIL);
+#ifdef RC_D1_RADIO_BENCH
+  ESP_LOGI(kTag,"RC_D1_RADIO_BENCH G29/CYD radio=%u RAM only; ARM/RUN/service/FFB OFF",
+           unsigned(radio!=nullptr));
+#else
   ESP_ERROR_CHECK(xTaskCreate(storage_task,"station_store",4096,&ctx,2,nullptr)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
   ESP_LOGI(kTag,"Prototype G29, radio=%u record=%u ffb_build=%u",unsigned(radio!=nullptr),
            unsigned(ctx.storage_ok),unsigned(Ffb::qualified));
+#endif
   run(ctx,radio,boot);
 }

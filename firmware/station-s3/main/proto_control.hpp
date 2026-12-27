@@ -152,7 +152,15 @@ class Control {
     if (square_off) i.wheel.buttons|=1u<<static_cast<unsigned>(Button::Square);
     i.config_valid=f.configured;
     i.local_stop_clear=!local_stop; i.gt_level=local_stop;
+#ifdef RC_D1_RADIO_BENCH
+    // D1 reports active | latched faults, not the D5 level. Hold only this
+    // indication across gaps: a missing tuple is not a falling edge. Let
+    // station_step handle the first STOP and all other causes as usual.
+    if (link) d1_nc_reported_=(l.remote_fault&bit(Fault::StopNc))!=0;
+    i.nc_clear=!d1_nc_reported_;
+#else
     i.nc_clear=!(l.remote_fault&bit(Fault::StopNc));
+#endif
     i.select_level=disarm;
     i.start_level=(f.held&options) && !(f.released&options);
     i.start_press=i.start_level && (f.pressed&options);
@@ -220,6 +228,9 @@ class Control {
   }
  private:
   safety::StationState state_{};
+#ifdef RC_D1_RADIO_BENCH
+  bool d1_nc_reported_{};
+#endif
   unsigned epoch_{},moved_ms_{},r3_since_{};
   int excursion_{};
   unsigned excursion_ms_{},report_ms_{};

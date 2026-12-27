@@ -280,3 +280,4 @@ add_test(NAME g29_center_panel
   COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_g29_center.py)
 
 add_subdirectory(prototype)
+add_subdirectory(../integration/station station_d1)
