@@ -17,7 +17,7 @@ struct usb_host_client_config_t {
 };
 struct usb_device_desc_t { std::uint16_t idVendor, idProduct; std::uint8_t bMaxPacketSize0{64}; std::uint16_t bcdDevice{}; };
 struct usb_config_desc_t { std::uint8_t bLength,bDescriptorType; std::uint16_t wTotalLength; };
-enum usb_transfer_status_t { USB_TRANSFER_STATUS_COMPLETED, USB_TRANSFER_STATUS_ERROR, USB_TRANSFER_STATUS_NO_DEVICE };
+enum usb_transfer_status_t { USB_TRANSFER_STATUS_COMPLETED, USB_TRANSFER_STATUS_ERROR, USB_TRANSFER_STATUS_NO_DEVICE, USB_TRANSFER_STATUS_CANCELED };
 struct usb_transfer_t {
   std::uint8_t* data_buffer; std::size_t data_buffer_size;
   usb_device_handle_t device_handle; std::uint8_t bEndpointAddress;
@@ -37,3 +37,4 @@ esp_err_t usb_host_transfer_submit_control(usb_host_client_handle_t,usb_transfer
 esp_err_t usb_host_transfer_submit(usb_transfer_t*);
 esp_err_t usb_host_endpoint_halt(usb_device_handle_t,std::uint8_t);
 esp_err_t usb_host_endpoint_flush(usb_device_handle_t,std::uint8_t);
+esp_err_t usb_host_endpoint_clear(usb_device_handle_t,std::uint8_t);

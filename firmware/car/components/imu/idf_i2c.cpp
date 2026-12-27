@@ -26,10 +26,10 @@ Error IdfI2c::close() {
 }
 Error IdfI2c::read(std::uint8_t reg,std::uint8_t* out,std::size_t n,unsigned timeout) {
   if(!device_||!out||!n||n>7||timeout!=1) return Error::Configuration;
-  return convert(i2c_master_transmit_receive(device_,&reg,1,out,n,static_cast<int>(timeout)));
+  return convert(i2c_master_transmit_receive(device_,&reg,1,out,n,static_cast<int>(timeout)+partial_tick_));
 }
 Error IdfI2c::write(std::uint8_t reg,std::uint8_t value,unsigned timeout) {
   if(!device_||timeout!=1) return Error::Configuration;
-  const std::uint8_t bytes[]{reg,value};return convert(i2c_master_transmit(device_,bytes,2,static_cast<int>(timeout)));
+  const std::uint8_t bytes[]{reg,value};return convert(i2c_master_transmit(device_,bytes,2,static_cast<int>(timeout)+partial_tick_));
 }
 } // namespace rc::imu

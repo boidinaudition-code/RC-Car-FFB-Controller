@@ -10,6 +10,16 @@ inline constexpr double kGravity=9.80665, kPi=3.14159265358979323846;
 inline constexpr Transform kIdentity{1,0,0,0,1,0,0,0,1};
 double norm(Vec v);
 bool finite(Vec v);
+// Accumulate on acquisition. On a quiet vehicle the entire bounding box
+// usually fits in the stability sphere. Otherwise check the exact samples.
+// Avoid hundreds of software double divisions and square roots in a single
+// FIFO interval, especially between the two adjacent gyro windows.
+struct WindowStats {
+  Vec sum{}, low{}, high{};
+  void add(Vec sample, bool first);
+  Vec mean(std::size_t count) const;
+  bool stable(const Vec* samples, std::size_t count, double limit) const;
+};
 bool proper_rotation(const Transform& r);
 Vec transform_vector(const Transform& r, Vec v);
 // Extend a free-running u32 acquisition counter. Sample more often than half
@@ -46,6 +56,9 @@ class Lsm6dsox {
   // One bounded FIFO pair. Acquisition timestamp/sequence must come from a
   // qualified FIFO/clock backend, NEVER the time of this I2C read or nominal ODR.
   Error read_pair(const RawSample& timing, RawSample& out);
+  // Timestamped FIFO also uses this decoder after separating the time word.
+  using Pair = std::array<std::array<std::uint8_t,7>,2>;
+  Error decode_pair(const Pair& words, const RawSample& timing, RawSample& out);
   std::uint32_t overruns() const { return overruns_; }
   std::optional<std::uint8_t> identity() const { return identity_; }
   bool configured() const { return configured_; }
@@ -104,6 +117,7 @@ class Pipeline {
 #endif
   bool calibration(const contracts::ImuCalibrationV1& record,
                    const contracts::CalibrationContext& context);
+  void withdraw_calibration() { begin_attempt(); }
   // Volatile attitude must be acquired at flat +Z for 3 continuous seconds.
   bool initialize_flat(const RawSample& s);
   bool process(const RawSample& s);
@@ -116,7 +130,8 @@ class Pipeline {
   std::optional<Vec> raw_accel_bias_m_s2() const { return calibrated_?std::optional<Vec>(ba_):std::nullopt; }
   std::optional<Vec> raw_gyro_bias_rad_s() const { return calibrated_?std::optional<Vec>(bw_):std::nullopt; }
  private:
-  Transform r_{}; Vec ba_{}, bw_{}, up_{}, flat_sum_{};
+  Transform r_{}; Vec ba_{}, bw_{}, up_{};
+  WindowStats flat_a_{}, flat_w_{};
   void begin_attempt();
   bool apply(const contracts::ImuCalibrationV1&,const contracts::CalibrationContext&);
 #ifdef DEV10_NATIVE_PROOF

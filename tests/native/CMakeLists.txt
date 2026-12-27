@@ -73,6 +73,39 @@ add_executable(usb_mode_switch_test usb_transport/mode_switch_test.cpp
 target_include_directories(usb_mode_switch_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
 target_compile_options(usb_mode_switch_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
 add_test(NAME usb_mode_switch COMMAND usb_mode_switch_test)
+add_executable(ffb_bench_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(ffb_bench_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(ffb_bench_test PRIVATE RC_FFB_PREFLIGHT=1)
+target_compile_options(ffb_bench_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME ffb_bench COMMAND ffb_bench_test)
+add_executable(ffb_sim_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(ffb_sim_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(ffb_sim_test PRIVATE RC_FFB_PREFLIGHT=1 RC_FFB_FAKE_MOTOR=1)
+target_compile_options(ffb_sim_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME ffb_sim COMMAND ffb_sim_test)
+
+add_executable(g29_watchdog_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_watchdog_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_watchdog_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1)
+target_compile_options(g29_watchdog_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_watchdog COMMAND g29_watchdog_test)
+add_executable(g29_led_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_led_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_led_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 RC_G29_LED_SILENCE=1)
+target_compile_options(g29_led_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_led COMMAND g29_led_test)
+
+add_executable(g29_wd24_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_wd24_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_wd24_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 RC_G29_WD24=1)
+target_compile_options(g29_wd24_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_wd24 COMMAND g29_wd24_test)
+
 add_test(NAME usb_diagnostic_json
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/usb_transport/check_json.py $<TARGET_FILE:usb_transport_test>)
 
@@ -127,3 +160,124 @@ target_compile_options(station_core_test PRIVATE -Wall -Wextra -Werror -pedantic
 add_test(NAME station_core COMMAND station_core_test)
 
 add_subdirectory(usb_ffb_writer)
+
+add_executable(g29_ramp_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_ramp_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_ramp_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 G29_RAMP_QUAL=1)
+target_compile_options(g29_ramp_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_ramp COMMAND g29_ramp_test)
+
+add_executable(g29_ramp24_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_ramp24_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_ramp24_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 G29_RAMP_QUAL=1 G29_RAMP24=1)
+target_compile_options(g29_ramp24_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_ramp24 COMMAND g29_ramp24_test)
+
+add_executable(g29_ramp24_v2_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_ramp24_v2_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_ramp24_v2_test PRIVATE RC_FFB_PREFLIGHT=1 RC_G29_WATCHDOG=1 G29_RAMP_QUAL=1 G29_RAMP24=1 G29_RAMP24_V2=1)
+target_compile_options(g29_ramp24_v2_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_ramp24_v2 COMMAND g29_ramp24_v2_test)
+
+add_executable(g29_supervised_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_supervised_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_supervised_test PRIVATE RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1)
+target_compile_options(g29_supervised_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_supervised COMMAND g29_supervised_test)
+add_executable(g29_supervised_v2_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_supervised_v2_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_supervised_v2_test PRIVATE RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V2=1)
+target_compile_options(g29_supervised_v2_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_supervised_v2 COMMAND g29_supervised_v2_test)
+add_executable(g29_supervised_v3_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_supervised_v3_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_supervised_v3_test PRIVATE RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V2=1 G29_FFB_SUPERVISED_V3=1)
+target_compile_options(g29_supervised_v3_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_supervised_v3 COMMAND g29_supervised_v3_test)
+add_executable(g29_supervised_v4_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_supervised_v4_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_supervised_v4_test PRIVATE RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V4=1)
+target_compile_options(g29_supervised_v4_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_supervised_v4 COMMAND g29_supervised_v4_test)
+
+add_executable(g29_drive_v5_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_drive_v5_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_drive_v5_test PRIVATE RC_FFB_PREFLIGHT=1
+  G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1)
+target_compile_options(g29_drive_v5_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v5 COMMAND g29_drive_v5_test)
+
+add_executable(g29_drive_lease_test usb_transport/drive_lease_test.cpp)
+target_include_directories(g29_drive_lease_test PRIVATE ${USB_TRANSPORT}/include)
+target_compile_options(g29_drive_lease_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_lease COMMAND g29_drive_lease_test)
+add_test(NAME g29_drive_console
+  COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_g29_drive.py)
+
+add_executable(g29_drive_console_test usb_transport/drive_console_test.cpp)
+target_include_directories(g29_drive_console_test PRIVATE
+  ${USB_TRANSPORT}/include ../../firmware/station-s3/main)
+target_compile_definitions(g29_drive_console_test PRIVATE RC_FFB_PREFLIGHT=1
+  G29_FFB_SUPERVISED_V1=1 G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1)
+target_compile_options(g29_drive_console_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_station_console COMMAND g29_drive_console_test)
+
+set(DRIVE51_FLAGS RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1
+  G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1 G29_FFB_DRIVE_V5_1=1)
+add_executable(g29_drive_v51_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_drive_v51_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_drive_v51_test PRIVATE ${DRIVE51_FLAGS})
+target_compile_options(g29_drive_v51_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v51 COMMAND g29_drive_v51_test)
+add_executable(g29_drive_v51_console_test usb_transport/drive_console_test.cpp)
+target_include_directories(g29_drive_v51_console_test PRIVATE
+  ${USB_TRANSPORT}/include ../../firmware/station-s3/main)
+target_compile_definitions(g29_drive_v51_console_test PRIVATE ${DRIVE51_FLAGS})
+target_compile_options(g29_drive_v51_console_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v51_console COMMAND g29_drive_v51_console_test)
+add_test(NAME g29_last_summary
+  COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_g29_last.py)
+
+set(DRIVE52_FLAGS RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1
+  G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1 G29_FFB_DRIVE_V5_1=1 G29_FFB_DRIVE_V5_2=1)
+add_executable(g29_drive_v52_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_drive_v52_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_drive_v52_test PRIVATE ${DRIVE52_FLAGS})
+target_compile_options(g29_drive_v52_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v52 COMMAND g29_drive_v52_test)
+add_executable(g29_drive_v52_console_test usb_transport/drive_console_test.cpp)
+target_include_directories(g29_drive_v52_console_test PRIVATE
+  ${USB_TRANSPORT}/include ../../firmware/station-s3/main)
+target_compile_definitions(g29_drive_v52_console_test PRIVATE ${DRIVE52_FLAGS})
+target_compile_options(g29_drive_v52_console_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v52_console COMMAND g29_drive_v52_console_test)
+
+set(DRIVE53_FLAGS RC_FFB_PREFLIGHT=1 G29_FFB_SUPERVISED_V1=1
+  G29_FFB_SUPERVISED_V4=1 G29_FFB_DRIVE_V5=1 G29_FFB_DRIVE_V5_1=1 G29_FFB_DRIVE_V5_3=1)
+add_executable(g29_drive_v53_test usb_transport/ffb_bench_test.cpp
+  ${USB_TRANSPORT}/usb_transport.cpp ${USB_TRANSPORT}/usb_idf_host.cpp)
+target_include_directories(g29_drive_v53_test PRIVATE usb_transport/fakes ${USB_TRANSPORT}/include)
+target_compile_definitions(g29_drive_v53_test PRIVATE ${DRIVE53_FLAGS})
+target_compile_options(g29_drive_v53_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v53 COMMAND g29_drive_v53_test)
+add_executable(g29_drive_v53_console_test usb_transport/drive_console_test.cpp)
+target_include_directories(g29_drive_v53_console_test PRIVATE
+  ${USB_TRANSPORT}/include ../../firmware/station-s3/main)
+target_compile_definitions(g29_drive_v53_console_test PRIVATE ${DRIVE53_FLAGS})
+target_compile_options(g29_drive_v53_console_test PRIVATE -Wall -Wextra -Werror -pedantic -UNDEBUG)
+add_test(NAME g29_drive_v53_console COMMAND g29_drive_v53_console_test)
+add_test(NAME g29_center_panel
+  COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_g29_center.py)
+
+add_subdirectory(prototype)
+add_subdirectory(../integration/station station_d1)

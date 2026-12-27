@@ -16,6 +16,27 @@ bool static_flat(Vec f, Vec w) {
 }
 }
 double norm(Vec v) { return std::hypot(v[0],v[1],v[2]); }
+void WindowStats::add(Vec sample, bool first) {
+  if(first) { sum=low=high=sample; return; }
+  for(unsigned i=0;i<3;++i) {
+    sum[i]+=sample[i];
+    low[i]=std::min(low[i],sample[i]);
+    high[i]=std::max(high[i],sample[i]);
+  }
+}
+Vec WindowStats::mean(std::size_t count) const {
+  if(!count) return {};
+  return {sum[0]/count,sum[1]/count,sum[2]/count};
+}
+bool WindowStats::stable(const Vec* samples, std::size_t count, double limit) const {
+  const auto center=mean(count);
+  Vec extent{};
+  for(unsigned i=0;i<3;++i) extent[i]=std::max(high[i]-center[i],center[i]-low[i]);
+  // Keep the original per-sample check at and near the decision boundary.
+  if(norm(extent)<0.99*limit) return true;
+  for(std::size_t i=0;i<count;++i) if(norm(subtract(samples[i],center))>limit) return false;
+  return true;
+}
 bool finite(Vec v) { return std::all_of(v.begin(),v.end(),[](double x){return std::isfinite(x);}); }
 bool proper_rotation(const Transform& r) {
   for(unsigned i=0;i<3;++i) for(unsigned j=0;j<3;++j) {
@@ -63,8 +84,13 @@ Error Lsm6dsox::read_pair(const RawSample& timing, RawSample& out) {
   if(status[1]&0x68) {++overruns_; return fail(Error::Fifo);}
   const unsigned count=status[0]+256u*(status[1]&3u);
   if(count<2) return Error::Stale; // no sample; caller's monotone timeout still runs
-  std::array<std::array<std::uint8_t,7>,2> words{};
+  Pair words{};
   for(auto& word:words) {e=bus_.read(0x78,word.data(),word.size(),1);if(e!=Error::None) return fail(e);}
+  return decode_pair(words,timing,out);
+}
+Error Lsm6dsox::decode_pair(const Pair& words, const RawSample& timing, RawSample& out) {
+  out={}; if(!configured_) return Error::Configuration;
+  auto fail=[this](Error e){configured_=false;counter_seen_=false;return e;};
   const auto tag0=words[0][0]>>3, tag1=words[1][0]>>3;
   const auto ctr0=(words[0][0]>>1)&3, ctr1=(words[1][0]>>1)&3;
   if(!((tag0==1&&tag1==2)||(tag0==2&&tag1==1))||ctr0!=ctr1||
@@ -79,7 +105,7 @@ Error Lsm6dsox::read_pair(const RawSample& timing, RawSample& out) {
     if((word[0]>>3)==1) sample.gyro[i]=raw*0.070*kPi/180;
     else sample.accel[i]=raw*0.000488*kGravity;
   }
-  e=sample_error(sample); if(e!=Error::None) return fail(e);
+  const auto e=sample_error(sample); if(e!=Error::None) return fail(e);
   if(counter_seen_&&(sample.sequence!=static_cast<std::uint32_t>(last_sequence_+1u)||
      sample.acquired_us<=last_acquired_us_||sample.acquired_us-last_acquired_us_<3000||
      sample.acquired_us-last_acquired_us_>=15000)) return fail(Error::Gap);
@@ -140,7 +166,7 @@ bool Pipeline::install(const contracts::CalibrationRecord& rec,const contracts::
 }
 #endif
 void Pipeline::invalidate(Error e) {
-  attitude_=false; seen_=false; flat_seen_=false; flat_count_=0; flat_sum_={};accepted_intervals_=0;
+  attitude_=false; seen_=false; flat_seen_=false; flat_count_=0;accepted_intervals_=0;
   filter_.reset(); latest_={}; error_=e;
 }
 bool Pipeline::calibration(const contracts::ImuCalibrationV1& record, const contracts::CalibrationContext& context) {
@@ -172,14 +198,13 @@ bool Pipeline::initialize_flat(const RawSample& s) {
   if(!flat_seen_) {flat_seen_=true;flat_first_=s.acquired_us;}
   if(flat_count_==flat_accel_.size()) {invalidate(Error::Calibration);return false;}
   flat_accel_[flat_count_]=f;flat_gyro_[flat_count_]=s.gyro;
-  for(unsigned i=0;i<3;++i) flat_sum_[i]+=f[i];
+  flat_a_.add(f,flat_count_==0);
+  flat_w_.add(s.gyro,flat_count_==0);
   ++flat_count_;flat_last_=s.acquired_us;flat_seq_=s.sequence;
   if(s.acquired_us-flat_first_<3000000) return false;
-  Vec mean_a=flat_sum_,mean_w{};
-  for(unsigned i=0;i<3;++i) mean_a[i]/=flat_count_;
-  for(unsigned n=0;n<flat_count_;++n) for(unsigned i=0;i<3;++i) mean_w[i]+=flat_gyro_[n][i]/flat_count_;
-  for(unsigned n=0;n<flat_count_;++n) if(norm(subtract(flat_accel_[n],mean_a))>0.25||norm(subtract(flat_gyro_[n],mean_w))>kPi/180) {invalidate(Error::Calibration);return false;}
-  up_=unit(flat_sum_);attitude_=true; seen_=true;last_us_=warm_us_=s.acquired_us;last_seq_=s.sequence;error_=Error::Warmup;
+  if(!flat_a_.stable(flat_accel_.data(),flat_count_,0.25) ||
+     !flat_w_.stable(flat_gyro_.data(),flat_count_,kPi/180)) {invalidate(Error::Calibration);return false;}
+  up_=unit(flat_a_.sum);attitude_=true; seen_=true;last_us_=warm_us_=s.acquired_us;last_seq_=s.sequence;error_=Error::Warmup;
   filter_.reset(); return true;
 }
 bool Pipeline::process(const RawSample& s) {

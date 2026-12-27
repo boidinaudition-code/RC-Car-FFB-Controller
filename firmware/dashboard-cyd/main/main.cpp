@@ -44,14 +44,21 @@ extern "C" void app_main() {
 
   std::uint64_t epoch{};
   esp_fill_random(&epoch, sizeof(epoch));
-  rc::cyd_app::UartLink link(epoch);
+  static rc::cyd_app::UartLink link(epoch);
 
   bool first = true;
   bool was_linked = false;
-  std::uint32_t render_counter = 0;
+  std::uint32_t render_counter = 0, last_status = 0, last_rendered_seq = 0;
+  bool reported = false, fault_reported = false;
 
   for (;;) {
     const auto now = now_ms();
+    if (link.epoch_expired(now)) {
+      do { esp_fill_random(&epoch, sizeof(epoch)); } while (!epoch || epoch == link.cyd_epoch());
+      link = rc::cyd_app::UartLink(epoch);
+      first = true;
+      reported = fault_reported = false;
+    }
     if (link.should_send_hello(now)) {
       std::uint8_t out[rc::contracts::kMaxCobsBytes + 1];
       if (const auto len = link.encode_hello({out, sizeof(out)})) {
@@ -79,11 +86,19 @@ extern "C" void app_main() {
       first = false;
     }
 
-    if (linked && ok) {
-      ++render_counter;
+    if (linked && ok) ++render_counter;
+    const auto rendered = now_ms();
+    const bool render_fault = !ok;
+    if (linked && link.has_fresh_snapshot(rendered) &&
+        (!reported || render_fault != fault_reported ||
+         (link.snapshot_seq()!=last_rendered_seq && rendered - last_status >= 200))) {
       std::uint8_t out[rc::contracts::kMaxCobsBytes + 1];
       if (const auto len = link.encode_ui_status(render_counter, ok, {out, sizeof(out)})) {
         uart_write_bytes(kUartPort, out, *len);
+        reported = true;
+        fault_reported = render_fault;
+        last_status = rendered;
+        last_rendered_seq = link.snapshot_seq();
       }
     }
   }

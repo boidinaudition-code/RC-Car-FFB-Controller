@@ -79,19 +79,30 @@ void EspNowBackend::on_receive(const esp_now_recv_info_t* info, const std::uint8
   const bool allowed=b->ready_.load(std::memory_order_acquire) && info && info->des_addr &&
       std::equal(b->local_mac_.begin(),b->local_mac_.end(),info->des_addr);
   b->ingress_.push(src,allowed,{data,length>0 ? static_cast<std::size_t>(length) : 0},
-      static_cast<std::uint32_t>(esp_timer_get_time()/1000));
+      static_cast<std::uint32_t>(esp_timer_get_time()/1000),
+      info && info->rx_ctrl ? int(info->rx_ctrl->rssi) : -128);
 }
-void EspNowBackend::poll(Session& session, std::uint32_t now) {
+std::uint32_t EspNowBackend::poll(Session& session, std::uint32_t now) {
+  // Keep the callback's original receipt time. Refresh the deadline clock
+  // after dequeue, even if a callback crossed a millisecond or u32 rollover.
+  const auto advance=[&]() {
+    const auto t=static_cast<std::uint32_t>(esp_timer_get_time()/1000);
+    if(sequence_newer(t,now)) now=t;
+    return now;
+  };
   const bool loss=ingress_.take_loss(); const bool failed=failed_.exchange(false,std::memory_order_acq_rel);
   if(loss || failed || !encrypted_peer_ready()) {
     session.invalidate();
     for(unsigned i=0;i<8;++i) if(!ingress_.pop()) break;
-    return;
+    return advance();
   }
-  session.tick(now);
+  session.tick(advance());
   for(unsigned i=0;i<8;++i) {
     auto p=ingress_.pop(); if(!p) break;
-    session.receive_at({p->data.data(),p->size},p->received_ms,now);
+    session.receive_at({p->data.data(),p->size},p->received_ms,advance(),p->rssi);
   }
+  const auto before=now;
+  if(advance()!=before) session.tick(now);
+  return now;
 }
 } // namespace rc::radio

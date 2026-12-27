@@ -1,4 +1,7 @@
 #include "usb_runtime.hpp"
+#ifdef G29_FFB_SUPERVISED_V1
+#include "supervised_progress.hpp"
+#endif
 #include "usb_diagnostic.hpp"
 #include "usb_idf_host.hpp"
 #include "board_profile.hpp"
@@ -182,7 +185,13 @@ std::atomic<bool> svc_started{false};
 std::atomic<bool> svc_mode_switch_req{false};
 std::atomic<int> svc_idle_req{-1};
 std::atomic<bool> svc_get_req{false};
-int svc_ffb_request=99;
+BenchSpring svc_spring{};
+#ifdef G29_FFB_SUPERVISED_V4
+Pulse4::Settings trial_settings{};
+int trial=9,trial_center{};
+unsigned trial_epoch{},trial_time{};
+#endif
+int svc_ffb_request=kFfbBenchNoRequest;
 std::uint32_t svc_ffb_epoch{}, svc_ffb_ms{};
 
 UsbHostState compute_host_state(const Transport& t, const IdfHost& h) {
@@ -204,8 +213,26 @@ void service_client_task(void*) {
   std::uint32_t last_report_ms = 0;
   std::uint32_t report_seq = 0;
   for (;;) {
-    const auto now = now_ms();
+#ifdef G29_FFB_SUPERVISED_V2
+    rc::supervised::checkpoint(rc::supervised::Target::Usb);
+#endif
     xSemaphoreTake(svc_mutex, portMAX_DELAY);
+    const auto now = now_ms();
+    // STOP déjà reçu : révoquer avant de pomper les événements/actualiser l'effet.
+#ifdef G29_FFB_SUPERVISED_V1
+    if (rc::supervised::stop_needed.exchange(false)) svc_ffb_request=0;
+#endif
+    if (svc_ffb_request==0) {
+#ifdef G29_FFB_SUPERVISED_V4
+      trial=9;
+#endif
+      svc_ffb_request=kFfbBenchNoRequest;
+#ifdef RC_G29_WATCHDOG
+      if (!host.wd_trace.cycles && std::strcmp(svc_snapshot.wd_trace.result,"queued")==0)
+        host.wd_trace.result="cancelled";
+#endif
+      host.ffb_request(0);
+    }
     if (library_failed.exchange(false)) host.abort();
     host.step(now);
 
@@ -233,15 +260,55 @@ void service_client_task(void*) {
       last_report_ms = 0;
     }
 
-    if (svc_ffb_request!=99) {
-      const int cmd=svc_ffb_request; svc_ffb_request=99;
-      if (cmd==0 || (svc_ffb_epoch==transport.epoch() && std::uint32_t(now-svc_ffb_ms)<100))
-        host.ffb_request(cmd);
+    if (svc_ffb_request!=kFfbBenchNoRequest) {
+      const int cmd=svc_ffb_request; svc_ffb_request=kFfbBenchNoRequest;
+      if (cmd==0 || (svc_ffb_epoch==transport.epoch() && std::uint32_t(now-svc_ffb_ms)<100)) {
+        host.ffb_request(cmd,svc_spring);
+      }
+#ifdef RC_G29_WATCHDOG
+      else if (!host.wd_trace.cycles) {
+        host.wd_trace.result=svc_ffb_epoch!=transport.epoch()?"epoch_changed":"queue_timeout";
+      }
+#endif
     }
     const int idle=svc_idle_req.exchange(-1);
     if (idle>=0) host.request_set_idle(static_cast<std::uint8_t>(idle));
     if (svc_get_req.exchange(false)) host.request_get_report();
+#ifdef G29_FFB_SUPERVISED_V4
+    static unsigned rejected=0;
+    static const char* reject_reason="none";
+    if (trial!=9) {
+      if (now-trial_time>=40 || transport.epoch()!=trial_epoch ||
+          !host.request4(trial,trial_epoch,trial_center,trial_settings)) {
+        if (!trial) {
+          ++rejected;
+          reject_reason=now-trial_time>=40?"queue_timeout":
+            transport.epoch()!=trial_epoch?"epoch_changed":"check_center_inputs_or_usb";
+        }
+        if (host.pulse.phase==Pulse4::Ready) host.ffb_request(0);
+      }
+      trial=9;
+    }
+#endif
     UsbRuntimeSnapshot next{};
+#ifdef G29_FFB_SUPERVISED_V4
+    next.pulse=host.pulse;
+    next.native_wait=host.native_wait; next.native_live=host.native_live;
+    next.native_init=host.native_initialized();
+    next.prepare_rejects=rejected;
+    next.prepare_reason=reject_reason;
+#endif
+#ifdef RC_G29_WATCHDOG
+    next.wd_trace=host.wd_trace;
+#endif
+#ifdef RC_PROTOTYPE
+    next.proto_generation=proto::generation.load();
+#endif
+    next.stop_sequence=host.stop_sequence();
+#if defined(G29_FFB_SUPERVISED_V2) || defined(G29_FFB_SUPERVISED_V4) || defined(RC_PROTOTYPE)
+    next.stop_epoch=host.stop_epoch();
+    next.boot_count=host.boot_count();
+#endif
     next.ffb_state=host.ffb_state(); next.ffb_completed=host.ffb_completed(); next.ffb_errors=host.ffb_errors();
     next.get_accepted=host.get_accepted(); next.get_superseded=host.get_superseded();
     next.get_invalid=host.get_invalid();
@@ -287,8 +354,31 @@ void service_client_task(void*) {
       next.last_report_bytes.assign(r.bytes.begin(), r.bytes.begin() + r.size);
     }
 
+#ifdef G29_FFB_SUPERVISED_V3
+    using namespace rc::supervised;
+    static bool waiting_led=false;
+    const unsigned led=led_request.exchange(0);
+    if (led) {
+      waiting_led=host.bench_led(led_epoch.load(),led==1);
+      if (!waiting_led) led_result=3;
+    }
+    if (waiting_led) {
+      if (!transport.connected() || host.ffb_errors() || host.stop_epoch()!=led_epoch.load()) {
+        waiting_led=false;
+        led_result=3;
+      } else if (host.led_result_) {
+        waiting_led=false;
+        led_result=host.led_result_;
+      }
+    }
+#endif
     svc_snapshot = std::move(next);
     xSemaphoreGive(svc_mutex);
+#ifdef G29_FFB_SUPERVISED_V1
+    ++rc::supervised::usb_cycles;
+#elif defined(RC_PROTOTYPE)
+    ++proto::usb_cycles;
+#endif
     vTaskDelay(1);
   }
 }
@@ -333,6 +423,26 @@ UsbRuntimeSnapshot UsbRuntimeService::snapshot_and_drain() {
   return copy;
 }
 
+#ifdef G29_FFB_SUPERVISED_V4
+bool UsbRuntimeService::arm_native() {
+  if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
+  const bool ok=svc_ffb_request==kFfbBenchNoRequest && trial==9 && !rc::supervised::stalled &&
+      !rc::supervised::stop_needed && host.arm_native(now_ms());
+  xSemaphoreGive(svc_mutex);
+  return ok;
+}
+bool UsbRuntimeService::queue4(int sign,unsigned epoch,int center,Pulse4::Settings settings) {
+  if (!settings.valid()) return false;
+  if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
+  const bool ok=trial==9 && svc_ffb_request==kFfbBenchNoRequest &&
+    svc_snapshot.usb_epoch==epoch && svc_snapshot.stop_epoch==epoch &&
+    svc_snapshot.pulse.can_queue(sign) && !svc_snapshot.ffb_state && !svc_snapshot.ffb_errors &&
+    !rc::supervised::stop_needed && !rc::supervised::stalled;
+  if (ok) { trial_settings=settings; trial=sign; trial_center=center; trial_epoch=epoch; trial_time=now_ms(); }
+  xSemaphoreGive(svc_mutex);
+  return ok;
+}
+#endif
 bool UsbRuntimeService::request_set_idle(unsigned ms) {
   if (ms>1020 || ms%4 || state()!=UsbHostState::NativeReady) return false;
   int expected=-1;
@@ -342,13 +452,30 @@ bool UsbRuntimeService::request_get_report() {
   if (state()!=UsbHostState::NativeReady) return false;
   return !svc_get_req.exchange(true);
 }
-bool UsbRuntimeService::request_ffb_bench(int command) {
+bool UsbRuntimeService::request_ffb_bench(int command, BenchSpring spring) {
+#ifdef RC_PROTOTYPE
+  if (command) return false;
+  proto::revoke();
+#endif
+#ifdef G29_FFB_DRIVE_V5
+  if (command) return false;
+  drive5::cancel();
+#endif
+  if (command && !spring.valid()) return false;
+#ifndef RC_FFB_PREFLIGHT
+  (void)command; return false;
+#else
   // Host operations must execute on the registered USB client task.
   if (!svc_mutex || xSemaphoreTake(svc_mutex,portMAX_DELAY)!=pdTRUE) return false;
-  const bool ok=svc_ffb_request==99 || command==0;
-  if (ok) { svc_ffb_request=command; svc_ffb_epoch=svc_snapshot.usb_epoch; svc_ffb_ms=now_ms(); }
+  const bool ok=ffb_bench_command_valid(command) &&
+      (svc_ffb_request==kFfbBenchNoRequest || command==0);
+#ifdef RC_G29_WATCHDOG
+  if (ok && command && !svc_snapshot.wd_trace.cycles) svc_snapshot.wd_trace.result="queued";
+#endif
+  if (ok) { svc_spring=spring; svc_ffb_request=command; svc_ffb_epoch=svc_snapshot.usb_epoch; svc_ffb_ms=now_ms(); }
   xSemaphoreGive(svc_mutex);
   return ok;
+#endif
 }
 UsbHostState UsbRuntimeService::state() const {
   return snapshot().state;

@@ -7,14 +7,14 @@ namespace rc::radio {
 using Mac=std::array<std::uint8_t,6>;
 struct Packet {
   std::array<std::uint8_t,contracts::kMaxDecodedBytes> data{};
-  std::size_t size{}; std::uint32_t received_ms{};
+  std::size_t size{}; std::uint32_t received_ms{}; std::int8_t rssi{-128};
 };
 // SPSC : un producteur Wi-Fi sérialisé, un consommateur tâche radio.
 // Aucun codec, allocation, attente, log ou actionneur dans le callback.
 class Ingress {
  public:
   explicit Ingress(Mac peer) : peer_(peer) {}
-  bool push(const Mac& mac, bool encrypted_peer, contracts::Bytes bytes, std::uint32_t ms) {
+  bool push(const Mac& mac, bool encrypted_peer, contracts::Bytes bytes, std::uint32_t ms, int rssi=-128) {
     if(mac!=peer_ || !encrypted_peer || !bytes.data || bytes.size==0 || bytes.size>contracts::kMaxDecodedBytes) {
       rejected_.fetch_add(1,std::memory_order_relaxed); return false;
     }
@@ -24,6 +24,7 @@ class Ingress {
     }
     auto& p=packets_[w%packets_.size()];
     std::copy_n(bytes.data,bytes.size,p.data.data()); p.size=bytes.size; p.received_ms=ms;
+    p.rssi=(rssi>=-127 && rssi<=0)?static_cast<std::int8_t>(rssi):-128;
     write_.store(w+1,std::memory_order_release); return true;
   }
   std::optional<Packet> pop() {

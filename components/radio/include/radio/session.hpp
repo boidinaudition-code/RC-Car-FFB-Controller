@@ -21,6 +21,7 @@ struct Observation {
   bool remote_state_valid{}; State remote_state{State::Unknown};
   std::uint32_t remote_fault{};
   std::optional<Telemetry> telemetry{};
+  std::int8_t command_rssi{-128}; // only the last accepted COMMAND
 };
 struct ServiceEnvelope { RadioFrame frame{}; std::uint32_t received_ms{}; };
 // Un seul propriétaire (tâche radio). Jamais appelé depuis le callback Wi-Fi.
@@ -30,7 +31,7 @@ class Session {
   bool begin(std::uint32_t now_ms);
   void tick(std::uint32_t now_ms);
   void receive(Bytes, std::uint32_t now_ms);
-  void receive_at(Bytes, std::uint32_t received_ms, std::uint32_t now_ms);
+  void receive_at(Bytes, std::uint32_t received_ms, std::uint32_t now_ms, std::int8_t rssi=-128);
   void invalidate();
   void set_local_telemetry(const Telemetry& t) { local_=t; }
   void set_outputs_safe(bool safe) { outputs_safe_=safe; }
@@ -47,6 +48,8 @@ class Session {
   }
   std::optional<Command> take_command() { auto c=command_; command_.reset(); return c; }
   bool take_stop() { const auto v=stop_; stop_=false; return v; }
+  // Distinguish an explicit peer STOP from the local loss-of-session latch.
+  bool take_received_stop() { const auto v=received_stop_; received_stop_=false; return v; }
   bool take_disarm() { const auto v=disarm_; disarm_=false; return v; }
   RadioLog status(std::uint32_t now_ms) const;
   bool start_capture(std::uint8_t seconds, std::uint32_t now_ms) {
@@ -61,7 +64,7 @@ class Session {
   }
   std::uint32_t capture_dropped() const { return capture_dropped_; }
  private:
-  void receive_impl(Bytes, std::uint32_t received_ms, std::uint32_t now_ms);
+  void receive_impl(Bytes, std::uint32_t received_ms, std::uint32_t now_ms, std::int8_t rssi);
   std::array<RadioLog,32> capture_{};
   std::uint32_t capture_start_{}, capture_duration_{}, capture_read_{}, capture_write_{}, capture_dropped_{};
   struct Tx {
@@ -76,7 +79,7 @@ class Session {
   void accept_ack(const RadioHeader&, const Tx&, std::uint32_t now_ms);
   void reject(Reject r) { ++rejected_; last_reject_=r; }
   std::array<Tx,64> history_{}; std::size_t history_next_{};
-  bool ack_seen_{}, stop_{}, disarm_{};
+  bool ack_seen_{}, stop_{}, disarm_{}, received_stop_{};
   std::uint32_t ack_seq_{}, accepted_{}, rejected_{}, session_id_{};
   std::optional<std::uint32_t> rtt_{};
   Reject last_reject_{Reject::None}; std::optional<Command> command_{};

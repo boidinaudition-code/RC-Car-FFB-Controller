@@ -13,6 +13,7 @@ class StaticWindow {
   unsigned progress() const;
  private:
   std::array<Vec,1002> accel_{},gyro_{};
+  WindowStats a_{}, w_{};
   std::size_t count_{}; bool complete_{};
   std::uint64_t first_{},last_{}; std::uint32_t seq_{};
 };

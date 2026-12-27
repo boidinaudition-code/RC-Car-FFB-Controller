@@ -2,3 +2,6 @@
 /firmware/*/sdkconfig
 /firmware/*/sdkconfig.old
 /firmware/*/build/
+
+# Local G29 bench trial summaries
+ffb-logs/

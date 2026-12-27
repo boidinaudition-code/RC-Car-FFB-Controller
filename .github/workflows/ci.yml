@@ -12,7 +12,66 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - firmware: station-prototype-setup
+            project: station-s3
+            target: esp32s3
+          - firmware: car-prototype-setup
+            project: car
+            target: esp32s3
+          - firmware: station-prototype-controls
+            project: station-s3
+            target: esp32s3
+          - firmware: station-prototype
+            project: station-s3
+            target: esp32s3
+          - firmware: car-prototype
+            project: car
+            target: esp32s3
+          - firmware: station-prototype-passive
+            project: station-s3
+            target: esp32s3
+          - firmware: car-prototype-passive
+            project: car
+            target: esp32s3
+          - firmware: g29-wdt-s3
+            target: esp32s3
+          - firmware: station-drive-v5-3
+            project: station-s3
+            target: esp32s3
+          - firmware: station-drive-v5-2
+            project: station-s3
+            target: esp32s3
+          - firmware: station-drive-v5-1
+            project: station-s3
+            target: esp32s3
+          - firmware: station-drive-v5
+            project: station-s3
+            target: esp32s3
+          - firmware: station-supervised-v4-6
+            project: station-s3
+            target: esp32s3
+          - firmware: station-supervised-v3
+            project: station-s3
+            target: esp32s3
+          - firmware: station-supervised-v2
+            project: station-s3
+            target: esp32s3
+          - firmware: station-supervised
+            project: station-s3
+            target: esp32s3
           - firmware: station-s3
+            target: esp32s3
+          - firmware: station-s3-ffb
+            project: station-s3
+            target: esp32s3
+          - firmware: station-watchdog
+            project: station-s3
+            target: esp32s3
+          - firmware: station-led
+            project: station-s3
+            target: esp32s3
+          - firmware: station-wd24
+            project: station-s3
             target: esp32s3
           - firmware: diag-g29
             target: esp32s3
@@ -39,8 +98,52 @@ jobs:
           set -o pipefail
           . /opt/esp/idf/export.sh
           out="$GITHUB_WORKSPACE/build/${{ matrix.firmware }}"
-          idf.py -C firmware/${{ matrix.project || matrix.firmware }} -B "$out" -D IDF_TARGET=${{ matrix.target }} build 2>&1 | tee firmware-build.log
+          args=()
+          case "${{ matrix.firmware }}" in
+            *-prototype-setup|station-prototype-controls)
+              # Exercise the actual installer in its offline build mode.
+              set -e
+              pair="$(mktemp -d)"
+              python tools/rc_pair.py --station-mac 02:00:00:01:02:03 --car-mac 02:00:00:01:02:04 --channel 6 --out "$pair" --bench-isolated
+              target=station
+              if [[ "${{ matrix.firmware }}" == car-prototype-setup ]]; then
+                target=car
+                python tools/rc_car_config.py --dir "$pair" --board S3-020000010204 --mounting ci --servo ci --esc ci --imu ci --qualification ci --axes=+X+Y+Z --address 0x6a
+              elif [[ "${{ matrix.firmware }}" == station-prototype-controls ]]; then
+                args+=(--controls-qualified)
+              fi
+              python tools/rc_prototype.py --out "$pair" --only "$target" --build "${args[@]}" 2>&1 | tee firmware-build.log
+              exit 0 ;;
+            station-prototype|car-prototype)
+              # Ephemeral test fixture. No binary or local key material is uploaded.
+              pair="$(mktemp -d)"
+              python tools/rc_pair.py --station-mac 02:00:00:01:02:03 --car-mac 02:00:00:01:02:04 --channel 6 --out "$pair" --bench-isolated
+              args+=(-D RC_PROTOTYPE=ON -D RC_PAIRING_DIR="$pair")
+              if [[ "${{ matrix.firmware }}" == station-prototype ]]; then
+                args+=(-D RC_CONTROLS_QUALIFIED=ON -D RC_FFB_QUALIFIED=ON)
+              else
+                python tools/rc_car_config.py --dir "$pair" --board ci --mounting ci --servo ci --esc ci --imu ci --qualification ci --axes +X+Y+Z --address 0x6a --servo-us 1700 1500 1300 --esc-us 1500 1800 --cap-pct 5 --revision 1 --qualify-pwm-50hz
+              fi ;;
+            *-prototype-passive) args+=(-D RC_PROTOTYPE=ON) ;;
+          esac
+          if [[ "${{ matrix.firmware }}" == "station-drive-v5-3" ]]; then args+=(-D G29_FFB_DRIVE_V5_3=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-drive-v5-2" ]]; then args+=(-D G29_FFB_DRIVE_V5_2=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-drive-v5-1" ]]; then args+=(-D G29_FFB_DRIVE_V5_1=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-drive-v5" ]]; then args+=(-D G29_FFB_DRIVE_V5=ON -D CMAKE_EXPORT_COMPILE_COMMANDS=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-supervised-v4-6" ]]; then args+=(-D G29_FFB_SUPERVISED_V4_6=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-supervised-v3" ]]; then args+=(-D G29_FFB_SUPERVISED_V3=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-supervised-v2" ]]; then args+=(-D G29_FFB_SUPERVISED_V2=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-supervised" ]]; then args+=(-D G29_FFB_SUPERVISED_V1=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-s3-ffb" ]]; then args+=(-D RC_FFB_PREFLIGHT=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-watchdog" ]]; then args+=(-D RC_G29_WATCHDOG=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-wd24" ]]; then args+=(-D RC_G29_WD24=ON); fi
+          if [[ "${{ matrix.firmware }}" == "station-led" ]]; then args+=(-D RC_G29_LED_SILENCE=ON); fi
+          idf.py -C firmware/${{ matrix.project || matrix.firmware }} -B "$out" -D IDF_TARGET=${{ matrix.target }} "${args[@]}" build 2>&1 | tee firmware-build.log
           case '${{ matrix.firmware }}' in
+            station-drive-v5-3) grep -Fq -- '-DG29_FFB_DRIVE_V5_3=1' "$out/compile_commands.json" ;;
+            station-drive-v5-2) grep -Fq -- '-DG29_FFB_DRIVE_V5_2=1' "$out/compile_commands.json" ;;
+            station-drive-v5-1) grep -Fq -- '-DG29_FFB_DRIVE_V5_1=1' "$out/compile_commands.json" ;;
+            station-drive-v5) grep -Fq -- '-DG29_FFB_DRIVE_V5=1' "$out/compile_commands.json" ;;
             car|car-imu-bench) python tests/native/imu/check_car_elf.py '${{ matrix.firmware }}' "$out"/*.elf | tee -a firmware-build.log ;;
           esac
       - name: Save build log
@@ -61,6 +164,7 @@ jobs:
           set -o pipefail
           (
             . /opt/esp/idf/export.sh || exit $?
+            c++ -std=c++17 -Wall -Wextra -Werror firmware/g29-wdt-s3/test_plan.cpp -o /tmp/wdt_plan && /tmp/wdt_plan || exit $?
             cmake --version && c++ --version && cmake -S tests/native -B build/native && cmake --build build/native && ctest --test-dir build/native --output-on-failure
           ) 2>&1 | tee native-test.log
       - name: Save test log

@@ -1,4 +1,5 @@
 #include "ffb_model/model.hpp"
+#include "ffb_model/preview.hpp"
 #include "contracts/parameters.hpp"
 #include <cmath>
 #include <cstdlib>
@@ -16,6 +17,15 @@ ffb::Input base() {
   return i;
 }
 int main() {
+  for (auto profile:contracts::kProfileDefaults) {
+    auto replay=ffb::preview(profile);
+    check(replay.valid && replay.stale_stop && replay.peak>0 && replay.peak<=replay.cap,"preview bounds");
+    for (int peak:replay.peaks) check(peak>0,"missing preview effect");
+    profile.gain_pct=0;
+    check(ffb::preview(profile).peak==0,"preview mute");
+    profile.gain_pct=101;
+    check(!ffb::preview(profile).valid,"invalid preview");
+  }
   // Référence v4 : blend 500 ms et accumulateur fractionnaire avant quantification.
   near(ffb::blend(.02,.04,0),.02,"blend start");
   near(ffb::blend(.02,.04,250),.03,"blend midpoint");

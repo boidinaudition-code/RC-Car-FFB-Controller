@@ -27,16 +27,8 @@ bool separated(const std::array<Vec,6>& faces, Vec bias) {
 }
 }
 void StaticWindow::reset() {count_=0;complete_=false;first_=last_=0;seq_=0;}
-Vec StaticWindow::mean_accel() const {
-  Vec mean{};if(!count_) return mean;
-  for(std::size_t n=0;n<count_;++n) for(unsigned i=0;i<3;++i) mean[i]+=accel_[n][i]/count_;
-  return mean;
-}
-Vec StaticWindow::mean_gyro() const {
-  Vec mean{};if(!count_) return mean;
-  for(std::size_t n=0;n<count_;++n) for(unsigned i=0;i<3;++i) mean[i]+=gyro_[n][i]/count_;
-  return mean;
-}
+Vec StaticWindow::mean_accel() const { return a_.mean(count_); }
+Vec StaticWindow::mean_gyro() const { return w_.mean(count_); }
 unsigned StaticWindow::progress() const {return count_?static_cast<unsigned>(std::min<std::uint64_t>(100,(last_-first_)/30000)):0;}
 Reason StaticWindow::append(const RawSample& s, const Transform& r, Vec d, Vec ba, std::optional<Vec> bw) {
   if(complete_) return Reason::InvalidRequest;
@@ -45,10 +37,12 @@ Reason StaticWindow::append(const RawSample& s, const Transform& r, Vec d, Vec b
   if(!static_point(s,r,d,ba,bw)) return cone(transform_vector(r,s.accel),d)?Reason::Moving:Reason::WrongFace;
   if(count_==accel_.size()) return Reason::Sensor;
   if(!count_) first_=s.acquired_us;
+  a_.add(s.accel,count_==0);
+  w_.add(s.gyro,count_==0);
   accel_[count_]=s.accel;gyro_[count_]=s.gyro;++count_;last_=s.acquired_us;seq_=s.sequence;
   if(last_-first_<3000000) return Reason::None;
-  const auto a=mean_accel(), w=mean_gyro();
-  for(std::size_t i=0;i<count_;++i) if(norm(sub(accel_[i],a))>0.25||norm(sub(gyro_[i],w))>kPi/180) return Reason::Moving;
+  const auto a=mean_accel();
+  if(!a_.stable(accel_.data(),count_,0.25) || !w_.stable(gyro_.data(),count_,kPi/180)) return Reason::Moving;
   if(!cone(transform_vector(r,sub(a,ba)),d)) return Reason::WrongFace;
   complete_=true;return Reason::None;
 }
