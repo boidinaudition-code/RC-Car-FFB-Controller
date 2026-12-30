@@ -1,5 +1,7 @@
 # RC-Car-FFB-Controller
 
+> **[Avancement au 30 décembre 2026](docs/ROADMAP.md#point-20261230)** — Le prototype à deux S3 est intégré au dépôt. Le dialogue S3 ↔ D1 passe en simulation ; la liaison physique reste à vérifier. Prochain jalon sur la Rustler : voir la télémétrie réagir sur le CYD, sorties inhibées.
+
 Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G29 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
 ## Prototype intégré G29 et Rustler

@@ -1,5 +1,29 @@
 # Roadmap software — architecture ESP32 autonome v0.6
 
+<a id="point-20261230"></a>
+## Point du 30 décembre 2026 — après la [PR #23](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/pull/23)
+
+**Le logiciel du prototype est intégré, pas encore qualifié pour rouler.** Les trois configurations ci-dessous répondent à des questions différentes. Les jalons datés plus bas conservent l’historique du projet.
+
+| Configuration | Acquis dans `main` (`f91f2fd`) | Ce qui reste à démontrer |
+| --- | --- | --- |
+| [G29 sur banc, DEV-07](g29-ffb-drive-v5-3.md) | La V5.3 permet de régler le ressort de recentrage sur 270°. | Ce réglage local ne valide pas le retour de force piloté par les mouvements de la voiture. |
+| [Station S3 et D1 Mini Pro, DEV-18](station-d1-radio-banc.md) | Les deux firmwares dialoguent en simulation, sans actionnement. | Vérifier les échanges sur les cartes réelles et rapprocher les journaux série des deux côtés. Le D1 ne remplace pas la S3 du véhicule. |
+| [Prototype Rustler, DEV-18](prototype.md) | La station lit le G29, pilote le CYD par UART et échange avec la S3 voiture par ESP-NOW chiffré. L’assistant de calibration du LSM6DSOX est intégré. | Qualifier la chaîne complète sur le châssis, depuis le capteur jusqu’à l’affichage. |
+
+### Résultat reproductible du 30 décembre
+
+Le [test natif S3 ↔ D1](../tests/integration/interop/README.md) a réussi sur un export Git de `f91f2fd`. Dans le scénario `--ack-stall`, le simulateur a échangé 200 commandes et 200 télémétries. Il a détecté le blocage des acquittements malgré la réception de trames. Le test du STOP D5 simulé a également réussi. Ces résultats ne mesurent ni la portée radio ni le délai d’arrêt physique.
+
+### Prochains essais du prototype à deux S3
+
+- [ ] Après les contrôles électriques préalables, confirmer la liaison voiture sur le CYD, armement, FFB et PWM inhibés.
+- [ ] Calibrer l’IMU, relire la révision enregistrée et vérifier que la page Télémétrie suit les mouvements du châssis. Archiver les observations et les journaux.
+- [ ] Après validation des prérequis du [guide de montage](prototype.md), contrôler la direction électriquement puis mécaniquement. Garder la traction déconnectée pendant ces essais.
+- [ ] Traiter la traction en dernier, après les mesures et validations requises. Ce point d’avancement ne vaut pas autorisation de roulage.
+
+## Historique et plan de référence
+
 **Migration G29 (18/12/2026) :** le G29 est la cible unique ; les mappings, qualifications et références DFGT ci-dessous sont historiques et ne font pas foi pour le G29. Voir [spécification prioritaire](g27-migration.md). Aucun ARM/FFB avant qualification G29.
 
 **Station intégrée G29 V2 — LIVRÉE 19/12/2026** (commit `4fe3a7c`, CI run `50497416338` 9/9 verts) :
