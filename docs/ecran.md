@@ -2,7 +2,9 @@
 
 [Retour au guide du Rustler](../README.md)
 
-La station S3 lit les boutons du G29 et conserve les trois profils. Le CYD affiche les données et confirme à la station que le rendu fonctionne. **Un CYD compatible déjà installé peut rester en place.** La mise à jour par `G29.cmd` concerne les cartes de conduite. L’écran ne se programme séparément que si nécessaire.
+La station S3 lit les boutons du G29 et conserve les trois profils. Le CYD affiche les données et confirme à la station que le rendu fonctionne. La mise à jour par `G29.cmd` concerne les cartes de conduite. Pour changer le sens de l’affichage, mets à jour [l’application du CYD seul](#compiler-et-tester).
+
+Le [pilote ST7789](../station/components/cyd_panel/src/st7789_panel.cpp) applique un demi-tour de **180°** à toute la dalle en paysage. Le texte d’attente, les menus et les jauges gardent les mêmes coordonnées logiques en 320 × 240. Les commandes du G29 et le sens des jauges restent identiques.
 
 ## Branchement sur la station
 
@@ -70,7 +72,17 @@ Depuis la racine du dépôt, dans un terminal ESP-IDF 5.4.2, utilise un réperto
 idf.py -C station/firmware/dashboard-cyd -D IDF_TARGET=esp32 build
 ```
 
-Pour un écran neuf de la même révision, débranche le faisceau UART hors tension, branche uniquement le CYD au PC et remplace `COMx` par son port USB réel.
+Hors tension, débranche le faisceau UART. Branche uniquement le CYD au PC, ferme tout moniteur série et remplace `COMx` par son port USB réel.
+
+**CYD déjà programmé pour le Rustler.** La partition `factory` commence à `0x10000`. Cette commande met à jour l’application seule et conserve le chargeur, la table de partitions et la NVS.
+
+```sh
+idf.py -C station/firmware/dashboard-cyd -p COMx app-flash
+```
+
+Sans la station, le message `Attente liaison UART v5...` doit être lisible à l’endroit. Coupe l’alimentation avant de rebrancher l’UART, puis vérifie que les jauges bougent dans le sens habituel.
+
+**Écran neuf de la même révision.** Installe aussi le chargeur et la table de partitions.
 
 ```sh
 idf.py -C station/firmware/dashboard-cyd -p COMx flash monitor

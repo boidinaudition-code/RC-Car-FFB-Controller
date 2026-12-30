@@ -70,7 +70,8 @@ void St7789Panel::init() {
   ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
   ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, false));
   ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, true));
-  ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, false, true));
+  // Demi-tour du CYD monté en paysage. Le tampon reste en 320 × 240.
+  ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
   panel_ = panel;
 }
 
