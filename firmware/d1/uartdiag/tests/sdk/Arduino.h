@@ -15,6 +15,16 @@ constexpr uint8_t SERIAL_8N1 = 0x1c;
 #define U0S sim_reg('S')
 #define U0IR sim_reg('I')
 #define U0C1 sim_reg('C')
+#define GPI sim_reg('G')
+#define GPF3 sim_reg('M')
+#define IOSWAP sim_reg('W')
+#define U0C0 sim_reg('D')
+#define GPFFS0 4
+#define GPFFS1 5
+#define GPFFS2 8
+#define GPFPU 7
+#define IOSWAPU0 2
+#define UCRXI 19
 #define USRXC 0
 #define USRXD 15
 #define UIPE 2

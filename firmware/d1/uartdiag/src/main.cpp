@@ -1,6 +1,6 @@
-// Diagnostic UART seul, sans commande ni actionneur.
+// Diagnostic GPIO3 et UART V2, sans commande ni actionneur.
 // Le cœur peut activer des diagnostics UART sans DEBUG_ESP_PORT, même avant setup.
-#if !defined(RC_D1_UART_DIAG) || RC_D1_UART_DIAG != 1 || !defined(ESP8266) || \
+#if !defined(RC_D1_UART_DIAG) || RC_D1_UART_DIAG != 2 || !defined(ESP8266) || \
     !defined(ARDUINO_ESP8266_WEMOS_D1MINIPRO) || defined(RC_D1_PWM_STOP) || \
     defined(RC_D1_BENCH) || defined(RC_D1_RADIO) || defined(RC_D1_PWM_SCOPE) || \
     defined(RC_SCOPE_PIN) || defined(RC_D1_LOOPBACK) || defined(RC_D1_SERVO_BENCH) || \
@@ -11,7 +11,7 @@
     defined(DEV_DEBUG_PRINT) || defined(DEBUG_ESP_OOM) || defined(UMM_POISON) || \
     defined(UMM_POISON_CHECK) || defined(UMM_POISON_CHECK_LITE) || \
     defined(UMM_INTEGRITY_CHECK) || defined(DEBUG_SERIAL) || defined(DEBUG_WPA2_EAP_PATCH)
-#error UARTDIAG: use only the isolated uart_diag_d1 profile
+#error UARTDIAG: use only the isolated uart_diag_v2_d1 profile
 #endif
 #include <Arduino.h>
 #include <core_version.h>
@@ -32,33 +32,41 @@ namespace {
 constexpr uint32_t kLate30Us = 30000u, kLate250Us = 250000u;
 constexpr uint32_t kTxLimitUs = 1000000u;
 constexpr size_t kTxBlock = 64;
-constexpr char kBoot[] = "D1 UARTDIAG V1 BOOT\n";
+constexpr char kBoot[] = "D1 UARTDIAG V2 BOOT\n";
 constexpr uint32_t kStopErrors = (1u << UITO) | (1u << UIFR) | (1u << UIPE) |
                                 (1u << UIBD) | (1u << UIOF);
 
 struct Hardware {
-    uint32_t status, raw, conf, at_us;
+    uint32_t status, raw, gpio_before, mux3, swap, conf0, conf, gpio_after, at_us;
 };
 struct Sample {
     Hardware hw;
     int available;
     bool overrun, error;
 };
-enum Index { First, Pre, Post, Late30, Late250, Count };
-constexpr const char* kNames[Count] = {"FIRST", "PRE", "POST", "LATE30", "LATE250"};
+enum Index { PinsIn, PinsOut, First, Pre, Post, Late30, Late250, Count };
+constexpr const char* kNames[Count] = {"PINS_IN", "PINS_OUT", "FIRST", "PRE", "POST", "LATE30", "LATE250"};
+// État trivial en BSS, utilisé avant les constructeurs C++ par le cœur 3.1.2.
 Sample samples[Count];
+unsigned reset_calls;
 
 enum class Phase { Wait30, Wait250, Tx, Done };
 Phase phase = Phase::Wait30;
-char report[896];
+char report[2048];
 size_t length = 0, sent = 0;
 
 Hardware capture_hardware() {
     // Même ordre que raw_rx() de STOP, sans action entre les deux lectures.
     const uint32_t status = U0S;
     const uint32_t raw = U0IR;
+    // Lectures rapprochées et séquentielles, sans toucher à la FIFO ni au routage.
+    const uint32_t gpio_before = GPI;
+    const uint32_t mux3 = GPF3;
+    const uint32_t swap = IOSWAP;
+    const uint32_t conf0 = U0C0;
     const uint32_t conf = U0C1;
-    return {status, raw, conf, micros()};
+    const uint32_t gpio_after = GPI;
+    return {status, raw, gpio_before, mux3, swap, conf0, conf, gpio_after, micros()};
 }
 
 Sample capture_started() {
@@ -82,9 +90,13 @@ bool take_formatted(int n) {
 bool stage_report() {
     length = sizeof kBoot - 1;
     std::memcpy(report, kBoot, length);
-    for (unsigned i = First; i < Count; ++i) {
+    for (unsigned i = PinsIn; i < Count; ++i) {
         const auto& s = samples[i];
         const auto& hw = s.hw;
+        // Les trois bits de sélection de fonction ne sont pas contigus.
+        const unsigned mux = read_bit(hw.mux3, GPFFS0)
+                           | (read_bit(hw.mux3, GPFFS1) << 1)
+                           | (read_bit(hw.mux3, GPFFS2) << 2);
         char available[12]; // int décimal (compte non signé en pratique) + NUL.
         if (i < Post) {
             available[0] = '-';
@@ -94,18 +106,21 @@ bool stage_report() {
             if (n <= 0 || static_cast<size_t>(n) >= sizeof available || s.available < 0) return false;
         }
         if (!take_formatted(std::snprintf(report + length, sizeof report - length,
-                "D1 UARTDIAG V1 %s us=%u fifo=%u raw=%08x timeout=%u frame=%u parity=%u "
-                "break=%u overflow=%u rxd=%u to_en=%u to_thr=%u avail=%s overrun=%c rxerr=%c\n",
+                "D1 UARTDIAG V2 %s us=%u fifo=%u raw=%08x timeout=%u frame=%u parity=%u "
+                "break=%u overflow=%u rxd=%u gpio3=%u gpio3_end=%u mux=%u pullup=%u swap=%u inv=%u "
+                "to_en=%u to_thr=%u avail=%s overrun=%c rxerr=%c\n",
                 kNames[i], static_cast<unsigned>(hw.at_us), fifo_rx(hw.status),
                 static_cast<unsigned>(hw.raw), read_bit(hw.raw, UITO), read_bit(hw.raw, UIFR),
                 read_bit(hw.raw, UIPE), read_bit(hw.raw, UIBD), read_bit(hw.raw, UIOF), read_bit(hw.status, USRXD),
+                read_bit(hw.gpio_before, 3), read_bit(hw.gpio_after, 3), mux,
+                read_bit(hw.mux3, GPFPU), read_bit(hw.swap, IOSWAPU0), read_bit(hw.conf0, UCRXI),
                 read_bit(hw.conf, UCTOE), static_cast<unsigned>((hw.conf >> UCTOT) & 0x7fu),
                 available, i < Post ? '-' : '0' + s.overrun, i < Post ? '-' : '0' + s.error))) return false;
     }
     const Hardware& pre = samples[Pre].hw;
     const unsigned mask = (fifo_rx(pre.status) ? 2u : 0u) | ((pre.raw & kStopErrors) ? 4u : 0u);
     return take_formatted(std::snprintf(report + length, sizeof report - length,
-        "D1 UARTDIAG V1 END pre_mask=%05x\n", mask));
+        "D1 UARTDIAG V2 END pre_mask=%05x\n", mask));
 }
 
 void send_block() {
@@ -131,6 +146,18 @@ void send_block() {
 }
 } // namespace
 
+// Le cœur Arduino 3.1.2 expose resetPins comme alias faible de __resetPins.
+// Préserver l'appel du cœur. Aucune initialisation série, allocation ou émission
+// dans cette fonction. Les relevés incluent uniquement des lectures de registres
+// et micros() (system_get_time). Ils modifient légèrement la chronologie.
+extern "C" void __resetPins();
+extern "C" void resetPins() {
+    samples[PinsIn].hw = capture_hardware();
+    __resetPins();
+    samples[PinsOut].hw = capture_hardware();
+    ++reset_calls;
+}
+
 void setup() {
     samples[First].hw = capture_hardware();
     pinMode(D5, INPUT_PULLUP);
@@ -139,6 +166,8 @@ void setup() {
     samples[Pre].hw = capture_hardware();
     Serial.begin(115200, SERIAL_8N1);
     samples[Post] = capture_started();
+    // Ne jamais présenter des échantillons de démarrage manquants comme des zéros.
+    if (reset_calls != 1u) phase = Phase::Done;
 }
 
 void loop() {
@@ -151,7 +180,7 @@ void loop() {
     case Phase::Wait250:
         if (micros() - samples[Post].hw.at_us < kLate250Us) return;
         samples[Late250] = capture_started();
-        phase = stage_report() ? Phase::Tx : Phase::Done;
+        phase = (reset_calls == 1u && stage_report()) ? Phase::Tx : Phase::Done;
         return;
     case Phase::Tx:
         send_block();

@@ -13,6 +13,7 @@
 #ifdef NDEBUG
 #error Assertions désactivées
 #endif
+extern "C" void resetPins();
 void setup();
 void loop();
 MockSerial Serial;
@@ -22,8 +23,11 @@ struct Inputs {
     uint32_t status = 0, raw = 0, conf = 0;
     int available = 0;
     bool overrun = false, error = false;
+    uint32_t gpio = 0, gpio_end = 0, mux = 0, swap = 0, conf0 = 0;
 };
-Inputs input, after_begin;
+Inputs input, after_pins, after_begin;
+bool alter_pins = false;
+unsigned reset_calls = 0, gpio_reads = 0;
 uint32_t clock_us = 0;
 constexpr uint32_t kBeginUs = 137;
 constexpr uint32_t kTxLimitUs = 1000000;
@@ -34,13 +38,22 @@ size_t fail_after = std::string::npos;
 bool fail_format = false, in_loop = false;
 std::string tx, events;
 std::vector<std::pair<int, size_t>> blocks;
-constexpr std::string_view kPrefix = "D1 UARTDIAG V1 ";
+constexpr std::string_view kPrefix = "D1 UARTDIAG V2 ";
 
 // Assertions non fatales : le RED doit exposer plusieurs écarts mesurables.
 #define CHECK(x) do { if (!(x)) { \
     std::fprintf(stderr, "%s:%d: assertion: %s\n", __FILE__, __LINE__, #x); \
     ++failures; \
 } } while (false)
+
+void boot() {
+    resetPins();
+    CHECK(events == "SIGMWDCGtXSIGMWDCGt");
+    CHECK(reset_calls == 1 && hw_samples == 2 && tx.empty() && formats == 0);
+    setup();
+    CHECK(events == "SIGMWDCGtXSIGMWDCGtSIGMWDCGtpppSIGMWDCGtBSIGMWDCGtAOR");
+    CHECK(reset_calls == 1 && gpio_reads == 10);
+}
 
 void tick(uint32_t at) {
     clock_us = at;
@@ -57,13 +70,13 @@ std::string end(const char* mask) { return sample((std::string("END pre_mask=") 
 
 void at_delays(uint32_t post) {
     tick(post + 29999u);
-    CHECK(hw_samples == 3 && tx.empty() && formats == 0);
+    CHECK(hw_samples == 5 && tx.empty() && formats == 0);
     tick(post + 30000u);
-    CHECK(hw_samples == 4 && tx.empty() && formats == 0);
+    CHECK(hw_samples == 6 && tx.empty() && formats == 0);
     tick(post + 249999u);
-    CHECK(hw_samples == 4 && tx.empty() && formats == 0);
+    CHECK(hw_samples == 6 && tx.empty() && formats == 0);
     tick(post + 250000u);
-    CHECK(hw_samples == 5 && driver_samples == 3 && tx.empty());
+    CHECK(hw_samples == 7 && driver_samples == 3 && tx.empty());
 }
 void drain(uint32_t since) {
     for (uint32_t i = 1; i <= 80; ++i) tick(since + i);
@@ -71,30 +84,36 @@ void drain(uint32_t since) {
 
 void exact_report() {
     clock_us = 90;
-    input = {0x8065, 0x80000101u, 0xff123456u, 0, true, true};
-    after_begin = {0x8002, 0x00000004u, 0x01000010u, 17, true, true};
-    setup();
-    CHECK(events == "SICtpppSICtBSICtAOR");
-    CHECK(begun == 1 && pin_calls == 3 && hw_samples == 3 && driver_samples == 1);
+    input = {0x8065, 0x80000101u, 0xff123456u, 0, true, true,
+             0x8, 0, 0x1a0, 0x4, 0x80000};
+    alter_pins = true;
+    after_pins = {0x8065, 0x80000101u, 0xff123456u, 0, true, true,
+                  0xfffffff7u, 8, 0x10, 0xfffffffbu, 0xfff7ffffu};
+    after_begin = {0x8002, 0x00000004u, 0x01000010u, 17, true, true,
+                   0x8, 0x8, 0x80, 0, 0};
+    boot();
+    CHECK(begun == 1 && pin_calls == 3 && hw_samples == 5 && driver_samples == 1);
     CHECK(!input.overrun && !input.error && tx.empty() && formats == 0);
     const uint32_t post = 227;
     tick(post + 29999u);
-    CHECK(hw_samples == 3 && tx.empty() && formats == 0);
+    CHECK(hw_samples == 5 && tx.empty() && formats == 0);
     input = {0x7f0000u, 0x00000088u, 0x03000000u, 0, false, false};
     tick(post + 34021u);
-    CHECK(hw_samples == 4 && tx.empty() && formats == 0);
-    input = {0x8010, 0x00000010u, 0x80000000u, 35, false, true};
+    CHECK(hw_samples == 6 && tx.empty() && formats == 0);
+    input = {0x8010, 0x00000010u, 0x80000000u, 35, false, true, 0, 8, 0x10};
     tick(post + 250000u - 1);
-    CHECK(hw_samples == 4 && tx.empty() && formats == 0);
+    CHECK(hw_samples == 6 && tx.empty() && formats == 0);
     tick(post + 257777u);
-    CHECK(hw_samples == 5 && driver_samples == 3 && !input.error && tx.empty());
+    CHECK(hw_samples == 7 && driver_samples == 3 && !input.error && tx.empty());
     drain(post + 257777u);
     const std::string expected = sample("BOOT")
-        + sample("FIRST us=90 fifo=101 raw=80000101 timeout=1 frame=0 parity=0 break=0 overflow=0 rxd=1 to_en=1 to_thr=127 avail=- overrun=- rxerr=-")
-        + sample("PRE us=90 fifo=101 raw=80000101 timeout=1 frame=0 parity=0 break=0 overflow=0 rxd=1 to_en=1 to_thr=127 avail=- overrun=- rxerr=-")
-        + sample("POST us=227 fifo=2 raw=00000004 timeout=0 frame=0 parity=1 break=0 overflow=0 rxd=1 to_en=0 to_thr=1 avail=17 overrun=1 rxerr=1")
-        + sample("LATE30 us=34248 fifo=0 raw=00000088 timeout=0 frame=1 parity=0 break=1 overflow=0 rxd=0 to_en=0 to_thr=3 avail=0 overrun=0 rxerr=0")
-        + sample("LATE250 us=258004 fifo=16 raw=00000010 timeout=0 frame=0 parity=0 break=0 overflow=1 rxd=1 to_en=1 to_thr=0 avail=35 overrun=0 rxerr=1")
+        + sample("PINS_IN us=90 fifo=101 raw=80000101 timeout=1 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=1 gpio3_end=0 mux=6 pullup=1 swap=1 inv=1 to_en=1 to_thr=127 avail=- overrun=- rxerr=-")
+        + sample("PINS_OUT us=90 fifo=101 raw=80000101 timeout=1 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=0 gpio3_end=1 mux=1 pullup=0 swap=0 inv=0 to_en=1 to_thr=127 avail=- overrun=- rxerr=-")
+        + sample("FIRST us=90 fifo=101 raw=80000101 timeout=1 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=0 gpio3_end=1 mux=1 pullup=0 swap=0 inv=0 to_en=1 to_thr=127 avail=- overrun=- rxerr=-")
+        + sample("PRE us=90 fifo=101 raw=80000101 timeout=1 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=0 gpio3_end=1 mux=1 pullup=0 swap=0 inv=0 to_en=1 to_thr=127 avail=- overrun=- rxerr=-")
+        + sample("POST us=227 fifo=2 raw=00000004 timeout=0 frame=0 parity=1 break=0 overflow=0 rxd=1 gpio3=1 gpio3_end=1 mux=0 pullup=1 swap=0 inv=0 to_en=0 to_thr=1 avail=17 overrun=1 rxerr=1")
+        + sample("LATE30 us=34248 fifo=0 raw=00000088 timeout=0 frame=1 parity=0 break=1 overflow=0 rxd=0 gpio3=0 gpio3_end=0 mux=0 pullup=0 swap=0 inv=0 to_en=0 to_thr=3 avail=0 overrun=0 rxerr=0")
+        + sample("LATE250 us=258004 fifo=16 raw=00000010 timeout=0 frame=0 parity=0 break=0 overflow=1 rxd=1 gpio3=0 gpio3_end=1 mux=1 pullup=0 swap=0 inv=0 to_en=1 to_thr=0 avail=35 overrun=0 rxerr=1")
         + end("00006");
     CHECK(tx == expected);
     CHECK(formats > 0);
@@ -106,10 +125,45 @@ void exact_report() {
     CHECK(input.available == 300 && input.overrun && input.error);
 }
 
+void bad_reset_count(unsigned count) {
+    for (unsigned i = 0; i < count; ++i) resetPins();
+    setup();
+    CHECK(reset_calls == count && pin_calls == 3 && begun == 1);
+    CHECK(hw_samples == count * 2 + 3 && driver_samples == 1);
+    const auto saved = events;
+    tick(30137);
+    tick(250137);
+    drain(250137);
+    CHECK(tx.empty() && blocks.empty() && formats == 0 && events == saved);
+}
+
+void simulated_break() {
+    // Hypothèse synthétique, sans aucune mesure du GPIO3 réel.
+    input = {0x8000, 2, 0, 0, false, false, 8, 8, 0x80};
+    alter_pins = true;
+    after_pins = {1, 0x83, 0, 0, false, false, 8, 8, 0x30};
+    after_begin = input;
+    clock_us = 71000;
+    boot();
+    at_delays(71000 + kBeginUs);
+    drain(71000 + kBeginUs + 250000);
+    CHECK(tx.find(" PINS_IN us=71000 fifo=0 raw=00000002") != std::string::npos);
+    CHECK(tx.find(" PINS_OUT us=71000 fifo=1 raw=00000083") != std::string::npos);
+    CHECK(tx.find(sample("PRE us=71000 fifo=1 raw=00000083 timeout=0 frame=0 parity=0 break=1 overflow=0 rxd=0 gpio3=1 gpio3_end=1 mux=3 pullup=0 swap=0 inv=0 to_en=0 to_thr=0 avail=- overrun=- rxerr=-")) != std::string::npos);
+    CHECK(tx.find(sample("POST us=71137 fifo=0 raw=00000002 timeout=0 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=1 gpio3_end=1 mux=0 pullup=1 swap=0 inv=0 to_en=0 to_thr=0 avail=0 overrun=0 rxerr=0")) != std::string::npos);
+    CHECK(tx.find(end("00006")) != std::string::npos);
+    CHECK(gpio_reads == 14 && reset_calls == 1);
+    // Option de test hôte uniquement. Lire les lignes D1 sur la sortie standard.
+    if (std::getenv("UARTDIAG_V2_PRINT_SIM") && failures == 0) {
+        CHECK(std::fwrite(tx.data(), 1, tx.size(), stdout) == tx.size());
+        CHECK(std::fflush(stdout) == 0);
+    }
+}
+
 void mask_case(uint32_t raw, unsigned fifo, const char* mask, const char* decoded) {
     input = {fifo, raw, 0, 0, true, true};
     after_begin = {255, 0xffffffffu, 0, 255, true, true};
-    setup();
+    boot();
     at_delays(kBeginUs);
     drain(kBeginUs + 250000u);
     const auto pre = tx.find(" PRE ");
@@ -126,8 +180,7 @@ void mask_case(uint32_t raw, unsigned fifo, const char* mask, const char* decode
 void different_first() {
     input = {42, 0x100, 0}; // Le premier pinMode fait changer le matériel.
     clock_us = 100;
-    setup();
-    CHECK(events == "SICtpppSICtBSICtAOR");
+    boot();
     at_delays(244);
     drain(250244);
     CHECK(tx.find(" FIRST us=100 fifo=42 raw=00000100") != std::string::npos);
@@ -138,7 +191,7 @@ void different_first() {
 
 void clock_wrap() {
     clock_us = std::numeric_limits<uint32_t>::max() - kBeginUs - 10000u + 1u;
-    setup();
+    boot();
     const uint32_t post = clock_us;
     at_delays(post);
     drain(post + 250000u);
@@ -148,18 +201,18 @@ void clock_wrap() {
 }
 
 void overdue() {
-    setup();
+    boot();
     tick(400137);
-    CHECK(hw_samples == 4 && tx.empty() && formats == 0);
+    CHECK(hw_samples == 6 && tx.empty() && formats == 0);
     tick(410137);
-    CHECK(hw_samples == 5 && tx.empty());
+    CHECK(hw_samples == 7 && tx.empty());
     drain(410137);
     CHECK(tx.find(" LATE30 us=400137 ") != std::string::npos);
     CHECK(tx.find(" LATE250 us=410137 ") != std::string::npos);
 }
 
 void tx_limits() {
-    setup();
+    boot();
     at_delays(kBeginUs);
     const uint32_t start = kBeginUs + 250000u;
     room = 0;
@@ -188,13 +241,13 @@ void tx_limits() {
         if (c == '\n') ++lines;
         else CHECK(c >= ' ' && c <= '~');
     }
-    CHECK(lines == 7);
+    CHECK(lines == 9);
 }
 
 void tx_timeout(bool partial) {
     const uint32_t start = std::numeric_limits<uint32_t>::max() - 300u;
     clock_us = start - 250000u - kBeginUs;
-    setup();
+    boot();
     at_delays(start - 250000u);
     room = partial ? 2 : 1;
     tick(start + 1u);
@@ -210,14 +263,16 @@ void tx_timeout(bool partial) {
 }
 
 void tx_failure(bool final_lf) {
-    setup();
+    boot();
     at_delays(kBeginUs);
-    // Longueur indépendante, via la grammaire et les 5 captures par défaut.
+    // Longueur indépendante, via la grammaire et les 7 captures par défaut.
     if (final_lf) {
-        const std::string hardware = " fifo=0 raw=00000000 timeout=0 frame=0 parity=0 break=0 overflow=0 rxd=0 to_en=0 to_thr=0";
+        const std::string hardware = " fifo=0 raw=00000000 timeout=0 frame=0 parity=0 break=0 overflow=0 rxd=0 gpio3=0 gpio3_end=0 mux=0 pullup=0 swap=0 inv=0 to_en=0 to_thr=0";
         const std::string old = " avail=- overrun=- rxerr=-";
         const std::string now = " avail=0 overrun=0 rxerr=0";
-        fail_after = (sample("BOOT") + sample(("FIRST us=0" + hardware + old).c_str())
+        fail_after = (sample("BOOT") + sample(("PINS_IN us=0" + hardware + old).c_str())
+                      + sample(("PINS_OUT us=0" + hardware + old).c_str())
+                      + sample(("FIRST us=0" + hardware + old).c_str())
                       + sample(("PRE us=0" + hardware + old).c_str())
                       + sample(("POST us=137" + hardware + now).c_str())
                       + sample(("LATE30 us=30137" + hardware + now).c_str())
@@ -237,7 +292,7 @@ void tx_failure(bool final_lf) {
 }
 
 void formatting_failure() {
-    setup();
+    boot();
     fail_format = true;
     at_delays(kBeginUs);
     drain(kBeginUs + 250000u);
@@ -252,15 +307,28 @@ void formatting_failure() {
 uint32_t micros() { events += 't'; return clock_us; }
 uint32_t sim_reg(char reg) {
     events += reg;
+    constexpr std::string_view order = "SIGMWDCG";
+    static size_t read_index = 0;
+    CHECK(reg == order[read_index++ % order.size()]);
     if (reg == 'S') return input.status;
     if (reg == 'I') return input.raw;
+    if (reg == 'G') return gpio_reads++ % 2 == 0 ? input.gpio : input.gpio_end;
+    if (reg == 'M') return input.mux;
+    if (reg == 'W') return input.swap;
+    if (reg == 'D') return input.conf0;
     CHECK(reg == 'C');
     ++hw_samples;
     return input.conf;
 }
+extern "C" void __resetPins() {
+    events += 'X';
+    CHECK(hw_samples == reset_calls * 2 + 1 && begun == 0 && !in_loop);
+    ++reset_calls;
+    if (alter_pins) input = after_pins;
+}
 void pinMode(uint8_t pin, uint8_t mode) {
     events += 'p';
-    CHECK(hw_samples == 1 && begun == 0 && pin_calls < 3);
+    CHECK(hw_samples == reset_calls * 2 + 1 && begun == 0 && pin_calls < 3);
     CHECK(pin == (pin_calls == 0 ? 14 : pin_calls == 1 ? 12 : 13));
     CHECK(mode == (pin_calls == 0 ? INPUT_PULLUP : INPUT));
     if (++pin_calls == 1 && clock_us == 100) {
@@ -270,7 +338,7 @@ void pinMode(uint8_t pin, uint8_t mode) {
 }
 void MockSerial::begin(unsigned long baud, uint8_t config) {
     events += 'B';
-    CHECK(++begun == 1 && !in_loop && hw_samples == 2 && pin_calls == 3);
+    CHECK(++begun == 1 && !in_loop && hw_samples == reset_calls * 2 + 2 && pin_calls == 3);
     CHECK(baud == 115200 && config == SERIAL_8N1);
     // Effacement normal par le SDK, puis arrivée éventuelle de nouveaux états.
     input = {};
@@ -279,7 +347,7 @@ void MockSerial::begin(unsigned long baud, uint8_t config) {
 }
 int MockSerial::available() {
     events += 'A';
-    CHECK(begun == 1 && hw_samples == driver_samples + 3 && driver_samples < 3);
+    CHECK(begun == 1 && hw_samples == driver_samples + reset_calls * 2 + 3 && driver_samples < 3);
     return input.available;
 }
 bool MockSerial::hasOverrun() {
@@ -295,7 +363,7 @@ bool MockSerial::hasRxError() {
 }
 int MockSerial::availableForWrite() {
     events += 'W';
-    CHECK(in_loop && begun == 1 && hw_samples == 5 && driver_samples == 3);
+    CHECK(in_loop && begun == 1 && hw_samples == 7 && driver_samples == 3);
     capacity = room;
     blocks.emplace_back(room, 0);
     return room;
@@ -310,7 +378,7 @@ size_t MockSerial::write(uint8_t byte) {
 }
 
 extern "C" int __wrap_snprintf(char* dest, size_t count, const char* fmt, ...) {
-    CHECK(in_loop && hw_samples == 5 && driver_samples == 3);
+    CHECK(in_loop && hw_samples == 7 && driver_samples == 3);
     ++formats;
     if (fail_format) return static_cast<int>(count);
     va_list args;
@@ -324,6 +392,9 @@ int main() {
     struct Case { const char* name; void (*run)(); };
     const Case cases[] = {
         {"rapport exact, begin, ordre, clear-on-read, silence final", exact_report},
+        {"simulation BREAK, GPIO3 haut et RXD bas", simulated_break},
+        {"resetPins absent, rapport interdit", [] { bad_reset_count(0); }},
+        {"resetPins répété, rapport interdit", [] { bad_reset_count(2); }},
         {"vide", [] { mask_case(0, 0, "00000", "timeout=0 frame=0 parity=0 break=0 overflow=0"); }},
         {"données seules", [] { mask_case(0, 255, "00002", "timeout=0 frame=0 parity=0 break=0 overflow=0"); }},
         {"UITO seul", [] { mask_case(0x100, 0, "00004", "timeout=1 frame=0 parity=0 break=0 overflow=0"); }},
