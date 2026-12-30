@@ -8,10 +8,13 @@
 
 #define IRAM_ATTR
 #define F_CPU 80000000L
-constexpr int D5=14,D6=12,D7=13,INPUT_PULLUP=2,OUTPUT=1,CHANGE=3,SERIAL_8N1=0;
+constexpr uint8_t RX=3;
+#define NUM_DIGITAL_PINS 17
+constexpr bool isFlashInterfacePin(uint8_t pin) { return pin>=6 && pin<=11; }
+constexpr int D5=14,D6=12,D7=13,INPUT=0,INPUT_PULLUP=2,OUTPUT=1,CHANGE=3,SERIAL_8N1=0;
 constexpr int TIM_DIV16=1,TIM_EDGE=0,TIM_SINGLE=0,GPCI=7;
 constexpr int TCTE=7,TCAR=6,TCPD=2,TCIT=0;
-constexpr unsigned USRXC=0,UIFR=3,UIPE=2,UIBD=7,UITO=8,UIOF=4;
+constexpr unsigned USRXC=0,USRXD=15,UIFR=3,UIPE=2,UIBD=7,UITO=8,UIOF=4;
 constexpr uint32_t TEIE1=2;
 namespace sim {
 constexpr uint32_t nc=1u<<D5, pwm=1u<<D6, echo=1u<<D7;
@@ -23,6 +26,8 @@ inline int wifi=0;
 inline unsigned arms=0, cycle_calls=0, clock_calls=0;
 inline unsigned available_calls=0, output_modes=0;
 inline std::vector<Edge> pulses;
+inline bool resetting=false;
+inline std::vector<int> reset_pins;
 inline void (*gpio)(void*,void*),(*timer)();
 inline void (*on_cycle)(),(*on_micros)(),(*on_set)(),(*on_pins)(),(*on_available)(),(*on_tx_room)();
 inline void (*after_set)(),(*before_clear)(),(*after_output)();
@@ -82,6 +87,11 @@ inline struct Clock {
 inline uint32_t xt_rsil(int level) { auto was=sim::ps; sim::ps=level; return was; }
 inline void xt_wsr_ps(uint32_t ps) { sim::ps=ps; }
 inline void pinMode(int pin,int mode) {
+    if (sim::resetting) {
+        assert(mode==INPUT && pin>=0 && pin<=16 && pin!=3 && (pin<6 || pin>11));
+        sim::reset_pins.push_back(pin);
+        return;
+    }
     if (pin==D6) {
         assert(mode==OUTPUT && !sim::latch); sim::enabled|=sim::pwm; ++sim::output_modes;
         if (sim::model_echo_pullup && sim::linked) sim::edge(sim::echo,false);
@@ -108,8 +118,24 @@ inline struct Uart {
     unsigned tx_occupied=0;
     uint64_t tx_epoch=0;
     bool overrun=false,error=false,bad_read=false,short_tx=false;
-    unsigned reads=0;
-    void begin(int rate,int config) { assert(rate==115200 && config==SERIAL_8N1); }
+    unsigned reads=0, begins=0;
+    bool reset_rx_on_begin=false;
+    uint32_t status_before_begin=0,raw_before_begin=0;
+    void begin(int rate,int config) {
+        assert(!sim::resetting && rate==115200 && config==SERIAL_8N1 && !begins);
+        ++begins;
+        // Opt-in des seuls scénarios de démarrage comparant les relevés V2 et V3.
+        // Le pilote remet la FIFO et les drapeaux à zéro. RXD est haut après begin.
+        if (reset_rx_on_begin) {
+            status_before_begin=U0S;
+            raw_before_begin=U0IR;
+            U0S=1u<<USRXD;
+            U0IR=2;
+            overrun=false;
+            error=false;
+            in.clear();
+        }
+    }
     void setDebugOutput(bool active) { assert(!active); }
     bool hasOverrun() { assert(!sim::inside && sim::ps==15); bool b=overrun; overrun=false; return b; }
     bool hasRxError() { assert(!sim::inside && sim::ps==15); bool b=error; error=false; return b; }

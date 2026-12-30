@@ -1,5 +1,7 @@
 # Aperçu direction véhicule — développement uniquement
 
+Les [tests croisés](../../../tests/integration/station_pwm_host/run.py) exécutent aussi les deux adaptateurs pilotes ensemble. Voir le [bilan de direction](../../../docs/direction-d1.md).
+
 `include/steering.hpp` est un cœur C++17 mono-propriétaire, sans dépendance Arduino ni Linux. L'inclusion `proto_car.hpp` se résout vers le profil véhicule S3 dans le harnais et son miroir D1 dans le build Arduino. Aucun changement de protocole ou de profil existant. Ce lot n'installe pas de pilote sur le véhicule S3.
 
 ## Couture
@@ -17,4 +19,4 @@ Depuis l'export, passer un répertoire de résultats hors sources à `python3 -B
 
 Diagnostic passif : véritable entrée NC D5/GPIO14 avec pull-up et ISR sur les deux fronts ; niveau et front en attente échantillonnés, génération conservée, fermeture qualifiée après 30 ms. Statut série à 115200 baud. D6/D7 restent en entrée ; coupure Wi-Fi dès `setup()` sans persister, aucun accès radio d'application, trame artificielle, qualification ou sink. Le marqueur `RC_D1_PILOT_PREVIEW_V1` atteste le profil dans le binaire, pas un boot observé sur carte. La garde de taille s'applique à l'image combinée et réserve toute la zone dès `0x49000`.
 
-Ne pas programmer ni connecter d'actionneur dans ce lot. Pas de preuve sur les niveaux, impulsions parasites, délais réels, comportement au reset/brownout ou à CPU figé, coupure indépendante ou radio avant `setup()`. Le S3 reste la cible produit, et le branchement ultérieur d'un actionneur ou d'un transport réel exige qualification et revue séparées.
+Ne pas programmer ni connecter d'actionneur dans ce lot. Pas de preuve sur les niveaux, impulsions parasites, délais réels, comportement au reset/brownout ou à CPU figé, coupure indépendante ou radio avant `setup()`. Le propriétaire a retenu le D1 mini Pro pour la direction. Le branchement ultérieur d’un actionneur exige encore une qualification et une revue séparées.

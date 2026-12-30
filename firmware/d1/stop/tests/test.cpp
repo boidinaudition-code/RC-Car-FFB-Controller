@@ -7,6 +7,7 @@
 #ifdef NDEBUG
 #error Les assertions doivent rester actives
 #endif
+extern "C" void resetPins();
 void setup();
 void loop();
 namespace {
@@ -44,7 +45,22 @@ void go(uint64_t d) {
     while (sim::time<end) at(sim::time+100<end?sim::time+100:end);
 }
 void start() {
+    // Entrées initiales hors RX et bus flash. Oracle indépendant du filtre simulé.
+    const std::vector<int> expected_pins{0,1,2,4,5,12,13,14,15,16};
+    const auto status=U0S,raw=U0IR;
+    const auto fifo=Serial.in;
+    const bool error=Serial.error,overrun=Serial.overrun;
+    assert(reset_pins.empty() && !resetting);
+    resetting=true;
+    resetPins();
+    resetting=false;
+    assert(reset_pins==expected_pins);
+    assert(U0S==status && U0IR==raw && Serial.in==fifo);
+    assert(Serial.error==error && Serial.overrun==overrun);
+    assert(!Serial.begins && !Serial.reads && !available_calls && Serial.out.empty());
+    assert(!output_modes && !enabled && !latch && !arms && pulses.empty() && !timer_due);
     setup(); tick();
+    assert(Serial.begins==1);
     assert(has(kBoot));
     assert(!latch && !arms && output_modes==1);
 }
@@ -176,6 +192,56 @@ void stop_uart_case(std::string_view name) {
     }
 }
 
+void boot_uart_before_begin(uint32_t status,uint32_t raw,uint32_t expected) {
+    // Simulation sans commande avec NC fermé, écho relié, D6 bas et radio coupée.
+    // Les seuls témoins d'une faute antérieure disparaissent dans Serial.begin().
+    model_echo_pullup=true;
+    U0S=status;
+    U0IR=raw;
+    Serial.reset_rx_on_begin=true;
+    start();
+    assert(Serial.status_before_begin==status && Serial.raw_before_begin==raw);
+    assert(U0S==(1u<<USRXD) && U0IR==2 && !Serial.error && !Serial.overrun && Serial.in.empty());
+    go(29999);
+    assert(!has(kReady) && !arms && pulses.empty() && !Serial.reads);
+    go(10001);
+    if (expected==0) {
+        assert(has(kReady) && !has(kNcResult) && !has(kHigh) && !has(kBetween));
+        assert(!arms && pulses.empty() && !latch && !timer_due && !Serial.reads);
+        // Sans ligne valide le seul motif admis est l'expiration des 10 secondes.
+        at(9999999);
+        assert(!has(kNcResult) && !arms && pulses.empty() && !Serial.reads);
+        at(10000000);
+        go(20000);
+        assert(mask()==0x40u);
+    } else {
+        assert(!has(kReady) && mask()==expected);
+    }
+    assert(has(kNcResult) && has("raw_rising=0 rising=0 complete=0") && has("low=1\n"));
+    assert(pulses.empty() && !arms && !timer_due && !latch && !Serial.reads);
+    print_report();
+    nonconclusive();
+}
+
+// USB-only checks with no D6-D7 connection. O = NC open, C = NC closed.
+// Pre-begin FIFO/BREAK are injected independently of D5 and D7.
+void passive_free_d7(bool open,unsigned pre) {
+    model_echo_pullup=true;
+    linked=false;
+    if (open) pins|=nc;
+    U0S=(pre&2 ? 1u : 0u) | (pre&4 ? 0u : (1u<<USRXD));
+    U0IR=2u | (pre&2 ? 1u : 0u) | (pre&4 ? 0x80u : 0u);
+    Serial.reset_rx_on_begin=true;
+    start(); go(40000);
+    print_report();
+    assert(!has(kReady) && pulses.empty() && !arms && !Serial.reads);
+    assert(mask()==(open ? 0x801u | pre : pre ? pre : 0x100u));
+    assert(has(open ? "phase=1" : "phase=0"));
+    assert(has(open ? "d5_evt=1" : "d5_evt=0"));
+    assert(has("d7_evt=0") && has("low=0") && has("raw_rising=0 rising=0 complete=0"));
+    assert((pins&echo) && !(pins&pwm) && !latch);
+    nonconclusive();
+}
 void boot_stop_uart() {
     pins|=nc;
     U0IR=1u<<UIFR;
@@ -374,7 +440,14 @@ int main(int argc,char** argv) {
     if (name=="sticky-error" || name=="sticky-overrun" || name=="raw-control" || name=="raw-snapshot-stop" ||
         name=="prior-error" || name=="prior-overrun" || name=="frame-during-rise" || name=="fifo-during-rise" ||
         name=="nc-only") stop_uart_case(name);
+    else if (name.size()==10 && name.substr(0,8)=="passive-" &&
+             (name[8]=='O' || name[8]=='C') && (name[9]=='0' || name[9]=='2' || name[9]=='4' || name[9]=='6'))
+        passive_free_d7(name[8]=='O',name[9]-'0');
     else if (name=="boot-stop-uart") boot_stop_uart();
+    else if (name=="boot-uart-v2") boot_uart_before_begin(1u,0x83u,0x06u);
+    else if (name=="boot-uart-v3") boot_uart_before_begin(1u<<USRXD,0x02u,0u);
+    else if (name=="boot-uart-fifo-only") boot_uart_before_begin((1u<<USRXD)|1u,0x03u,0x02u);
+    else if (name=="boot-uart-break-only") boot_uart_before_begin(0u,0x82u,0x04u);
     else if (name=="echo-immediate" || name=="echo-before-cut" || name=="echo-pending-high") echo_order_case(name);
     else if (name=="deadline-ready") late_ready();
     else if (name.substr(0,9)=="deadline-") deadline_case(name);

@@ -1,5 +1,7 @@
 # D1 SERVO_CAPTURE — observation passive du signal de direction d’origine
 
+**Profil de mesure préparé le 30 décembre 2026.** La remise à zéro des broches préserve RX/GPIO3 comme dans le profil STOP corrigé. Les tests de l’adaptateur contrôlent les broches réinitialisées. Voir [les mesures de direction et leurs limites](../../../docs/direction-d1.md).
+
 Image distincte `servo_capture`, sans actionneur ni liaison au firmware de conduite. D6/GPIO12 est une entrée sans pull-up ni commande du niveau de sortie ; D7/GPIO13 reste une entrée libre ; D5/GPIO14 est l’entrée STOP NC (`INPUT_PULLUP`, haut = ouvert). Le firmware ne produit pas de PWM, ne commande ni servo ni ESC ni traction et n’ouvre ni Wi-Fi ni service actif. Le cœur Arduino 3.1.2 désactive le Wi-Fi au démarrage (mode courant non persistant, sommeil modem) ; le firmware lit le mode et refuse le service s’il n’est pas OFF. Aucun réglage persistant ni calibration dans l’application. Le marqueur applicatif est `D1 SERVO_CAPTURE PASSIVE V1` (`kind:"log"`, `code:"BOOT"`) ; de l’activité UART du ROM peut précéder ce JSONL.
 
 ## Console locale

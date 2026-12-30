@@ -1,5 +1,9 @@
 # Rustler — PWM STOP D6 V1, candidat de mesure à vide
 
+**Révision du 30 décembre 2026.** La fonction `resetPins()` préserve RX comme dans UARTDIAG V3. Les autres contrôles sont conservés. Les [résultats du banc](../../../docs/evidence/DEV-18-D1-2026-12-30.md) distinguent les trois rapports de démarrage et le témoignage sur les impulsions. La bannière V1 ne suffit pas à identifier le programme. Si un STOP a déjà verrouillé la sortie au démarrage, la branche terminale de `setup()` ajoute les défauts UART mais ne consigne pas un éventuel défaut Wi-Fi simultané. Le verrouillage reste actif.
+
+## Contrat initial du banc
+
 Développement Linux uniquement. Ce document décrit le contrat et les preuves attendues, pas une autorisation de câbler, programmer ou essayer. Carte laissée débranchée ; G1/G2 fermées. Ne jamais raccorder D6 à D7 sous une image historique ou inconnue, y compris les profils Scope qui peuvent configurer les deux broches en sortie. Une ligne UART, même correcte, ne prouve ni l'identité de l'image installée ni l'isolation électrique. Pour une éventuelle procédure distincte, le PM devra d'abord contrôler l'export, le binaire, l'ELF et l'identité installée, broches libres, sans liaison D6–D7. Aucun actionneur, servo, ESC (même au neutre), BEC, batterie, faisceau véhicule, autre alimentation ou injection sur GPIO. Ce profil n'est ni un service d'actionneur, ni une configuration de conduite ou de calibration, ni une architecture de secours.
 
 ## Profil et bornes

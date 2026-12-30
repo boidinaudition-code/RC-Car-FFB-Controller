@@ -10,7 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / 'src' / 'main.cpp'
-PROFILE = 'RC_D1_UART_DIAG=2'
+PROFILE = 'RC_D1_UART_DIAG=3'
 ARCH = 'ESP8266'
 BOARD = 'ARDUINO_ESP8266_WEMOS_D1MINIPRO'
 CPU = 'F_CPU=80000000L'
@@ -27,7 +27,7 @@ SDK_DIAGNOSTICS = (
     'UMM_POISON', 'UMM_POISON_CHECK', 'UMM_POISON_CHECK_LITE', 'UMM_INTEGRITY_CHECK',
     'DEBUG_WPA2_EAP_PATCH',
 )
-PROFILE_ERROR = 'error: #error UARTDIAG: use only the isolated uart_diag_v2_d1 profile'
+PROFILE_ERROR = 'error: #error UARTDIAG: use only the isolated uart_diag_v3_d1 profile'
 CPU_ERROR = 'error: #error UARTDIAG: requires an 80 MHz CPU'
 CORE_ERROR = 'error: #error UARTDIAG: requires Arduino ESP8266 3.1.2'
 PINS_ERROR = 'error: static assertion failed: UARTDIAG: D1 Mini Pro pin mapping required'
@@ -68,10 +68,13 @@ def main():
                 CPU_ERROR if flag == CPU else PROFILE_ERROR) for flag in REQUIRED]
     rejects += [(flag, REQUIRED + (flag,), PROFILE_ERROR) for flag in INCOMPATIBLE]
     rejects += [('SIM_WRONG_CORE', REQUIRED + ('SIM_WRONG_CORE',), CORE_ERROR),
-                ('SIM_WRONG_PINS', REQUIRED + ('SIM_WRONG_PINS',), PINS_ERROR)]
+                ('SIM_WRONG_PINS', REQUIRED + ('SIM_WRONG_PINS',), PINS_ERROR),
+                ('SIM_WRONG_RX', REQUIRED + ('SIM_WRONG_RX',), PINS_ERROR),
+                ('SIM_WRONG_NUM_PINS', REQUIRED + ('SIM_WRONG_NUM_PINS',), PINS_ERROR)]
     rejects += [(bad, tuple(d for d in REQUIRED if d != nominal) + (bad,), expected)
                 for bad, nominal, expected in (('RC_D1_UART_DIAG=0', PROFILE, PROFILE_ERROR),
-                ('RC_D1_UART_DIAG=1', PROFILE, PROFILE_ERROR),
+                                               ('RC_D1_UART_DIAG=1', PROFILE, PROFILE_ERROR),
+                                               ('RC_D1_UART_DIAG=2', PROFILE, PROFILE_ERROR),
                                                ('F_CPU=160000000L', CPU, CPU_ERROR))]
     rejects += [(flag, REQUIRED + (flag,), PROFILE_ERROR) for flag in
                 ('DEBUG_SERIAL=Serial', *(f'{name}={value}' for name in SDK_DIAGNOSTICS for value in (1, 0)))]

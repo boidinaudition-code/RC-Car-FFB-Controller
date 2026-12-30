@@ -8,6 +8,18 @@ constexpr uint8_t D5 = 5;
 constexpr uint8_t D5 = 14;
 #endif
 constexpr uint8_t D6 = 12, D7 = 13;
+#ifdef SIM_WRONG_RX
+constexpr uint8_t RX = 13;
+#else
+constexpr uint8_t RX = 3;
+#endif
+#ifdef SIM_WRONG_NUM_PINS
+#define NUM_DIGITAL_PINS 16
+#else
+#define NUM_DIGITAL_PINS 17
+#endif
+// Variante D1 mini Pro, branche ESP8266 (hors ESP8285) de generic/common.h.
+constexpr bool isFlashInterfacePin(uint8_t pin) { return pin >= 6 && pin <= 11; }
 constexpr uint8_t INPUT = 0, INPUT_PULLUP = 2;
 constexpr uint8_t SERIAL_8N1 = 0x1c;
 

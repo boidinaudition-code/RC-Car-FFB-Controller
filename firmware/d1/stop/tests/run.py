@@ -25,6 +25,8 @@ deadline-arming-wrap deadline-ready
 release-limit observation-limit last-valid-release
 sticky-error sticky-overrun raw-control raw-snapshot-stop prior-error prior-overrun frame-during-rise
 fifo-during-rise nc-only boot-stop-uart
+boot-uart-v2 boot-uart-v3 boot-uart-fifo-only boot-uart-break-only
+passive-O0 passive-O2 passive-O4 passive-O6 passive-C0 passive-C2 passive-C4 passive-C6
 """.split()
 
 

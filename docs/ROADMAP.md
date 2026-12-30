@@ -1,14 +1,24 @@
 # Roadmap software — architecture ESP32 autonome v0.6
 
 <a id="point-20261230"></a>
-## Point du 30 décembre 2026 — après la [PR #23](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/pull/23)
+## 30 décembre 2026 · Direction du Rustler sur D1 mini Pro
+
+La station ESP32-S3 et le CYD sont conservés. Le propriétaire a retenu le D1 mini Pro côté voiture pour les travaux de direction. Les jalons du prototype à deux S3 restent des références distinctes.
+
+- [x] Reprendre les profils locaux PWM, STOP, UARTDIAG, servo, capture et pilote, avec le pilote G29 et les essais croisés.
+- [x] Documenter la boucle de mesure à 1 kΩ, la coupure sans reprise et le dialogue radio rapportés par le propriétaire. Le défaut initial unique `00006` est absent des trois [captures STOP après correction](evidence/DEV-18-D1-2026-12-30.md).
+- [x] Tester les candidats station et D1 ensemble sur hôte, jusqu’à une sortie de direction simulée.
+- [ ] Mesurer le signal d’origine et vérifier les limites électriques et mécaniques de la direction. Voir le [parcours de direction](direction-d1.md).
+- [ ] Intégrer le pilotage réel après qualification des prérequis. Le banc radio existant reste à consignes nulles. Pas de traction ni de validation automatique des portes G1/G2.
+
+## État antérieur au changement de cible du 30 décembre 2026 — après la [PR #23](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/pull/23)
 
 **Le logiciel du prototype est intégré, pas encore qualifié pour rouler.** Les trois configurations ci-dessous répondent à des questions différentes. Les jalons datés plus bas conservent l’historique du projet.
 
 | Configuration | Acquis dans `main` (`f91f2fd`) | Ce qui reste à démontrer |
 | --- | --- | --- |
 | [G29 sur banc, DEV-07](g29-ffb-drive-v5-3.md) | La V5.3 permet de régler le ressort de recentrage sur 270°. | Ce réglage local ne valide pas le retour de force piloté par les mouvements de la voiture. |
-| [Station S3 et D1 Mini Pro, DEV-18](station-d1-radio-banc.md) | Les deux firmwares dialoguent en simulation, sans actionnement. | Vérifier les échanges sur les cartes réelles et rapprocher les journaux série des deux côtés. Le D1 ne remplace pas la S3 du véhicule. |
+| [Station S3 et D1 Mini Pro, DEV-18](station-d1-radio-banc.md) | Les deux firmwares dialoguent en simulation, sans actionnement. | Échanges réels rapportés depuis par le propriétaire. Les journaux corrélés ne sont pas joints. La cible de direction évolue comme indiqué ci-dessus. |
 | [Prototype Rustler, DEV-18](prototype.md) | La station lit le G29, pilote le CYD par UART et échange avec la S3 voiture par ESP-NOW chiffré. L’assistant de calibration du LSM6DSOX est intégré. | Qualifier la chaîne complète sur le châssis, depuis le capteur jusqu’à l’affichage. |
 
 ### Résultat reproductible du 30 décembre

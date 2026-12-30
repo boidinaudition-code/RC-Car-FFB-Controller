@@ -281,3 +281,12 @@ add_test(NAME g29_center_panel
 
 add_subdirectory(prototype)
 add_subdirectory(../integration/station station_d1)
+
+# Native Linux simulations only. No device, serial port or radio configuration.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME d1_bench_and_steering
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../integration/station_pwm_host/check_profiles.py)
+  set_tests_properties(d1_bench_and_steering PROPERTIES TIMEOUT 600)
+endif()
+add_test(NAME d1_receiver_measurements
+  COMMAND ${Python3_EXECUTABLE} -B -m unittest discover -s ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/d1_direction)

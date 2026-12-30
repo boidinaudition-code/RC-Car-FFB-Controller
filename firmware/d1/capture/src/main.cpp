@@ -392,6 +392,18 @@ void dispatch(Request req) {
 }
 } // namespace
 
+// ESP8266 Arduino 3.1.2: preserve UART0 RX routing and pull-up until Serial.begin.
+// Dropping GPIO3 into generic INPUT during initPins can latch BREAK + RX data.
+// Keep the core's reset behavior for all other non-flash pins. Do not clear RX.
+static_assert(RX == 3 && NUM_DIGITAL_PINS == 17, "D1 Mini Pro RX mapping required");
+extern "C" void resetPins() {
+    for (uint8_t pin = 0; pin < NUM_DIGITAL_PINS; ++pin) {
+        if (!isFlashInterfacePin(pin) && pin != RX) {
+            pinMode(pin, INPUT);
+        }
+    }
+}
+
 void setup() {
     pinMode(D6, INPUT);
     pinMode(D7, INPUT);

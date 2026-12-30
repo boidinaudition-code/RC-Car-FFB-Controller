@@ -1,29 +1,43 @@
-# RUSTLER • UARTDIAG V2  /  Note technique
+# UARTDIAG V3 · Réception série du D1 mini Pro
 
-Version expérimentale autonome dérivée des sources V1 df08d864.
-Le code STOP et les autres profils restent inchangés. Cette image observe
-la liaison série. Elle n’émet aucun PWM et n’accepte aucune commande.
+Le diagnostic observe le démarrage sans accepter de commande. Les images V1 et V2 sont accessibles dans l’historique Git. Les [douze journaux et leur interprétation](../../../docs/evidence/DEV-18-D1-2026-12-30.md) distinguent le diagnostic et les captures STOP.
 
-Lecture des neuf lignes
+## Reproduction sous Linux
 
-Le rapport applicatif commence par D1 UARTDIAG V2 BOOT, enchaîne sept
-mesures et finit par D1 UARTDIAG V2 END pre_mask=..... . UART0 à 115200,
+Depuis `firmware/d1`, avec PlatformIO Core 6.1.18, ESP8266 4.2.1, Arduino 3.1.2 et Xtensa 10.3.0, les commandes suivantes ne programment aucune carte.
+
+```sh
+travail="$(mktemp -d)"
+python3 -B uartdiag/tests/run.py "$travail"
+pio run -c platformio.uartdiag.ini -e uart_diag_v3_d1
+python3 tools/controle_image.py .pio/build/uart_diag_v3_d1/firmware.bin
+```
+
+## Format et méthode
+
+Le rapport applicatif commence par D1 UARTDIAG V3 BOOT, enchaîne sept
+mesures et finit par D1 UARTDIAG V3 END pre_mask=..... . UART0 à 115200,
 8N1, lignes terminées par LF, un seul rapport par démarrage. Un rapport
 absent ou incomplet reste non concluant.
 
-PINS_IN    Juste avant __resetPins() du cœur Arduino.
-PINS_OUT   Dès le retour de cette fonction.
+PINS_IN    Avant la boucle de configuration des broches de la V3.
+PINS_OUT   Juste après cette boucle.
 FIRST      Début de setup(), avant les trois pinMode de l’application.
 PRE        Après réglage de D5, D6 et D7 en entrée, avant Serial.begin().
 POST       Dès le retour de Serial.begin().
 LATE30     Au moins 30 ms après POST.
 LATE250    Au moins 250 ms après POST, dans un autre passage de loop().
 
-Le point d’entrée faible resetPins() du cœur 3.1.2 est redéfini pour
-observer l’appel standard __resetPins() sans en modifier le corps. Le
-programme ne prépare le rapport que si cet appel a été observé une fois.
+Dans ce profil uniquement, resetPins() reproduit la sélection des broches
+du cœur ESP8266 Arduino 3.1.2 avec une exception. Il laisse RX (GPIO3) dans
+l’état hérité du démarrage, sans forcer le multiplexage ni le rappel haut.
+Sur ESP8266, les GPIO 0, 1, 2, 4, 5 et 12 à 16 passent en INPUT. Les
+broches de la flash restent exclues via isFlashInterfacePin. La fonction
+ne touche ni aux drapeaux de réception ni à la FIFO. La suite de setup()
+et les relevés restent ceux de la V2, dont Serial.begin() en mode normal.
+
 Le premier relevé est postérieur au réglage du débit réalisé par user_init
-et à la désactivation des interruptions dans initPins. Les mesures
+et à la désactivation des interruptions dans initPins. Ces observations
 supplémentaires modifient légèrement la chronologie de démarrage.
 
 À chaque étape, les accès se succèdent dans l’ordre U0S, U0IR, GPI, GPF3,
@@ -47,35 +61,25 @@ indiquent le bit 3 du registre d’entrée numérique, sans donner la tension
 - pre_mask est calculé uniquement à partir de PRE. FIFO non vide donne le
   bit 0x02 et au moins un des cinq drapeaux surveillés donne 0x04.
 
-Interprétation
+Comparaison avec la V2
 
-Si la broche est lue haute aux deux lectures alors que RXD vaut zéro en
-fonction GPIO, sans permutation ni inversion, l’hypothèse d’une divergence
-liée au routage interne se renforce. Examiner le changement entre PINS_IN,
-PINS_OUT et FIRST. Un BREAK peut être signalé avec retard.
+Dans la capture V2, RXD est à 1 en PINS_IN. À PINS_OUT le multiplexeur
+passe de 0 à 3, le rappel de 1 à 0, RXD tombe à 0 et les deux lectures
+GPIO3 valent 1. La FIFO est encore vide. FIRST, 1 008 µs plus tard,
+montre fifo=1 et break=1, qui persistent à PRE. Au relevé POST, mux=0,
+pullup=1, rxd=1, fifo=0 et break=0. Le masque UART de PRE vaut 00006.
 
-Si le BREAK existe déjà à PINS_IN, l’événement peut être antérieur au
-premier relevé. Si la broche est lue basse en mode GPIO, ou si les deux
-lectures diffèrent, une observation indépendante de RX au démarrage
-permettrait de préciser la cause. Après Serial.begin(), le routage,
-le rappel haut, les FIFO et les drapeaux ont pu changer ensemble.
+En V3, vérifier si mux=0, pullup=1, swap=0, inv=0 et rxd=1 se maintiennent
+de PINS_IN à PRE. Une FIFO vide et l’absence de BREAK pendant ces relevés,
+associées au masque 00000, renforceraient l’hypothèse que la mise en entrée
+générique de GPIO3 provoquait ce défaut. Le test conserve le routage et
+le rappel simultanément. Il ne permet pas de départager ces deux effets.
 
-Ne pas déduire une cause électrique certaine, une preuve d’absence de
-trafic antérieur ou une validation du profil STOP de ces seuls relevés.
+Un état différent dès PINS_IN peut provenir d’une étape de boot antérieure.
+En cas de masque non nul, examiner la première apparition du drapeau et
+la cohérence avec le routage, avant toute modification du firmware STOP.
 
-Reproduction sous Linux
-
-Depuis ce dossier, utiliser PlatformIO Core 6.1.18 avec Espressif8266
-4.2.1, Arduino 3.1.2 et la chaîne Xtensa 10.3.0. Les tests natifs
-nécessitent g++ C++17 et UBSan.
-
-travail="$(mktemp -d)"
-python3 -B uartdiag/tests/run.py "$travail"
-pio run -c platformio.uartdiag.ini -e uart_diag_v2_d1
-python3 tools/controle_image.py .pio/build/uart_diag_v2_d1/firmware.bin
-
-Image livrée de 260 848 octets en DIO 40 MHz à l’adresse 0. Fin arrondie
-0x40000 exclue. Le premier secteur réservé commence à 0x49000.
-
-SHA-256 du binaire
-90f40731c26bccd5f29005e386d12e428e8f70b9603b91d77cceb94e7fba9c3c
+Les lectures de GPIO et de l’UART ne sont pas deux mesures électriques
+indépendantes. Éviter d’interpréter gpio3=0 quand mux=0 comme la preuve
+d’une tension basse. La V3 ne valide ni le fonctionnement du profil STOP
+ni le branchement des actionneurs.

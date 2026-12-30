@@ -1,5 +1,7 @@
 # Station G29/CYD — banc radio D1 sans actionnement
 
+**Mise à jour du 30 décembre 2026.** Le propriétaire a observé le dialogue ESP-NOW sur ses deux cartes. La révision appairée et les journaux ne sont pas joints. Ce profil reste limité aux consignes nulles. Voir [la suite du travail sur la direction](direction-d1.md).
+
 Ce profil de la **station ESP32-S3** vérifie la liaison avec un D1 ESP8266 de banc. Il ne qualifie ni la conduite, ni le volant, ni le véhicule. Le G29 reste **sans alimentation moteur 24 V** ; traction, ESC et servo restent déconnectés. Aucune commande ci-dessous ne flashe de carte. Les validations VBUS, électriques et matérielles et la revue indépendante restent obligatoires.
 
 ## Construire une image distincte

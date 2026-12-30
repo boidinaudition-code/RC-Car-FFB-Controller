@@ -38,7 +38,7 @@ size_t fail_after = std::string::npos;
 bool fail_format = false, in_loop = false;
 std::string tx, events;
 std::vector<std::pair<int, size_t>> blocks;
-constexpr std::string_view kPrefix = "D1 UARTDIAG V2 ";
+constexpr std::string_view kPrefix = "D1 UARTDIAG V3 ";
 
 // Assertions non fatales : le RED doit exposer plusieurs écarts mesurables.
 #define CHECK(x) do { if (!(x)) { \
@@ -46,12 +46,26 @@ constexpr std::string_view kPrefix = "D1 UARTDIAG V2 ";
     ++failures; \
 } } while (false)
 
-void boot() {
+// Oracle explicite et indépendant de la fonction de filtrage du SDK.
+constexpr uint8_t kExpectedReset[] = {0, 1, 2, 4, 5, 12, 13, 14, 15, 16};
+bool resetting = false;
+size_t reset_index = 0;
+
+void call_reset() {
+    resetting = true;
+    reset_index = 0;
     resetPins();
-    CHECK(events == "SIGMWDCGtXSIGMWDCGt");
+    resetting = false;
+    CHECK(reset_index == sizeof(kExpectedReset));
+    ++reset_calls;
+}
+
+void boot() {
+    call_reset();
+    CHECK(events == "SIGMWDCGtXXXXXXXXXXSIGMWDCGt");
     CHECK(reset_calls == 1 && hw_samples == 2 && tx.empty() && formats == 0);
     setup();
-    CHECK(events == "SIGMWDCGtXSIGMWDCGtSIGMWDCGtpppSIGMWDCGtBSIGMWDCGtAOR");
+    CHECK(events == "SIGMWDCGtXXXXXXXXXXSIGMWDCGtSIGMWDCGtpppSIGMWDCGtBSIGMWDCGtAOR");
     CHECK(reset_calls == 1 && gpio_reads == 10);
 }
 
@@ -126,7 +140,7 @@ void exact_report() {
 }
 
 void bad_reset_count(unsigned count) {
-    for (unsigned i = 0; i < count; ++i) resetPins();
+    for (unsigned i = 0; i < count; ++i) call_reset();
     setup();
     CHECK(reset_calls == count && pin_calls == 3 && begun == 1);
     CHECK(hw_samples == count * 2 + 3 && driver_samples == 1);
@@ -153,8 +167,39 @@ void simulated_break() {
     CHECK(tx.find(sample("POST us=71137 fifo=0 raw=00000002 timeout=0 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=1 gpio3_end=1 mux=0 pullup=1 swap=0 inv=0 to_en=0 to_thr=0 avail=0 overrun=0 rxerr=0")) != std::string::npos);
     CHECK(tx.find(end("00006")) != std::string::npos);
     CHECK(gpio_reads == 14 && reset_calls == 1);
+}
+
+// Une perturbation RX reste visible même si le routage UART est conservé.
+void break_with_uart_routing() {
+    input = {1, 0x83, 0, 0, false, false, 0, 0, 0x80};
+    after_begin = {0x8000, 2, 0, 0, false, false, 8, 8, 0x80};
+    boot();
+    at_delays(kBeginUs);
+    drain(kBeginUs + 250000);
+    CHECK(tx.find(sample("PRE us=0 fifo=1 raw=00000083 timeout=0 frame=0 parity=0 break=1 overflow=0 rxd=0 gpio3=0 gpio3_end=0 mux=0 pullup=1 swap=0 inv=0 to_en=0 to_thr=0 avail=- overrun=- rxerr=-")) != std::string::npos);
+    CHECK(tx.find(end("00006")) != std::string::npos);
+}
+
+void preserved_rx() {
+    // Réception au repos depuis le début de l'observation. Aucun échantillon réel.
+    input = {0x8000, 2, 0, 0, false, false, 8, 8, 0x80};
+    after_begin = input;
+    clock_us = 71000;
+    boot();
+    at_delays(71000 + kBeginUs);
+    drain(71000 + kBeginUs + 250000);
+    const std::string good = " fifo=0 raw=00000002 timeout=0 frame=0 parity=0 break=0 overflow=0 rxd=1 gpio3=1 gpio3_end=1 mux=0 pullup=1 swap=0 inv=0 to_en=0 to_thr=0";
+    std::string expected = sample("BOOT");
+    for (const char* name : {"PINS_IN", "PINS_OUT", "FIRST", "PRE"}) {
+        expected += sample((std::string(name) + " us=71000" + good + " avail=- overrun=- rxerr=-").c_str());
+    }
+    for (const char* name : {"POST us=71137", "LATE30 us=101137", "LATE250 us=321137"}) {
+        expected += sample((std::string(name) + good + " avail=0 overrun=0 rxerr=0").c_str());
+    }
+    CHECK(tx == expected + end("00000"));
+    CHECK(gpio_reads == 14 && reset_calls == 1);
     // Option de test hôte uniquement. Lire les lignes D1 sur la sortie standard.
-    if (std::getenv("UARTDIAG_V2_PRINT_SIM") && failures == 0) {
+    if (std::getenv("UARTDIAG_V3_PRINT_SIM") && failures == 0) {
         CHECK(std::fwrite(tx.data(), 1, tx.size(), stdout) == tx.size());
         CHECK(std::fflush(stdout) == 0);
     }
@@ -320,13 +365,16 @@ uint32_t sim_reg(char reg) {
     ++hw_samples;
     return input.conf;
 }
-extern "C" void __resetPins() {
-    events += 'X';
-    CHECK(hw_samples == reset_calls * 2 + 1 && begun == 0 && !in_loop);
-    ++reset_calls;
-    if (alter_pins) input = after_pins;
-}
 void pinMode(uint8_t pin, uint8_t mode) {
+    CHECK(pin != 3 && (pin < 6 || (pin > 11 && pin <= 16)));
+    if (resetting) {
+        events += 'X';
+        CHECK(hw_samples == reset_calls * 2 + 1 && begun == 0 && !in_loop);
+        CHECK(mode == INPUT);
+        CHECK(reset_index < sizeof(kExpectedReset) && pin == kExpectedReset[reset_index]);
+        if (++reset_index == sizeof(kExpectedReset) && alter_pins) input = after_pins;
+        return;
+    }
     events += 'p';
     CHECK(hw_samples == reset_calls * 2 + 1 && begun == 0 && pin_calls < 3);
     CHECK(pin == (pin_calls == 0 ? 14 : pin_calls == 1 ? 12 : 13));
@@ -392,7 +440,9 @@ int main() {
     struct Case { const char* name; void (*run)(); };
     const Case cases[] = {
         {"rapport exact, begin, ordre, clear-on-read, silence final", exact_report},
+        {"simulation UART au repos, GPIO3 conservé et masque nul", preserved_rx},
         {"simulation BREAK, GPIO3 haut et RXD bas", simulated_break},
+        {"BREAK avec routage UART et GPIO3 bas", break_with_uart_routing},
         {"resetPins absent, rapport interdit", [] { bad_reset_count(0); }},
         {"resetPins répété, rapport interdit", [] { bad_reset_count(2); }},
         {"vide", [] { mask_case(0, 0, "00000", "timeout=0 frame=0 parity=0 break=0 overflow=0"); }},

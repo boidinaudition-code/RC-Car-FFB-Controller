@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string_view>
 
+extern "C" void resetPins();
 void setup();
 void loop();
 using sim::clock_us;
@@ -62,6 +63,10 @@ void wave(uint32_t duration, uint32_t period, uint32_t width, bool close = true)
 int main() {
     clock_us = UINT32_MAX - 100000;
     sim::levels = 1u << D5;
+    sim::resetting = true;
+    resetPins();
+    sim::resetting = false;
+    assert(sim::reset_mask == 0x1f037u && !Serial.started && Serial.tx.empty());
     setup();
     assert(sim::pin_mode_calls == 3 && !irq_on());
     run();

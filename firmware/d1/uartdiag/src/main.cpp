@@ -1,6 +1,6 @@
-// Diagnostic GPIO3 et UART V2, sans commande ni actionneur.
+// Diagnostic GPIO3 et UART V3, sans commande ni actionneur.
 // Le cœur peut activer des diagnostics UART sans DEBUG_ESP_PORT, même avant setup.
-#if !defined(RC_D1_UART_DIAG) || RC_D1_UART_DIAG != 2 || !defined(ESP8266) || \
+#if !defined(RC_D1_UART_DIAG) || RC_D1_UART_DIAG != 3 || !defined(ESP8266) || \
     !defined(ARDUINO_ESP8266_WEMOS_D1MINIPRO) || defined(RC_D1_PWM_STOP) || \
     defined(RC_D1_BENCH) || defined(RC_D1_RADIO) || defined(RC_D1_PWM_SCOPE) || \
     defined(RC_SCOPE_PIN) || defined(RC_D1_LOOPBACK) || defined(RC_D1_SERVO_BENCH) || \
@@ -11,7 +11,7 @@
     defined(DEV_DEBUG_PRINT) || defined(DEBUG_ESP_OOM) || defined(UMM_POISON) || \
     defined(UMM_POISON_CHECK) || defined(UMM_POISON_CHECK_LITE) || \
     defined(UMM_INTEGRITY_CHECK) || defined(DEBUG_SERIAL) || defined(DEBUG_WPA2_EAP_PATCH)
-#error UARTDIAG: use only the isolated uart_diag_v2_d1 profile
+#error UARTDIAG: use only the isolated uart_diag_v3_d1 profile
 #endif
 #include <Arduino.h>
 #include <core_version.h>
@@ -26,13 +26,13 @@
 #if !defined(F_CPU) || F_CPU != 80000000L
 #error UARTDIAG: requires an 80 MHz CPU
 #endif
-static_assert(D5 == 14 && D6 == 12 && D7 == 13, "UARTDIAG: D1 Mini Pro pin mapping required");
+static_assert(RX == 3 && NUM_DIGITAL_PINS == 17 && D5 == 14 && D6 == 12 && D7 == 13, "UARTDIAG: D1 Mini Pro pin mapping required");
 
 namespace {
 constexpr uint32_t kLate30Us = 30000u, kLate250Us = 250000u;
 constexpr uint32_t kTxLimitUs = 1000000u;
 constexpr size_t kTxBlock = 64;
-constexpr char kBoot[] = "D1 UARTDIAG V2 BOOT\n";
+constexpr char kBoot[] = "D1 UARTDIAG V3 BOOT\n";
 constexpr uint32_t kStopErrors = (1u << UITO) | (1u << UIFR) | (1u << UIPE) |
                                 (1u << UIBD) | (1u << UIOF);
 
@@ -106,7 +106,7 @@ bool stage_report() {
             if (n <= 0 || static_cast<size_t>(n) >= sizeof available || s.available < 0) return false;
         }
         if (!take_formatted(std::snprintf(report + length, sizeof report - length,
-                "D1 UARTDIAG V2 %s us=%u fifo=%u raw=%08x timeout=%u frame=%u parity=%u "
+                "D1 UARTDIAG V3 %s us=%u fifo=%u raw=%08x timeout=%u frame=%u parity=%u "
                 "break=%u overflow=%u rxd=%u gpio3=%u gpio3_end=%u mux=%u pullup=%u swap=%u inv=%u "
                 "to_en=%u to_thr=%u avail=%s overrun=%c rxerr=%c\n",
                 kNames[i], static_cast<unsigned>(hw.at_us), fifo_rx(hw.status),
@@ -120,7 +120,7 @@ bool stage_report() {
     const Hardware& pre = samples[Pre].hw;
     const unsigned mask = (fifo_rx(pre.status) ? 2u : 0u) | ((pre.raw & kStopErrors) ? 4u : 0u);
     return take_formatted(std::snprintf(report + length, sizeof report - length,
-        "D1 UARTDIAG V2 END pre_mask=%05x\n", mask));
+        "D1 UARTDIAG V3 END pre_mask=%05x\n", mask));
 }
 
 void send_block() {
@@ -146,14 +146,17 @@ void send_block() {
 }
 } // namespace
 
-// Le cœur Arduino 3.1.2 expose resetPins comme alias faible de __resetPins.
-// Préserver l'appel du cœur. Aucune initialisation série, allocation ou émission
-// dans cette fonction. Les relevés incluent uniquement des lectures de registres
-// et micros() (system_get_time). Ils modifient légèrement la chronologie.
-extern "C" void __resetPins();
+// Variante comparative du démarrage, uniquement sur le profil de diagnostic.
+// Même sélection des broches hors flash que dans __resetPins du cœur 3.1.2,
+// sauf RX (GPIO3) : conserver sa fonction et son rappel initiaux sans les forcer.
+// Ni manipulation de la FIFO ou des drapeaux, ni émission avant les sept relevés.
 extern "C" void resetPins() {
     samples[PinsIn].hw = capture_hardware();
-    __resetPins();
+    for (uint8_t pin = 0; pin < NUM_DIGITAL_PINS; ++pin) {
+        if (!isFlashInterfacePin(pin) && pin != RX) {
+            pinMode(pin, INPUT);
+        }
+    }
     samples[PinsOut].hw = capture_hardware();
     ++reset_calls;
 }

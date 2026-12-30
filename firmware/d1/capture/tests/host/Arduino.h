@@ -7,6 +7,9 @@
 #include <utility>
 
 #define IRAM_ATTR
+constexpr uint8_t RX=3;
+#define NUM_DIGITAL_PINS 17
+constexpr bool isFlashInterfacePin(uint8_t pin) { return pin>=6 && pin<=11; }
 constexpr uint8_t D5 = 14, D6 = 12, D7 = 13;
 constexpr uint32_t F_CPU = 80000000L;
 constexpr int GPCI = 7, CHANGE = 3, INPUT = 0, INPUT_PULLUP = 2, SERIAL_8N1 = 0x1c;
@@ -17,6 +20,8 @@ inline uint32_t defaults[16]{}, levels = 0, pending = 0;
 inline void (*callbacks[16])(){};
 inline int modes[16]{};
 inline unsigned pin_mode_calls = 0;
+inline bool resetting = false;
+inline uint32_t reset_mask = 0;
 inline bool defer_irq = false;
 inline void (*on_micros)() = nullptr;
 
@@ -60,6 +65,12 @@ inline void attachInterrupt(int pin, void (*fn)(), int mode) {
     GPIEC = 1u << pin;
 }
 inline void pinMode(uint8_t pin, int mode) {
+    if (sim::resetting) {
+        assert(pin <= 16 && pin != RX && !isFlashInterfacePin(pin) && mode == INPUT);
+        assert(!(sim::reset_mask & (1u << pin)));
+        sim::reset_mask |= 1u << pin;
+        return;
+    }
     assert((pin == D5 && mode == INPUT_PULLUP) || ((pin == D6 || pin == D7) && mode == INPUT));
     sim::modes[pin] = mode;
     ++sim::pin_mode_calls;

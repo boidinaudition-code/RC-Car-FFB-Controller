@@ -1,5 +1,7 @@
 # Station pilote G29 — diagnostic passif
 
+Le [banc de direction sur hôte](../../tests/integration/station_pwm_host/run.py) exécute les quatre combinaisons de station et de véhicule, y compris les deux pilotes ensemble. Voir le [bilan](../../docs/direction-d1.md).
+
 Projet ESP-IDF 5.4.2 / ESP32-S3 (flash 16 MiB, PSRAM octale attendue sur le N16R8). Identité console UART0 115200 : `STATION_PILOT_G29_S3_V1 USB_IN_ONLY NO_RF NO_FFB NO_DRIVE`. L'image n'embarque ni backend radio, ni appairage, ni écrivain FFB, ni configuration de conduite persistante. L'UART0 est une console d'observation, pas une interface de commande. Le build et les essais hôte ne sont pas un GO matériel.
 
 ## Acquisition et décision
@@ -18,4 +20,4 @@ Projet ESP-IDF 5.4.2 / ESP32-S3 (flash 16 MiB, PSRAM octale attendue sur le N16R
 
 ## Restant
 
-L'adaptateur ouvre une seule négociation : pas de relance automatique, pas d'essai complet de récupération V puis S sur un nouveau tuple. Le filtre teste séparément le délai neutre de reprise et les gestes non admissibles ; cela ne couvre pas toute la chaîne P2–P6, tous les veto matériel entre deux cycles ni l'assemblage simultané avec le nouvel adaptateur véhicule. La fréquence de rapport au repos, les descripteurs/mappings réels, la branche C294, les arrêts physiques, le VBUS, la latence et la PSRAM de la carte réelle restent à valider indépendamment. Aucun profil radio de banc existant n'est modifié.
+L'adaptateur ouvre une seule négociation : pas de relance automatique, pas d'essai complet de récupération V puis S sur un nouveau tuple. Le filtre teste séparément le délai neutre de reprise et les gestes non admissibles ; cela ne couvre pas toute la chaîne P2–P6, tous les veto matériel entre deux cycles ni une séance avec les deux cartes physiques. La fréquence de rapport au repos, les descripteurs/mappings réels, la branche C294, les arrêts physiques, le VBUS, la latence et la PSRAM de la carte réelle restent à valider indépendamment. Aucun profil radio de banc existant n'est modifié.
