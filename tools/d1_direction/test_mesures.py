@@ -95,6 +95,32 @@ class TestMesures(unittest.TestCase):
         self.assertIn(b"service exit", self.liaison.tx[-2])
         self.assertTrue(self.liaison.tx[-1].endswith(b" status\n"))
 
+    def test_autre_cadence_conservee_sans_apercu(self):
+        def cadence(req, rep):
+            if req not in mesures.IDS:
+                return rep
+            r = json.loads(rep)
+            r["data"].update(samples=199, edges_processed=400)
+            r["data"]["stats"]["period_us"] = {"min": 9999, "mean": 10000, "max": 10001}
+            return line(r)
+
+        self.liaison.transformer = cadence
+        with self.assertRaisesRegex(ValueError, "hors du filtre 50 Hz"):
+            self.lancer()
+        self.assertFalse(self.liaison.service)
+        self.assertFalse(list(self.dossier.glob("*.json")))
+        brut, = self.dossier.glob("*.jsonl")
+        lignes = [json.loads(ligne) for ligne in brut.read_bytes().splitlines()]
+        self.assertEqual([r["req_id"] for r in lignes], list(mesures.IDS))
+        self.assertTrue(all(r["data"]["samples"] == 199 for r in lignes))
+
+    def test_observation_incoherente_arret_immediat(self):
+        self.liaison.transformer = lambda req, rep: (
+            rep.replace(b'"samples":99', b'"samples":49') if req == 10 else rep)
+        self.echec()
+        self.assertEqual(self.liaison.tx[-1], b"STOP\n")
+        self.assertNotIn(b"20 capture", b"".join(self.liaison.tx))
+
     def test_aucun_ordre_sur_boot_etranger(self):
         self.liaison.banniere = mesures.BOOT.replace(b"V1", b"V2")
         self.echec()

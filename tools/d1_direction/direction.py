@@ -61,7 +61,7 @@ def _statistiques(s, n, nom):
     return mini, maxi
 
 
-def verifier_capture(reponse, req_id, secondes=2):
+def verifier_observation(reponse, req_id, secondes=2):
     """Accepte un dict décodé ou une ligne JSONL et renvoie ses données vérifiées."""
     r = _decoder(reponse)
     _exiger(_entier(req_id, 1) and _entier(r["req_id"], 1) and r["req_id"] == req_id,
@@ -89,12 +89,20 @@ def verifier_capture(reponse, req_id, secondes=2):
     h, p = d["stats"]["high_us"], d["stats"]["period_us"]
     _statistiques(h, n, "de largeur")
     mini, maxi = _statistiques(p, n, "de période")
-    _exiger(PERIODE_US - TOLERANCE_PERIODE_US <= p["min"] <= p["max"]
-            <= PERIODE_US + TOLERANCE_PERIODE_US,
-            f"Période observée de {p['min']} à {p['max']} µs, hors du filtre 50 Hz.")
     # Chaque bord de fenêtre est borné par le firmware à 1,5 période.
     _exiger(mini < duree <= maxi + 3 * p["max"],
             "Le nombre de périodes ne couvre pas la fenêtre de capture.")
+    _exiger(h["max"] < p["min"], "Largeur hors de la période mesurée.")
+    return d
+
+
+def verifier_capture(reponse, req_id, secondes=2):
+    """Filtrer pour l'aperçu seulement, une fois les quatre observations sauvegardées."""
+    d = verifier_observation(reponse, req_id, secondes)
+    h, p = d["stats"]["high_us"], d["stats"]["period_us"]
+    _exiger(PERIODE_US - TOLERANCE_PERIODE_US <= p["min"] <= p["max"]
+            <= PERIODE_US + TOLERANCE_PERIODE_US,
+            f"Période observée de {p['min']} à {p['max']} µs, hors du filtre 50 Hz.")
     _exiger(h["max"] < min(PERIODE_US, p["min"]), "Largeur hors de la période mesurée.")
     _exiger(max(h["mean"] - h["min"], h["max"] - h["mean"]) <= TOLERANCE_LARGEUR_US,
             f"Largeur instable, de {h['min']} à {h['max']} µs.")

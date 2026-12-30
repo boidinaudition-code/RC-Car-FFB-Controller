@@ -42,6 +42,6 @@ Le [client de mesure](../tools/d1_direction/mesures.py) attend un port série 11
 python3 -B tools/d1_direction/direction.py DIRECTION_exemple.jsonl --ids 10 20 30 40 --rapport apercu.json
 ```
 
-Le filtre de l’outil retient une période de 20 000 ± 300 µs, une dispersion maximale de 25 µs de part et d’autre de la moyenne et un retour au centre à 25 µs près. Ces seuils présélectionnent les captures à examiner. La proposition garde `actionnement_autorise=false`. Les valeurs de gauche et de droite restent des observations du récepteur. Les butées utilisables demandent une vérification mécanique séparée.
+Le filtre de l’outil retient une période de 20 000 ± 300 µs, une dispersion maximale de 25 µs de part et d’autre de la moyenne et un retour au centre à 25 µs près. Ces seuils servent uniquement au calcul de l’aperçu. Si le signal présente une autre cadence, le client conserve les quatre observations cohérentes dans le JSONL et refuse l’aperçu. En cas de défaut de communication, de données incohérentes ou de front sur D5, la séance s’interrompt dès la détection. Si des fenêtres ont déjà été reçues, elles sont conservées dans un fichier `.interrompu.txt` distinct. La proposition garde `actionnement_autorise=false`. Les valeurs de gauche et de droite restent des observations du récepteur. Les butées utilisables demandent une vérification mécanique séparée.
 
 Pour rejouer les contrôles du client et de l’interpolation, exécuter `python3 -B -m unittest discover -s tools/d1_direction`.

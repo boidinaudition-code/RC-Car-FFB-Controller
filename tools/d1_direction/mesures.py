@@ -124,9 +124,10 @@ def session(liaison, dossier: Path) -> Path:
             _, ligne = _demander(liaison, req, f"capture pwm {SECONDES}", SECONDES + 2)
             lignes.append(ligne)
             _etat(liaison, req + 1, True)
-            data = direction.verifier_capture(ligne, req, SECONDES)
+            data = direction.verifier_observation(ligne, req, SECONDES)
             print(f"Mesure reçue. {data['samples']} triplets, largeur moyenne "
-                  f"{data['stats']['high_us']['mean']} µs.")
+                  f"{data['stats']['high_us']['mean']} µs, période moyenne "
+                  f"{data['stats']['period_us']['mean']} µs.")
         _service(liaison, 49, "service exit")
         _etat(liaison, 50, False)
     except (Exception, KeyboardInterrupt):
@@ -149,7 +150,11 @@ def session(liaison, dossier: Path) -> Path:
     with brut.open("xb") as f:
         f.writelines(lignes)
     print(f"Réponses brutes dans {brut}")
-    rapport = direction.analyser(lignes, IDS, SECONDES)
+    try:
+        rapport = direction.analyser(lignes, IDS, SECONDES)
+    except ValueError as exc:
+        print("Aucun aperçu calculé. Les quatre relevés bruts restent disponibles dans le fichier JSONL.")
+        raise ValueError(f"Vérification des mesures nécessaire. {exc}") from exc
     direction.enregistrer(rapport, final)
     print(direction.apercu(rapport))
     print(f"Rapport de direction dans {final}")
