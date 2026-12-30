@@ -1,4 +1,4 @@
-name: Regrouper les branches intégrées au Rustler
+name: Conserver uniquement main et retirer la préversion G27
 on:
   push:
     branches: [main]
@@ -6,26 +6,30 @@ on:
 permissions:
   contents: write
 jobs:
-  regrouper:
-    if: github.repository == 'boidinaudition-code/RC-Car-FFB-Controller' && github.event.before == '09be36059ec86143a66af5bc89edc32c661461ac' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+  archiver:
+    if: github.repository == 'boidinaudition-code/RC-Car-FFB-Controller' && github.event.before == '87b89f4e307971fb1fa1b8490bdb9e50c58c0af9' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - name: Vérifier les 39 références puis les supprimer en une transaction
+      - name: Vérifier les branches intégrées et supprimer celles qui restent
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^1)" = '09be36059ec86143a66af5bc89edc32c661461ac'
-          test "$(git rev-parse refs/remotes/origin/main)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^1)" = '87b89f4e307971fb1fa1b8490bdb9e50c58c0af9'
+          git fetch --no-tags origin refs/heads/main
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+          git ls-remote --heads origin > "$RUNNER_TEMP/branches"
           leases=()
           removals=()
           while read -r sha name; do
             test "$name" != main
             ref="refs/heads/$name"
-            test "$(git rev-parse "refs/remotes/origin/$name")" = "$sha"
+            current=$(awk -v branch="$ref" '$2 == branch { print $1 }' "$RUNNER_TEMP/branches")
+            if test -z "$current"; then continue; fi
+            test "$current" = "$sha"
             git merge-base --is-ancestor "$sha" '09be36059ec86143a66af5bc89edc32c661461ac'
             leases+=("--force-with-lease=$ref:$sha")
             removals+=(":$ref")
@@ -70,6 +74,27 @@ jobs:
           3efbcf5e17c9408bdd07eaccb1e41fb85ec6a256 review/audit-v4-corrections
           d93afd2bcc261a04557711b2eb96b88333a1aba5 review/qcm-final
           BRANCHES
-          test "${#removals[@]}" -eq 39
-          git push --atomic "${leases[@]}" origin "${removals[@]}"
+          if test "${#removals[@]}" -ne 0; then
+            git push --atomic "${leases[@]}" origin "${removals[@]}"
+          fi
           git ls-remote --heads origin
+      - name: Conserver la note en brouillon et le commit dans main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1)" = '87b89f4e307971fb1fa1b8490bdb9e50c58c0af9'
+          ref=refs/tags/v0.1-prequalification-g27
+          original=cede0eb6c33c956617aeebfc15199d74f6ed665b
+          test "$(git rev-parse "$ref")" = "$original"
+          git merge-base --is-ancestor "$original" '09be36059ec86143a66af5bc89edc32c661461ac'
+          path="repos/$GITHUB_REPOSITORY/releases/488246549"
+          gh api "$path" | jq -e '
+            .id == 488246549 and .tag_name == "v0.1-prequalification-g27"
+            and .updated_at == "2026-12-18T17:32:15Z" and .prerelease == true
+            and .draft == false and .immutable != true and (.assets | length) == 0'
+          gh api -X PATCH "$path" -F draft=true -f target_commitish="$original" |
+            jq -e '.id == 488246549 and .draft == true'
+          git push "--force-with-lease=$ref:$original" origin ":$ref"
+          gh api "$path" | jq -e '.id == 488246549 and .draft == true'

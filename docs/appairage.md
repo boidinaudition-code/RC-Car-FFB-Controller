@@ -32,7 +32,7 @@ Matériel visé | Port à utiliser | Mémoire flash
 Station ESP32-S3 N16R8 avec PSRAM octale 8 Mo | USB-UART | 16 Mo
 Voiture D1 mini Pro ESP8266 | USB | 16 Mo
 
-Travaille sur les cartes seules, sans alimentation externe, actionneur ni volant. La station doit être vierge, sans Secure Boot ni chiffrement de la flash. En cas de doute sur l’état d’une carte, arrête avant l’écriture. Le CYD reste à part.
+Travaille sur les cartes seules, sans alimentation externe, actionneur ni volant. Si le STOP sur D5 est absent, le D1 reste verrouillé. Rebranche ce contact hors tension avant le premier essai et redémarre avec le bouton libéré. La station doit être vierge, sans Secure Boot ni chiffrement de la flash. En cas de doute sur l’état d’une carte, arrête avant l’écriture. Le CYD reste à part.
 
 ### 1. Préparer les outils et vérifier les quatre images
 

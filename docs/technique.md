@@ -34,7 +34,7 @@ Le gain multiplie la somme des effets. Le G29 fournit lui-même la dépendance �
 
 La commande interne va de 0 à 1 000 millièmes en valeur absolue. La plage disponible augmente avec le mouvement du volant à raison de 19,6 points de pourcentage par seconde au maximum, jusqu’au gain choisi. Le modèle limite aussi les hausses de consigne. Il annule une composante qui aiderait le braquage. Cette version ne transmet qu’un ressort symétrique haute résolution centré, type 0x0B. Aucun couple constant ni cible décalée. Au centre ou à gain nul, le logiciel demande l’arrêt de l’effet.
 
-Pour une commande non nulle, CLIP vaut la partie entière de 255 fois la commande normalisée, avec un minimum de 1. La pente K vaut la partie entière de 15 × CLIP / 255. En P2 après montée du gain, 55 % donne CLIP 140 et K 8. L’ancien 59 % de V5.3 donnait 150 et 8. À 60 %, les valeurs passent à 153 et 9. La différence de pente peut être perceptible. Il s’agit d’une commande numérique, sans capteur de couple dans le volant ou le train avant.
+Pour une commande non nulle, CLIP vaut la partie entière de 255 fois la commande normalisée, avec un minimum de 1. La pente K vaut la partie entière de 15 × CLIP / 255. En P2 après montée du gain, 55 % donne CLIP 140 et K 8. Le réglage essayé au banc à 59 % correspond à 150 et 8. À 60 %, les valeurs passent à 153 et 9. La différence de pente peut être perceptible. Il s’agit d’une commande numérique, sans capteur de couple dans le volant ou le train avant.
 
 Le format UART historique limite les champs de la jauge. La V8 transmet la consigne signée en pour cent arrondi, rapportée à 100, dans les deux champs historiques de la jauge, sans changer le codec v5. Le gain et les cinq effets sont en pour cent. Dès le premier pas P1, le code 1/255 peut encore s’afficher 0.
 
@@ -44,17 +44,11 @@ R3 seul, bit 10, maintenu 1 seconde puis relâché au repos, demande le FFB pour
 
 Carré, bit 1, annule le FFB. Le logiciel le surveille aussi dans la tâche USB. Perte de mesure, télémétrie absente pendant 60 ms, changement de session, désarmement, commande de STOP ou perte USB annulent la préférence. La tâche USB demande l’arrêt de l’effet si sa consigne ou la position date de 40 ms. Une erreur de transfert peut bloquer la conduite. Un acquittement USB ne garantit pas l’arrêt mécanique. Le G29 peut conserver un effet si l’hôte se bloque. La coupure physique indépendante du 24 V reste le moyen de couper la puissance du volant.
 
-## Ce qui a été testé
+## Simulation du retour de force
 
 Les tests simulent les boutons du G29, le bus I²C, la mémoire NVS, les GPIO, l’USB et la radio. Le scénario de bout en bout démarre en P1 et observe CLIP 1. Il choisit P2 avec le G29, vérifie CLIP 140 à 55 %, monte à 60 % pendant l’armement, vérifie CLIP 153 et confirme la sauvegarde après désarmement. Le banc USB séparé contrôle les octets transmis, les passages au centre et les arrêts. Le balayage du modèle couvre chaque gain de 0 à 100 % par pas de 5.
 
 Avec le profil de test distinct des valeurs de départ (50, 25, 10, 75, 60, 65 % dans l’ordre du tableau), à environ 40° de braquage gauche, la simulation passe de CLIP 31 à 44 en lacet seul et à 82 lors d’un essai séparé avec accélération latérale et lacet. Les essais incluent la bosse en virage, les pertes de liaison et le STOP. Les vérifications de migration utilisent des mémoires simulées. L’image du D1 finit 128 octets avant le secteur d’appairage. Les efforts, la latence réelle et le fonctionnement sur le véhicule restent à vérifier.
-
-## Références techniques
-
-- [Brochage du D1 mini Pro](https://www.wemos.cc/en/latest/d1/d1_mini_pro.html) et [module Adafruit](https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts).
-- [Fiche technique ST DS12814](https://www.st.com/resource/en/datasheet/lsm6dsox.pdf) et [note d’application AN5272 sur la FIFO](https://www.st.com/resource/en/application_note/an5272-lsm6dsox-alwayson-3axis-accelerometer-and-3axis-gyroscope-stmicroelectronics.pdf).
-- [Logitech Force Feedback Protocol v1.6, ressort haute résolution, §3.2.12](https://manuals.plus/m/f7fd33210f25909cf998d3dadb8942c7a689936fefb80a50d7fc41a62c5599ca.pdf#page=22).
 
 ## Commandes de conduite
 
@@ -85,11 +79,11 @@ En **Race**, le frein reste linéaire et répétable. Le profil 2 du XL-5 désac
 - Sur la page Conduite, après 500 ms au repos, volant proche du centre et session prête, un appui neuf sur OPTIONS (bit 9) maintenu 1 s puis relâché déclenche ARM. Le D1 confirme et reçoit une première commande RUN au neutre. Chaque armement repart en AV.
 - SHARE (bit 8) ou PS (bit 24) demande STOP. Un défaut USB, des rapports HID périmés à 100 ms ou une perte de session annulent l’autorisation. L’envoi nominal est toutes les 20 ms. Le D1 abandonne la conduite en l’absence de commande valide pendant 120 ms. Le délai de télémétrie de la station est de 150 ms. Sans STOP physique, le D1 appairé revient à la direction centrée et à D7 au neutre. La reprise de liaison impose un nouvel armement.
 - D5 ouvert interrompt D6 et bloque toute nouvelle impulsion sur D7. Le créneau D7 commencé se termine normalement pour éviter une impulsion raccourcie dans la plage inverse. Une ouverture de D5 ou une erreur du générateur d’impulsions impose de redémarrer le D1. La réaction du XL-5 à l’absence de signal reste à vérifier. La coupure électrique est distincte.
-- Le CYD conserve son format historique. Son champ de limite hérité ne reflète pas la pleine course AV ni le sens engagé. Les diagnostics série facultatifs à 115 200 bauds indiquent la sélection sur la S3 et les durées sur le D1. Les durées retournées en télémétrie sont les consignes calculées.
+- Le champ de limite du CYD ne reflète pas la pleine course AV ni le sens engagé. Les diagnostics série facultatifs à 115 200 bauds indiquent la sélection sur la S3 et les durées sur le D1. Les durées retournées en télémétrie sont les consignes calculées.
 
 ## Contrat interne des deux cartes
 
-Les trames gardent la structure v5. La station V8 conserve les valeurs attendues par le D1 V7. Le champ de version du D1 distingue Race (0x70000) et Sport (0x70001). Un désaccord avec la S3 empêche l’armement. Cette vérification exclut le XL-5, qui ne communique aucun profil.
+Les trames gardent la structure v5. Le kit V8 associe les identifiants `RC8 S3` et `RC7 D1`. Le champ de version du D1 distingue Race (0x70000) et Sport (0x70001). Un désaccord avec la S3 empêche l’armement. Cette vérification exclut le XL-5, qui ne communique aucun profil.
 
 - AV utilise le champ accelerator de 0 à 100. Le frein AV utilise brake par pas de dix, de 0 à 1 000. La valeur 1 impose le neutre après freinage si l’accélérateur reste enfoncé.
 - AR utilise accelerator nul et brake égal à 2 + 10 × le pourcentage inverse limité à 40. La valeur 2 sélectionne l’AR au neutre et 3 maintient la coupure due au frein. Ces valeurs sont exclues en Race. Ce codage sépare le choix de sens et la largeur finalement envoyée sur D7.
@@ -105,3 +99,9 @@ Le fichier privé rc_pairing_local.hpp reste sur le PC. Les binaires fournis n�
 ## Compiler et vérifier
 
 Les commandes de compilation, les tests hors ligne et les résultats des essais sur le Rustler figurent dans [le guide de validation](validation.md).
+
+## Références techniques
+
+- [Brochage du D1 mini Pro](https://www.wemos.cc/en/latest/d1/d1_mini_pro.html) et [module Adafruit](https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts).
+- [Fiche technique ST DS12814](https://www.st.com/resource/en/datasheet/lsm6dsox.pdf) et [note d’application AN5272 sur la FIFO](https://www.st.com/resource/en/application_note/an5272-lsm6dsox-alwayson-3axis-accelerometer-and-3axis-gyroscope-stmicroelectronics.pdf).
+- [Logitech Force Feedback Protocol v1.6, ressort haute résolution, §3.2.12](https://manuals.plus/m/f7fd33210f25909cf998d3dadb8942c7a689936fefb80a50d7fc41a62c5599ca.pdf#page=22).
