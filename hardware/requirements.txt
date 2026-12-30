@@ -1,0 +1,9 @@
+cadquery==2.7.0
+trimesh==4.11.1
+networkx==3.5
+shapely==2.1.2
+numpy
+scipy
+# Rendu facultatif du boîtier
+numba
+pillow

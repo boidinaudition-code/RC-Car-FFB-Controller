@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cmd -text
+*.bin binary
+*.png binary
+*.pdf binary
+*.stl binary
+*.step -text

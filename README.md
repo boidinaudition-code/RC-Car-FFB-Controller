@@ -1,171 +1,194 @@
-# RC-Car-FFB-Controller
+# Rustler 4×4 au volant du Logitech G29
 
-> **30 décembre 2026 · [Direction sur D1 mini Pro](docs/direction-d1.md)**. La station G29 reste sur ESP32-S3. Le D1 mini Pro est la cible retenue côté voiture pour la direction. Le propriétaire a observé le dialogue radio, les impulsions sur le banc et leur arrêt par D5. [Résultats et captures](docs/evidence/DEV-18-D1-2026-12-30.md) · [Feuille de route](docs/ROADMAP.md#point-20261230). La traction reste déconnectée.
+[![Tests et compilation](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/workflows/ci.yml)
+![Version du kit](https://img.shields.io/badge/kit-V8-007963)
+![Mode autonome](https://img.shields.io/badge/conduite-sans_PC-145675)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-465F71)](LICENSE)
 
-Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G29 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
+Pilote un **Traxxas Rustler 4×4** avec le volant, les pédales et les palettes d’un **Logitech G29**. La station ESP32-S3 lit le volant en USB et communique avec le D1 mini Pro de la voiture en ESP-NOW. Le mouvement du châssis module le retour de force. Tu peux régler les effets sur le CYD avec les boutons du G29, sans ordinateur et sans reflasher.
 
-## Prototype historique à deux ESP32-S3
+**[Télécharger le kit complet](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip)** · [Brochage A4](docs/brochage.pdf) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Essais et résultats](docs/validation.md)
 
-Commencer par le **[guide du prototype et les commandes PowerShell](docs/prototype.md)**. Le profil `RC_PROTOTYPE` relie la station S3, le CYD et la voiture S3 par UART et ESP-NOW chiffré. La première installation permet de vérifier les commandes et de calibrer le LSM6DSOX depuis le volant, sorties inhibées. L’utilisation des sorties demande les mesures du véhicule réel.
+> **État du prototype**
+>
+> La direction au G29 et la marche avant à faible régime ont fonctionné sur la voiture. La combinaison des palettes, du freinage, de l’IMU et du réglage en direct a été testée en simulation. Les essais physiques de l’ensemble restent à terminer. Commence moteur débranché.
 
-Les versions de banc décrites ci-dessous restent indépendantes du prototype. La qualification physique du montage intégré reste à réaliser.
+| Conduite | Réglage des effets | Télémétrie |
+|:---:|:---:|:---:|
+| ![Page Conduite du CYD](docs/visuels/conduite.png) | ![Page FFB avancé du CYD](docs/visuels/ffb.png) | ![Page Télémétrie du CYD](docs/visuels/telemetrie.png) |
 
-**Banc radio ESP32-S3 ↔ D1 Mini Pro (ESP8266) :** [station G29/CYD](docs/station-d1-radio-banc.md) · [firmware D1](firmware/d1/README.md) · [simulation des deux firmwares](tests/integration/interop/README.md). Ce banc expérimental ne permet ni conduite ni retour de force. Ne pas utiliser l’installateur du prototype à deux S3 pour le D1.
+*Aperçus produits par le logiciel du CYD avec des données simulées. Les réglages affichés illustrent plusieurs profils.*
 
-## Firmware intégré `station-s3` V2 (banc G29 USB + UART v5) — 19/12/2026
-
-- **Bascule USB G29 automatique** : détection identité stricte (VID 0x046D, PID 0xC294, bcdDevice 0x1350) → séquence native `F8 0A 00 00 00 00 00` puis `F8 09 05 01 01 00 00` → réénumération C24F/6400. Machine d'états `ModeSwitchState`, 3 tentatives max, budget par **connexion physique** (reset `switch_attempts_` sur nouvelle connexion, `expected_reconnect_` distingue réénumération interne).
-- **Mapping par défaut** : pédales (ch0=accélérateur, ch1=frein, ch2=embrayage) et 18 commandes identifiées (Croix, Rond, Carré, Triangle, L1/L2, R1/R2, L3/R3, PS/Options, Share/Create, Pouce, D-pad 4, molette CW/CCW, centre molette) configurés dès `NativeReady`, réinitialisés sur changement `usb_epoch`.
-- **File d'événements HID 32 entrées** : circulaire, timestamp/epoch, compteurs `hid_received_`/`hid_dropped_`/`hid_consumed_`/`hid_max_occupancy_`, détection crans molette bits 21/22 (CW/CCW) sans perte silencieuse.
-- **Ergonomie approuvée** (19/12) : D-pad G/D pages, H/B sélection ; Croix + centre molette entrée édition/validation ; Rond annulation/retour ; Triangle accueil ; Molette CW/CCW ±1 pas **uniquement en mode édition**.
-- **Validité v5 + flags** : `s.validity` bit 1 (`INPUT_AXES`) si pédales OU direction qualifiées ; `s.flags` bit 10 (`BENCH`) = direction non qualifiée (sans 24V). Côté CYD : `steering_qualified = raw_axes_qualified && !BENCH`. Affichage `--` pour valeurs non qualifiées.
-- **Robustesse UART/reconnexion** : epochs station/CYD isolés, redémarrages indépendants gérés, réinitialisation état CYD sur changement epoch CYD, erreur RX UART classifiée.
-- **Sécurité maintenue** : ARM/ARM_PENDING/FFB/ESP-NOW/ESC/servo/actionneurs interdits ; pas de persistance réglages non qualifiés ; diag-g29 indépendant et manuel.
-
-## Firmware intégré `station-s3` V1 (banc isolé) — 19/12/2026
-
-- **Intégration banc** : `firmware/station-s3` réunit le pilote USB Host partagé (`components/usb_transport`, mutualisé avec `firmware/diag-g29` qui reste indépendant), le décodeur HID (`components/g29_input`), le cœur métier/sécurité (`components/station_core`), la navigation CYD par D-pad, les paramètres en RAM et la liaison UART v5 (`GPIO17 TX / GPIO18 RX`, 115200 bauds) vers `firmware/dashboard-cyd`.
-- **Sécurité de banc** : `ARM`/`ARM_PENDING`, FFB actif, ESP-NOW, commandes ESC/servo/actionneurs et persistance NVS des paramètres non qualifiés sont strictement interdits par le code et vérifiés par tests natifs (`station_core_test`).
-- **Correctif esthétique CYD** : `components/cyd_ui/src/render.cpp` remplace les indicateurs réduits des pages restreintes par des carrés creux 6×6 (`stroke_rect`).
-- **Procédures, commandes PowerShell et protocole d'essais** : voir [docs/station-s3-v1.md](docs/station-s3-v1.md).
-
-## Migration G29 — décision du 18/12/2026
-
-Le G29 remplace définitivement le DFGT. Voir [plan de migration USB/HID/FFB](docs/g27-migration.md). Les références DFGT restantes, les anciens mappings et la CAO V0.7 sont historiques et non qualifiés pour le G29. Aucun ARM ni FFB actif avant qualification G29. Architecture radio et CYD inchangée.
-
-## Développement CYD avancé — 18/12/2026
-
-Deux firmwares CYD partageant un moteur graphique commun (`components/cyd_ui`) :
-
-- **dashboard-cyd-demo** : démonstration autonome, 5 pages complètes, données synthétiques évolutives, simulation IMU wizard, scénarios FAILSAFE/STOP/degraded, interface série USB de test, indication permanente **DEMO**. Cible `esp32`, flash 4 MiO, partitions corrigées.
-- **dashboard-cyd** : interface définitive connectée à la station ESP32-S3 via UART v5 (115200 8N1, GPIO22 RX / GPIO27 TX), sans données fictives, exploitations snapshots/diag, détection pertes liaison, navigation commandée par station, CYD_OK conditionnel. Cible `esp32`, flash 4 MiO.
-
-Architecture graphique : résolution native 320×240 paysage, pilote ST7789 conservé (BGR, DMA stripes 8 lignes, GPIO21 backlight), fond anthracite (#101216), texte blanc/gris, cyan interactif, vert prêt/actif, ambre avertissement, rouge défaut/STOP/FAILSAFE, grands chiffres, contraste élevé, sans décoration superflue. 5 pages : Conduite, Réglages rapides, FFB avancé, Télémétrie, Système (avec assistant calibration IMU guidé 10 étapes per `docs/imu-calibration-cyd.md`).
-
-## Décodeur HID Logitech G29 — 18/12/2026
-
-Identité validée physiquement :
-- Mode compat : VID 0x046D, PID 0xC294, bcdDevice 0x1350
-- Mode natif : VID 0x046D, PID 0xC24F, bcdDevice 0x6400
-
-Interface HID native : interface 0, EP IN 0x81 (16 octets), EP OUT 0x01 (64 octets), descripteur 123 octets. Rapport d'entrée 12 octets sans Report ID : D-pad (bits 0-3), 25 boutons (bits 4-28), padding (29-31), direction LE16 (octets 4-5), 3 pédales inversées (octets 6-8, 255=repos, 0=enfoncé), 3 octets vendor (9-11). Bascule native `F8 0A...` → `F8 09 05 01 01 00 00` validée, ne pas modifier sans preuve.
-
-Composant `components/g29_input` : décodeur `decode_native_report`, normalisation pédales `pedal_byte_to_permille`, conversion `to_wheel_input` avec drapeaux de qualification explicites (pas d'ARM/FFB sans qualification complète). Tests natifs : longueurs invalides, rapport au repos observé `080000000000ffffff808010`, D-pad/boutons/direction/pédales, qualification partielle vs complète.
-
-Script de qualification physique : `tools/g29_qualification.py` (Python + pyserial, capture guidée 15 étapes, export JSON).
-
-## Architecture retenue
-
-- Architecture unique : deux ESP32-S3 N16R8 identiques (lot commandé), un au volant et un embarqué, et CYD. LogiWheelHost/EspUsbHost et G29 : pilote natif G29 à adapter et qualifier.
-- Tableau de bord CYD ESP32-2432S028 possédé, piloté par les boutons du G29, dans un boîtier imprimé 3D V0.7 sur support U fixe à deux appuis sur le capot immobile, retenu mécaniquement. CYD = IHM ; maître S3 = commandes, radio, FFB et sécurité.
-- Liaison locale bidirectionnelle ESP-NOW, avec arrêt sur perte de liaison. Vidéo indépendante, pas de flux vidéo sur ESP-NOW.
-- Volant et pédales conservés intacts, alimentation Logitech d'origine. Le gyro ne commande pas automatiquement le servo : il mesure le mouvement du châssis pour synthétiser le couple du volant.
+## Du volant à la voiture
 
 ```mermaid
 flowchart LR
-  P[Pédales] --> W[Logitech G29]
-  W <-->|USB HID et FFB| H[ESP32-S3 N16R8 USB Host]
-  H <-->|UART 3,3 V| D[CYD tableau de bord]
-  H <-->|ESP-NOW commandes et télémétrie| C[ESP32-S3 N16R8 Rustler]
-  C --> S[Servo direction]
-  C --> E[ESC et moteur existants]
-  I[IMU 6 axes] --> C
-  V[Caddx indépendant] --> L[Récepteur vidéo existant]
+  G["G29 · pédales et palettes"] -->|USB| S["Station ESP32-S3"]
+  S -->|Ressort USB| G
+  S <-->|UART| C["Écran CYD"]
+  S -->|Commandes ESP-NOW| D["D1 mini Pro"]
+  D -->|Télémétrie| S
+  I["IMU LSM6DSOX"] -->|I²C| D
+  D -->|D6| V["Servo de direction"]
+  D -->|D7| E["XL-5 et moteur"]
+  B["STOP normalement fermé"] -->|D5| D
 ```
 
-## Dossier de conception
+| Côté | Matériel | Rôle |
+|---|---|---|
+| Volant | Logitech G29 avec alimentation 24 V et pédalier | Direction, accélérateur, frein, palettes et commandes du menu. L’embrayage reste libre. |
+| Station | ESP32-S3-DevKitC-1 N16R8, flash 16 Mo, PSRAM 8 Mo | Hôte USB, radio chiffrée, calcul du rappel et sauvegarde des réglages. |
+| Écran | ESP32-2432S028, ESP32 classique, dalle ST7789 320 × 240 | Affichage et réglages depuis le volant. La conduite reste possible sans écran. |
+| Voiture | D1 mini Pro ESP8266, flash 16 Mo | Commande du servo et du variateur à 50 Hz, arrêt local et télémétrie. |
+| Capteur | Adafruit LSM6DSOX 4438, adresse `0x6A` | Accélérations et rotations à 208 Hz. Le capteur agit sur le retour de force, jamais sur la direction. |
+| Traction | Traxxas XL-5 3018R, servo d’origine, LiPo 2S 7,4 V | Le BEC du XL-5 alimente le servo. Un convertisseur MP1584EN séparé alimente le D1. |
 
-| Fichier | Objet |
+La vidéo FPV reste indépendante de la commande radio. Les [plans du boîtier et des supports](hardware/README.md) précisent les pièces disponibles et les ajustements à contrôler.
+
+## Branchement
+
+[![Schéma complet de la voiture avec les deux alimentations, la LiPo, l’IMU, le STOP, le servo et le XL-5](docs/brochage.png)](docs/brochage.pdf)
+
+[Ouvrir en pleine résolution](docs/brochage.png) · [Imprimer en A4 paysage](docs/brochage.pdf)
+
+### Voiture
+
+Câble hors tension. La LiPo alimente en parallèle le XL-5 et le convertisseur externe. Place le fusible de la branche électronique près du Y, avant son interrupteur. Le calibre de 1 A prévu pour cette branche reste à confirmer selon le câblage et la charge.
+
+| D1 mini Pro | GPIO | Connexion |
+|---|---:|---|
+| 5V | — | OUT+ du MP1584EN réglé à **5,00 V** au multimètre avant raccordement |
+| G | — | OUT−, masse IMU, COM du STOP et noir du XL-5 |
+| 3V3 | — | VIN du LSM6DSOX |
+| D1 | 5 | SCL de l’IMU |
+| D2 | 4 | SDA de l’IMU |
+| D5 | 14 | Contact normalement fermé du STOP, autre borne à G |
+| D6 | 12 | Signal du servo, avec une résistance de 325 Ω en série |
+| D7 | 13 | Petit fil blanc du XL-5, avec une seconde résistance de 325 Ω en série |
+
+Le fil rouge **6 V du XL-5 va uniquement au servo**. Relie le noir du servo directement au noir du variateur et établis la masse commune avec le D1. Ne réunis jamais les positifs 5 V et 6 V. Laisse le récepteur d’origine déconnecté et retire tout pont de test entre D6 et D7.
+
+Fixe l’IMU rigidement, **X vers l’avant, Y vers la gauche, Z vers le haut**. Garde les fils I²C courts. À chaque démarrage, laisse le châssis à plat et immobile pendant au moins trois secondes. Le D1 refait le zéro automatiquement.
+
+### Station
+
+Branche le G29 sur le **port USB natif OTG** de la S3 et alimente la station en 5 V par USB-UART. Le CYD reçoit sa propre alimentation USB. Relie TX GPIO17 de la S3 à RX GPIO22 du CYD, RX GPIO18 à TX GPIO27 et les deux GND. L’UART fonctionne à 115 200 bauds en logique 3,3 V. [Branchement, menus et diagnostic du CYD](docs/ecran.md)
+
+## Installation
+
+Le dépôt distribue **un seul kit autonome**. Le ZIP de `main` contient directement le lanceur Windows, les images contrôlées et leurs sources. Les identifiants de protocole et les messages série propres aux cartes peuvent avoir un numéro différent de celui du kit.
+
+### J’ai déjà une paire fonctionnelle
+
+1. Extrais le ZIP. Prévois Python 3.10 ou plus récent avec Tcl/Tk. Le premier lancement peut nécessiter Internet.
+2. Débranche la LiPo, les fils du moteur, le fil **OUT+ du BEC externe vers le D1**, puis le 24 V et l’USB du G29. Ferme les moniteurs série.
+3. Branche le D1 en USB et la S3 par USB-UART. Lance [G29.cmd](G29.cmd). S’il le demande, sélectionne **ton fichier privé existant** `rc_pairing_local.hpp`. Conserve-le hors du dépôt.
+4. Entrée conserve les ports et le profil XL-5. Si les ports sont mémorisés, `P` relance leur détection et `M` change le choix Sport/Race. Vérifie le résumé et tape `FLASH` lorsque le programme le demande.
+5. Attends la relecture des cartes. Le lanceur ne réécrit que les zones nécessaires. Un D1 déjà identique conserve son programme. Le CYD compatible reste en place.
+
+### J’ai deux cartes neuves
+
+Suis la [première installation et l’appairage](docs/appairage.md). Il faut d’abord installer le chargeur et la table de partitions de la station ainsi que les deux applications. Le lanceur refuse une image inconnue. **Ne régénère pas les clés d’une paire existante.**
+
+## Premier démarrage sans PC
+
+1. **Essai sans traction.** Laisse la LiPo et le moteur débranchés. Avec le fil OUT+ externe déconnecté, alimente le D1 par USB. Fixe le G29, garde la coupure du 24 V accessible et laisse la jante libre pendant sa calibration.
+2. **Liaison.** Relâche le STOP, laisse la voiture immobile trois secondes et attends la liaison. La LED du D1 donne un éclat bref par seconde au repos. Vérifie `IMU OK` sur le CYD si tu souhaites le retour de force.
+3. **Armement.** Sur Conduite, centre le volant et relâche les pédales. Pour demander le retour de force, maintiens **R3** seul une seconde, relâche et attends `FFB PRET`. Attends une seconde, maintiens **OPTIONS** une seconde puis relâche. Sans R3, OPTIONS arme la conduite seule.
+4. **Contrôle.** Braque doucement dans les deux sens. Le rappel doit être dirigé vers le centre. Carré doit le couper. Désarme avec SHARE ou PS. Si la jante entraîne la main ou si l’effet persiste, coupe le 24 V.
+5. **Passage à la LiPo.** Hors tension, retire l’USB du D1 et reconnecte le 5 V externe. Garde les fils du moteur déconnectés et isolés. Place le châssis sur un support. Branche la LiPo, mets le D1 sous tension et attends le neutre de 1 500 µs avant d’allumer le XL-5 par appui bref. Vérifie la LED verte fixe et la direction.
+6. **Essai moteur.** Coupe les alimentations et débranche la LiPo avant de reconnecter le moteur. Reprends le démarrage, quatre roues libres. Arme, accélère doucement jusqu’au premier mouvement, relâche puis désarme. Évite les pleins gaz à vide.
+
+> Le D1 peut rester alimenté quand le XL-5 est éteint. Après usage, désarme et **débranche la LiPo**. Le STOP sur D5 coupe les signaux PWM. Il ne coupe ni la batterie du Rustler ni le 24 V du G29.
+
+## Commandes du G29
+
+| Commande | Fonction |
 |---|---|
-| [Registre des décisions et audit](docs/decisions.md) | Choix acquis, écarts corrigés, arbitrages et mesures restantes |
-| [Instructions des agents](AGENTS.md) | Règles communes obligatoires, architecture, Git, tests et sécurité |
-| [Feuille de route software](docs/ROADMAP.md) | 24 tickets, dépendances, difficulté, livrables, critères d'acceptation |
-| [Manifeste tâches](docs/dev-tasks.json) | JSON pour orchestrateur Hermes |
-| [Handoff Hermes](docs/HERMES.md) | Consignes de dispatch et portes humaines |
-| [Lancement Hermes](docs/launch-hermes.md) | Prompt final, 10 vagues, décisions ouvertes et procédure idempotente |
-| [Plan de dispatch](docs/dispatch-plan.json) | Responsabilités, fichiers, preuves et lectures pour les 24 cartes |
-| [Audit de préparation](docs/reviews/preparation-audit-v4.json) | Reproductibilité et contrôles du dépôt, pas validation firmware |
-| [Architecture et choix techniques](docs/architecture.md) | Comparatif, dépendances, trajectoire de développement |
-| [Profil matériel v0.6](hardware/BOARD_PROFILE.md) | Cartes commandées, GPIO, USB Host, alimentation et cibles IDF |
-| [Montages et brochages](docs/wiring.md) | Alimentation, câblage, protections, schémas Mermaid |
-| [Retour de force](docs/force-feedback.md) | Algorithme, limites physiques, calibration |
-| [Contrats logiciels v5 candidats](docs/contracts.md) | Cible radio/UART stricte, interfaces natives, sessions et configuration ; [vecteurs v5](tests/fixtures/contracts/v5.json), [régressions v4 intactes](tests/fixtures/contracts/v4.json) |
-| [Diagnostic et maintenance](docs/diagnostics.md) | Console locale, procédures par carte, [journaux JSONL](docs/log-format.md) et [fixtures](tests/fixtures/diagnostics/v1.json) |
-| [Simulation système](docs/simulation.md) | Banc virtuel, 25 scénarios exécutés sur référence abstraite ; [résultats](tests/fixtures/system/v1.json) |
-| [Calibration IMU guidée sur CYD](docs/imu-calibration-cyd.md) | Décision du 12/12/2026 : 10 étapes sans PC ; extension v5 à geler avant S1, v4 historique | 
-| [Assistant de calibration](docs/calibration.md) | Volant, pédales, servo, ESC, IMU, stockage et [oracles](tests/fixtures/calibration/v1.json) |
-| [Arbitrages de conduite v4](docs/driving-v4.md) | Gain/profils live qualifiés, courbes, mode dégradé, préférence et autosave |
-| [Profils et courbes](docs/driving-profiles.md) | SOFT, ROUTE, TERRE ajustés sur 42 replays ; [comparaison](tests/fixtures/profiles/comparison-v1.json), courbes expo/progressivité v4 |
-| [Modèle FFB v1](docs/force-feedback.md) | Chaîne IMU, effets, protections et [traces synthétiques](tests/fixtures/ffb/model-v1.json) |
-| [Registre des paramètres](config/parameters.json) | 14 paramètres v4, calibration et constantes ; [sémantique](docs/parameters.md), [116 oracles](tests/fixtures/parameters/scenarios-v1.json) |
-| [Matrice de sécurité](docs/safety-matrix.md) | Transitions, 16 défauts, priorités et [69 scénarios de test](tests/fixtures/safety/scenarios-v1.json) |
-| [Protocole et firmware](docs/protocol.md) | Synthèse radio, états, fréquence, sécurité |
-| [Tableau de bord CYD](docs/dashboard.md) | Interface, boutons, profils, câblage et protocole local |
-| [Spécification ergonomique CYD](docs/ui-preview.md) | UX v0.2 : 5 pages directes, boutons G29 à valider, réglages, profils, alertes et [8 maquettes SVG](docs/ui/cyd-wireframes.svg) |
-| [Boîtier imprimé 3D](hardware/enclosure/README.md) | Conception mécanique V0.7 et consignes de montage |
-| [Intégration mécanique véhicule](hardware/vehicle/README.md) | Rustler 4X4 6723, vidéo V0.6 GM3 sur platine V0.4 et commande V0.5 |
-| [Roadmap véhicule](hardware/vehicle/ROADMAP.md) | Gabarits, cohabitation, essais physiques et preuves |
-| [CAO V0.7](hardware/enclosure/v0.7/) | STEP, notice et rapport de validation numérique |
-| [Roadmap mécanique](hardware/enclosure/ROADMAP.md) | Avancement et portes de prototypage |
-| [Photos de référence Logitech G29](hardware/enclosure/references/README.md) | Galerie, fiche technique, analyse du capot et pistes CAO |
-| [BOM CSV](hardware/BOM.csv) | Nomenclature, références, vendeurs et liens d'achat |
-| [Guide d'achat](hardware/SHOPPING.md) | Liens directs, alternatives, petits composants et ordre de commande |
-| [Plan de validation](docs/test-plan.md) | Essais progressifs et critères d'acceptation |
-| [Veille technique et projets comparables](docs/prior-art.md) | Audit des références USB/FFB, projets RC, idées et priorités |
-| [Sources](docs/references.md) | Références techniques et points non confirmés |
+| OPTIONS maintenu 1 s puis relâché | Armer depuis Conduite, au neutre. Chaque armement repart en marche avant. |
+| R3 maintenu 1 s puis relâché avant OPTIONS | Demander le FFB pour la session. |
+| Carré | Couper le retour de force en gardant la direction disponible. |
+| SHARE ou PS | Désarmer. Un nouvel armement volontaire est nécessaire. |
+| Palette gauche / droite | Sélectionner la marche arrière / avant en Sport, véhicule arrêté et pédales relâchées. |
+| Accélérateur | Doser la demande dans le sens sélectionné. |
+| Frein | Prioritaire sur l’accélérateur. En marche arrière, demande le neutre. |
+| Gauche / droite, haut / bas | Changer de page, puis de ligne. |
+| Croix ou clic de molette | Ouvrir un réglage et le valider. |
+| Molette, + ou − | Modifier la valeur par crans de 5 points. |
+| Rond / Triangle | Annuler la saisie / revenir à Conduite. |
 
-## Approvisionnement — v0.6
+**LED du D1** • Éclat bref chaque seconde au repos connecté, fixe en avant, clignotement rapide en arrière. Cette LED indique le sens demandé. Le variateur ne renvoie pas le sens réel des roues.
 
-G29 retenu ; prix et réception non confirmés.
+## Direction, pédales et XL-5
 
-**[BOM](hardware/BOM.csv) · [Guide d'achat](hardware/SHOPPING.md) · [Profil matériel](hardware/BOARD_PROFILE.md)**
+Les butées relevées sur ce châssis sont **1 100 µs à gauche, 1 500 µs au centre et 1 900 µs à droite**. Le G29 atteint les extrémités de cette plage vers ±90°. La course de la pédale détermine une largeur d’impulsion, pas une vitesse mesurée.
 
-| Composant | Statut |
+| Consigne après normalisation | Repos | 20 % | 50 % | 100 % |
+|---|---:|---:|---:|---:|
+| Accélération AV | 1 500 µs | 1 600 µs | 1 750 µs | 2 000 µs |
+| Frein AV autorisé | 1 500 µs | 1 400 µs | 1 250 µs | 1 000 µs |
+| Accélération AR en Sport | 1 500 µs | 1 460 µs | 1 400 µs | 1 300 µs |
+
+À vide, la LED du XL-5 s’est éteinte vers 1 550 µs et les roues ont commencé à tourner en avant vers 1 600 µs. Le retour au repos les a arrêtées. Ces observations sont propres au véhicule testé.
+
+### Choisir le mode de propulsion
+
+Le mode physique du XL-5 et le choix du lanceur doivent correspondre. **La LED verte fixe au neutre confirme la protection LiPo, pas le profil sélectionné.** Le D1 ne peut ni lire ni changer le profil du variateur.
+
+| Profil XL-5 | Fonctionnement du kit |
 |---|---|
-| ESP32-S3 N16R8 double USB-C, type DevKitC-1 | Lot commandé, 2 cartes affectées au projet |
-| CYD ESP32-2432S028 et adaptateur USB-C OTG vers USB-A femelle | Possédés |
-| Traxxas Rustler 4X4 (6723 d'après éclatés), Avatar Moonlight | Possédés |
-| Batterie traction NiMH 6 cellules 7,2 V | Confirmée |
-| Adafruit LSM6DSOX #4438 | [GoTronic](https://www.gotronic.fr/art-module-6-dof-lsm6dsox-ada4438-31240.htm), achat non confirmé |
-| Module buck MP1584EN LYMISPIYA, réglé 5 V | Retenu par le propriétaire ; [recherche Amazon](https://www.amazon.fr/s?k=LYMISPIYA+MP1584EN+10), lot de 10 affiché à 8,99 € sur la capture |
-| Fusible logique 1 A DC | À valider après mesures |
-| Interface VBUS protégée additionnelle | Conditionnelle au contrôle du port OTG |
+| **1 · Sport** | AV, frein et AR. Pour changer de sens, attends l’arrêt réel des roues, relâche les pédales une seconde puis tire une seule palette. La course inverse est limitée à 40 %. Le premier appui peut encore freiner. |
+| **2 · Race** | AV et frein proportionnel répétable. Les palettes sont ignorées et la marche arrière est désactivée sur le variateur. |
 
-Le prix réel du lot n'est pas communiqué ; l'ancien budget 70–124 € ne s'applique plus. Les montants unitaires connus ou estimés restent dans la BOM ; total complet à recalculer sur factures. Ne pas racheter les cartes, le CYD ou l'adaptateur OTG.
+Pour choisir le profil **moteur débranché**, alimente le D1 et attends le neutre. Depuis le XL-5 éteint, maintiens EZ-Set pendant le vert, le rouge et l’extinction. Relâche au premier éclat rouge pour Sport ou au groupe de deux éclats pour Race. Un relâchement dès le rouge fixe lance la calibration. Avec la LiPo 2S, vérifie le retour au vert fixe avant l’essai. [Notice Traxxas XL-5 3018R](https://wetronic.nl/files/traxxas-xl-5-esc-manual-trx3018.pdf#page=3)
 
-## Avant de brancher
+En Sport, deux freinages successifs peuvent faire reculer le XL-5. Le D1 autorise une seule séquence continue de freinage après trois impulsions AV d’au moins 1 600 µs, dans une fenêtre de cinq secondes. Sous 20 % de frein ou au relâchement, il revient au neutre. Un nouvel appui exige une nouvelle séquence AV suffisante. Ce mécanisme ne détecte pas un redémarrage du variateur. [Détails du freinage et des transitions](docs/technique.md)
 
-[Banc station seule : capture USB passive du G29 (chemin historique station-dfgt, maintenant diag-g27)](docs/usb-capture.md) — projet optionnel, sans commande ni retour de force. Les contrôles VBUS restent à la charge du propriétaire.
+## Retour de force et profils CYD
 
-Identifier ESC, servo, prise de batterie et BEC. Régler le MP1584EN à 5,00 V avant connexion, mesurer 5 V sous charge, vérifier comportement du NiMH à basse tension et fusible. Côté volant, vérifier VBUS 5 V protégé au port natif et absence de retour vers le port de programmation ; l'adaptateur seul ne garantit pas l'alimentation USB Host. Le bloc Logitech reste indépendant. GPIO de référence et procédures : [BOARD_PROFILE.md](hardware/BOARD_PROFILE.md). Ne jamais brancher la batterie directement sur un ESP32. Aucun essai roulant sans validation des portes matérielles.
+Le G29 génère un ressort de rappel centré. La station combine l’angle, le mouvement du volant, l’accélération latérale, le lacet et les variations verticales de l’IMU. Les bosses modulent le rappel pendant le mouvement. Une secousse verticale seule à l’arrêt ne déclenche pas l’effet.
 
-## Développement
-Architecture ESP32 autonome uniquement : station-s3 et car ciblent esp32s3, dashboard-cyd cible esp32. Les 24 tickets Hermes sont conservés ; 49 dépendances approuvées ; les spécifications matérielles des tickets sont actualisées. Commencer par DEV-01 (trois builds minimaux), puis DEV-02 (gel contrats et arbitrages), avant développement parallèle et preuve USB/FFB sur banc sans voiture. Préparation 11/11 ; aucun firmware validé. Les trois liens supplémentaires sont approuvés et intégrés ; voir lancement Hermes. Le PC sert uniquement au développement. Aucun firmware livré à ce stade. Voir [roadmap](docs/ROADMAP.md) et [veille](docs/prior-art.md).
+| Réglage de départ | P1 · Premier essai | P2 · Ressort seul | P3 · Libre |
+|---|---:|---:|---:|
+| Gain global | 5 % | 5 % | 5 % |
+| Recentrage | 5 % | 100 % | 5 % |
+| Amortissement | 5 % | 0 % | 5 % |
+| Effort latéral | 5 % | 0 % | 5 % |
+| Lacet | 5 % | 0 % | 5 % |
+| Bosses | 5 % | 0 % | 5 % |
 
-## CAO mécanique — V0.7
+- **Rapides** se trouve une page à droite de Conduite. Le gain varie de 0 à 100 %. Une fois armé, chaque validation le déplace d’un seul cran de 5 points. À zéro, le FFB se coupe et exige une nouvelle session pour repartir.
+- **FFB avancé** se trouve deux pages à droite, voiture désarmée. Règle un seul effet à la fois. Le gain multiplie les effets. Avec 5 % de gain et 5 % de recentrage, la commande de rappel au repos vaut seulement 0,25 % avant arrondi.
+- **Pour comparer au ressort testé à 59 %**, sélectionne P2 et monte progressivement à 55 puis 60 %. Les deux paliers ont une pente différente. L’IMU reste nécessaire, même sur P2.
+- **Pour sauvegarder**, désarme, relâche SHARE ou PS et attends le retour de la liaison. Sur Rapides, vérifie que `Non sauvegarde` a disparu avant de couper la station. Le profil actif et les réglages sont conservés. L’armement et la demande de FFB restent manuels.
 
-**V0.7 — historique DFGT, montage G29 non validé ; conception approuvée par le propriétaire le 11 décembre 2026 ; prototype numérique, validation physique non réalisée.**
+[Les quatre écrans du CYD](docs/ecran.md) · [Calcul du ressort et télémétrie](docs/technique.md)
 
-Boîtier compact 104 × 64 × 33,5 mm (38,5 mm avec casquette), CYD 86 × 50 mm et ESP32-S3 N16R8 superposés, écran bas incliné de 20°, support U fixe monobloc (89 × 24,5 × 17,146 mm) à deux appuis espacés de 72 mm et patins TPU 20 × 18 × 3 mm. Connecteur d'antenne externe arrière bas : passage Ø6,5 mm, lamage Ø12 mm, assise 1,5 mm, référence réelle à confirmer. Sans coulisse ni perçage du Logitech. Deux vis M4 de fixation du boîtier au support et retenue positive par sangles obligatoire.
+## Diagnostic rapide
 
-Modèle du G29 approximatif, enveloppes électroniques nominales. Les contrôles numériques précédents ont validé les solides et les paires testées, pas le montage réel : vérifier ajustement, ventilation, accès USB/OTG et écrou d'antenne, passage du coaxial, débattement des commandes et mains, visibilité et retenue mécanique. Aucun FFB avec boîtier monté avant contrôles préalables de retenue, dégagement et sécurité électrique ; essais thermiques, vibratoires et RF encore à réaliser.
+| Symptôme | Premier point à vérifier |
+|---|---|
+| XL-5 vert clignotant malgré les 6 V du BEC | Vérifie la masse et la continuité du petit fil blanc sur D7, puis la présence du neutre avant l’allumage. Un faux contact a déjà causé ce symptôme sur le Rustler. |
+| LED rouge fixe au neutre avec une LiPo | Ne roule pas. Vérifie la détection basse tension avec la notice du XL-5. |
+| Direction disponible mais aucun rappel | Vérifie le 24 V, `IMU OK`, le gain, puis la séquence R3 et OPTIONS. Le centre reste silencieux et la force cesse d’augmenter après 250 ms sans mouvement du volant. |
+| Image CYD visible, menu immobile | Vérifie le retour TX27 vers RX18, les masses et la liaison du D1. |
+| STOP libéré, commandes toujours bloquées | Le D1 conserve l’arrêt en mémoire jusqu’au redémarrage. Vérifie le contact fermé, coupe puis rétablis l’alimentation et réarme au neutre. |
+| Perte de radio | La voiture abandonne la conduite après 120 ms sans commande valide. Le retour de la liaison n’arme pas la voiture. Vérifie son état réel avant de reprendre. |
 
-[Ouvrir le dossier CAO](hardware/enclosure/v0.7/) · [Roadmap mécanique](hardware/enclosure/ROADMAP.md).
+Les journaux série à 115 200 bauds indiquent notamment `imu=CAL/OK/OFF` côté voiture et `ffb=OFF/READY/ON`, `gain`, `cmd_pct` et `nvs` côté station. Pour lire le D1 par USB, déconnecte le 5 V externe.
 
-**Conduite v4 :** START maintenu 1 s pour armer après neutralité et santé confirmées ; aucun bouton maintenu en conduite, palettes réservées. SELECT désarme, GT STOP, NC et failsafes automatiques conservés. Le lâcher des mains seul n'arrête plus la voiture. Les trois firmwares doivent partager le contrat v4.
+## Sources et développement
 
-Licence [MIT](LICENSE) pour le projet original ; conserver licences et notices tierces. V4 approuvée : plage 270° à qualifier, expo35/progress50, frein proportionnel sans reverse qualifié, FFB et réglages live qualifiés, CYD seul dégradé avec indication indépendante. Aucune reprise automatique. Préflight Node avant dispatch, agents non lancés. Revue DEV-02 et portes humaines obligatoires.
+| Dossier | Contenu |
+|---|---|
+| [station/firmware/station-s3](station/firmware/station-s3/) | Hôte G29, radio, profil actif, réglages, retour de force |
+| [station/firmware/dashboard-cyd](station/firmware/dashboard-cyd/) | Tableau de bord et tests de rendu |
+| [station/components](station/components/) | Transport USB, modèle FFB, codecs et composants communs |
+| [d1](d1/) | D1 mini Pro, lecture IMU, STOP et commandes PWM |
+| [images](images/) | Images vérifiées de la distribution et [empreintes SHA-256](images/SHA256SUMS) |
+| [tests](tests/) | Simulations et contrôle de cohérence |
+| [hardware](hardware/README.md) | CAO, gabarits et pièces imprimables |
 
-## Correctifs audit v4
+**Pour compiler ou contribuer**, suis le [guide de validation](docs/validation.md). La station et le CYD utilisent ESP-IDF 5.4.2. Le D1 utilise PlatformIO et Arduino ESP8266. Les [instructions de contribution](AGENTS.md) précisent les contrôles à effectuer avant publication.
 
-[Plan et interfaces de responsabilité](docs/audit-corrections-v4.md) ; [états CYD complémentaires](docs/ui/audit-states-v4.svg). Préflight automatique sur PR ; preuves liées au SHA dans Actions. Les contrôles abstraits ne lèvent aucune porte humaine. Les agents restent non lancés.
-
-## CAO embarquée — vidéo V0.4 et commande V0.5 (12/12/2026)
-
-[Ouvrir le dossier véhicule](hardware/vehicle/README.md). Platine avant quatre points (33 / 44,70 mm, distance longitudinale 39,50 mm); Moonlight M2 20/25 mm et caméra H40/H55. Commande à deux niveaux 86 × 51,8 × 42 mm : IMU et MP1584EN sur socle rigide, ESP32 sur plateau amovible. Entraxe 44 mm issu du boîtier RX **déporté**, pas du 6724 d'origine. V0.5 supplante le support RX adaptable de V0.4. Audits locaux 126/126 et 148/148, non physiques. Ancrages conjoints, hauteur carrosserie, retrait batterie, retenue des câbles, thermiques et RF restent ouverts. Ne pas modifier le rail vidéo existant sans qualification ; 7,4 V minimum annoncé pour Moonlight, jamais sur 5 V logique. Voir [inventaire des fichiers](hardware/vehicle/ARTIFACTS.md) et [roadmap véhicule](hardware/vehicle/ROADMAP.md). Aucun agent lancé, aucune modification du protocole v4 ni du DAG.
-
-## Correctifs audit du 12/12/2026
-[Rapport et suivi](docs/audit-corrections-2026-12-12.md) ; [manifeste CAO véhicule](hardware/vehicle/artifacts-manifest.json). Navigation V4 harmonisée, tests abstraits de persistance renforcés, preuves RV2–RV7 rattachées aux cartes existantes. Archives V0.4/V0.5 récupérées et vérifiées, 20 STEP réimportés et 16 STL contrôlés. Les 39 exports manquants ont été publiés à l'identique ; les 46 fichiers d'origine (hors notices Git) sont inventoriés avec SHA256. Aucune qualification matérielle revendiquée.
-
-## Évolution vidéo V0.6 — GM3
-[Support GM3 antivibratoire](hardware/vehicle/v0.6/README.md) : les oreilles H40/H55 ne sont plus la cible. Adaptateur sur pad V0.4, quatre isolateurs et plateau flottant prépercé 41 × 8,5 mm selon plans GM3 V1/V2, ajustement à contrôler. VTX et commande V0.5 conservés; rail vidéo à requalifier, aucun essai physique ni volume balayé validé. Exports prototypes remis hors Git; source paramétrique dans V0.6. Aucun changement Hermes.
+[Brochage WEMOS](https://www.wemos.cc/en/latest/d1/d1_mini_pro.html) · [Capteur Adafruit](https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts) · [Convertisseur MP1584](https://www.monolithicpower.com/en/products/power-management/switching-converters-controllers/step-down-buck/converters/mp1584.html) · [Licence MIT](LICENSE)

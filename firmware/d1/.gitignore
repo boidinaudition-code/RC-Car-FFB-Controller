@@ -1,9 +1,0 @@
-.pio/
-private/
-**/rc_pairing_local.hpp
-*.elf
-*.bin
-*.map
-*.o
-__pycache__/
-.vscode/

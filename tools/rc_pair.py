@@ -1,4 +1,4 @@
-"""Provision a single isolated pair of ESP32-S3s outside the checkout."""
+"""Crée hors dépôt la paire locale S3 / D1 mini Pro à partir des deux MAC STA."""
 import argparse
 from dataclasses import dataclass
 import json
@@ -6,8 +6,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import subprocess
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = "rc_pairing_local.hpp"
@@ -40,33 +38,17 @@ def mac(value):
     return result
 
 
-def read_mac(port, chip="esp32s3"):
-    # esptool v4 from IDF 5.4.2. Explicit target prevents a CYD/S3 mix-up.
-    # This resets the board, but neither writes flash nor runs a flasher stub.
-    if not port or port.startswith(("-", "@")) or "://" in port or chip not in ("esp32s3", "esp32"):
-        raise ValueError("Port série local requis")
-    try:
-        proc = subprocess.run([sys.executable, "-m", "esptool", "--chip", chip,
-                               "--port", port, "--no-stub", "read_mac"],
-                              text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              errors="replace", timeout=30, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ValueError(f"Lecture impossible sur {port}, vérifier le câble et le mode BOOT") from exc
-    # Some releases print the same address both on connect and on read_mac.
-    found = {m.lower() for m in re.findall(r"(?im)^\s*MAC:\s*(" + MAC + r")\b", proc.stdout)}
-    expected = r"ESP32-S3\b" if chip == "esp32s3" else r"ESP32(?:\s|-(?:D|S0|PICO|U4))"
-    if proc.returncode or len(found) != 1 or not re.search(r"(?im)^Chip is " + expected, proc.stdout):
-        raise ValueError(f"Lecture {chip} impossible sur {port}. Fermer les terminaux et vérifier ESP-IDF")
-    return mac(found.pop())
+def validate_identity(station, car, channel):
+    for addr in (station, car):
+        mac(addr.hex(":"))
+    if station == car:
+        raise ValueError("Les deux cartes doivent être distinctes")
+    if type(channel) is not int or not 1 <= channel <= 11:
+        raise ValueError("Canal attendu de 1 à 11")
 
 
 def validate(pair):
-    for addr in (pair.station, pair.car):
-        mac(addr.hex(":"))
-    if pair.station == pair.car:
-        raise ValueError("Les deux cartes doivent être distinctes")
-    if type(pair.channel) is not int or not 1 <= pair.channel <= 11:
-        raise ValueError("Canal attendu de 1 à 11")
+    validate_identity(pair.station, pair.car, pair.channel)
     if (any(len(key) != 16 or not any(key) for key in (pair.pmk, pair.lmk))
             or pair.pmk == pair.lmk):
         raise ValueError("Matériel d’appairage invalide")
@@ -96,19 +78,20 @@ def load(directory):
         if attested is not True or encode(pair) != raw.replace(b"\r\n", b"\n"):
             raise ValueError
     except (ValueError, TypeError, OverflowError):
-        raise ValueError("Appairage local endommagé, créer une nouvelle paire dans un dossier vide") from None
+        raise ValueError("Appairage local endommagé, retrouver la sauvegarde d’origine") from None
     return pair
 
 
 def provision(directory, station, car, channel, isolated):
     if not isolated:
         raise ValueError("Isoler les cartes, sorties sans énergie, puis ajouter --bench-isolated")
+    validate_identity(station, car, channel)
     out = external(directory)
     dest = out / HEADER
     if dest.exists() or dest.is_symlink():
         previous = load(out)
         if (previous.station, previous.car, previous.channel) != (station, car, channel):
-            raise ValueError("Identités ou canal différents. Utiliser un autre répertoire pour une nouvelle paire")
+            raise ValueError("Identités ou canal différents. Le fichier existant est conservé.")
         return previous
     pair = Pair(station, car, channel, secrets.token_bytes(16), secrets.token_bytes(16))
     data = encode(pair)
@@ -123,27 +106,26 @@ def provision(directory, station, car, channel, isolated):
     return pair
 
 
-def main():
-    parser = argparse.ArgumentParser(allow_abbrev=False, description="Appairage ESP-NOW local de deux S3 isolées. Les ports série redémarrent les cartes.")
-    for name in ("station", "car"):
-        group = parser.add_mutually_exclusive_group(required=True)
-        group.add_argument(f"--{name}-port")
-        group.add_argument(f"--{name}-mac")
-    parser.add_argument("--channel", type=int, required=True)
-    parser.add_argument("--out", type=Path, default=DEFAULT_DIR)
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        allow_abbrev=False,
+        description="Prépare le fichier privé pour une station ESP32-S3 et un D1 mini Pro neufs. "
+                    "Aucun accès série et aucune écriture sur les cartes.")
+    parser.add_argument("--station-mac", required=True, help="MAC Wi-Fi STA de la station S3")
+    parser.add_argument("--car-mac", required=True, help="MAC Wi-Fi STA du D1 mini Pro (ESP8266)")
+    parser.add_argument("--channel", type=int, required=True, help="Canal fixe commun, de 1 à 11")
+    parser.add_argument("--out", type=Path, default=DEFAULT_DIR,
+                        help="Dossier privé hors du dépôt (RC-local sous le profil utilisateur par défaut)")
     parser.add_argument("--bench-isolated", action="store_true", required=True,
-                        help="Confirme le banc isolé, sorties sûres, traction et 24 V débranchés")
-    args = parser.parse_args()
+                        help="Confirme le banc isolé, traction, BEC et alimentation du G29 débranchés")
+    args = parser.parse_args(argv)
     try:
-        if args.station_port and args.station_port.casefold() == (args.car_port or "").casefold():
-            raise ValueError("Choisir deux ports distincts")
-        out = external(args.out)
-        station = read_mac(args.station_port) if args.station_port else mac(args.station_mac)
-        car = read_mac(args.car_port) if args.car_port else mac(args.car_mac)
-        provision(out, station, car, args.channel, args.bench_isolated)
-        print(f"Appairage local vérifié, canal {args.channel}. Conserver ce dossier privé.")
-    except (ValueError, OSError) as exc:
+        provision(args.out, mac(args.station_mac), mac(args.car_mac), args.channel, args.bench_isolated)
+    except ValueError as exc:
         parser.error(str(exc))
+    except OSError:
+        parser.error("Accès impossible au dossier privé. Vérifier son emplacement et ses droits.")
+    print(f"Fichier d’appairage local vérifié, canal {args.channel}. Conserver ce fichier privé.")
 
 
 if __name__ == "__main__":

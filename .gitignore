@@ -1,7 +1,33 @@
-/build/
-/firmware/*/sdkconfig
-/firmware/*/sdkconfig.old
-/firmware/*/build/
-
-# Local G29 bench trial summaries
-ffb-logs/
+# Appairage, sauvegardes et mesures privées
+rc_pairing_local.hpp
+*pairing_local*
+RC-local/
+Sauvegardes/
+ports*.json
+*.key
+*.pem
+.env
+.env.*
+*.log
+*.pcap*
+*.bin
+!/images/*.bin
+# Génération locale
+build/
+build-*/
+.pio/
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+*.elf
+*.map
+*.o
+*.a
+sdkconfig
+sdkconfig.old
+managed_components/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
