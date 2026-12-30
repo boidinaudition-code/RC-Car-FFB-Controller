@@ -1,5 +1,23 @@
 # Voiture RC • D1 Mini Pro (ESP8266EX) — essais sur table
 
+## Profils du D1 côté voiture
+
+Le D1 mini Pro est la cible de travail pour la [direction du Rustler](../../docs/direction-d1.md). Consultez les [captures du banc](../../docs/evidence/DEV-18-D1-2026-12-30.md) avant de choisir un profil. Chaque fichier de configuration désigne une image différente.
+
+| Configuration | Environnement et usage |
+|---|---|
+| `platformio.ini` | `banc` et `radio`, acquisition IMU et échanges sans commande de mouvement |
+| `platformio.uartdiag.ini` | [`uart_diag_v3_d1`](uartdiag/README.md), diagnostic passif de GPIO3 |
+| `platformio.pwm.ini` | [`pwm_scope_d6`, `pwm_scope_d7`, `pwm_loop_d6`](pwm/README.md), impulsions de mesure à vide |
+| `platformio.stop.ini` | [`pwm_stop_d6`](stop/README.md), arrêt pendant les impulsions de banc |
+| `platformio.capture.ini` | [`servo_capture`](capture/README.md), D6 en entrée, mesure du récepteur |
+| `platformio.servo.ini` | [`servo_bench`](servo/README.md), diagnostic local, sortie inhibée |
+| `platformio.pilot.ini` | [`pilot_preview`](pilot/README.md), diagnostic du contact, logique de direction testée sur hôte |
+
+**Avant tout changement d’image, retirez hors tension la résistance D6–D7 et toute connexion de signal.** Les profils Scope utilisent deux sorties. Le lien de mesure à 1 kΩ est propre aux essais LOOP et STOP. Aucune image de ce tableau ne permet de conduire le véhicule.
+
+## Banc IMU et radio historique du fichier platformio.ini
+
 **Deux profils de banc, même sortie série : RAW à 50 Hz et statut à 1 Hz.** `banc` (par défaut) fonctionne sans station, sans ESP-NOW. `radio` ajoute la liaison ESP-NOW, sans changer le protocole ni qualifier les mesures IMU. Les deux profils interdisent la conduite : aucun générateur d’impulsions direction ou traction, aucun pilotage de buffer, aucun armement. Ne pas brancher le servo, l’ESC, le BEC ou la batterie.
 
 **Validation logicielle uniquement.** Aucun binaire appairé n’est fourni. Le premier secteur à préserver commence à `0x49000` : ne pas se fier au pourcentage de flash annoncé par PlatformIO. Une compilation réussie n’autorise ni programmation ni essai matériel.

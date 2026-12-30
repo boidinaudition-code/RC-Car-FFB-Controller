@@ -1,10 +1,10 @@
 # RC-Car-FFB-Controller
 
-> **[Avancement au 30 décembre 2026](docs/ROADMAP.md#point-20261230)** — Le prototype à deux S3 est intégré au dépôt. Le dialogue S3 ↔ D1 passe en simulation ; la liaison physique reste à vérifier. Prochain jalon sur la Rustler : voir la télémétrie réagir sur le CYD, sorties inhibées.
+> **30 décembre 2026 · [Direction sur D1 mini Pro](docs/direction-d1.md)**. La station G29 reste sur ESP32-S3. Le D1 mini Pro est la cible retenue côté voiture pour la direction. Le propriétaire a observé le dialogue radio, les impulsions sur le banc et leur arrêt par D5. [Résultats et captures](docs/evidence/DEV-18-D1-2026-12-30.md) · [Feuille de route](docs/ROADMAP.md#point-20261230). La traction reste déconnectée.
 
 Piloter une Traxxas Rustler 4X4 (châssis 6723 d'après les éclatés) avec un Logitech G29 et son pédalier trois pédales, avec retour de force fondé sur la télémétrie réelle du véhicule. La vidéo Walksnail Avatar Moonlight (Caddx) est déjà opérationnelle et indépendante du projet.
 
-## Prototype intégré G29 et Rustler
+## Prototype historique à deux ESP32-S3
 
 Commencer par le **[guide du prototype et les commandes PowerShell](docs/prototype.md)**. Le profil `RC_PROTOTYPE` relie la station S3, le CYD et la voiture S3 par UART et ESP-NOW chiffré. La première installation permet de vérifier les commandes et de calibrer le LSM6DSOX depuis le volant, sorties inhibées. L’utilisation des sorties demande les mesures du véhicule réel.
 
