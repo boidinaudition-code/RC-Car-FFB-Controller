@@ -169,7 +169,8 @@ void draw_chrome(Canvas& c, const View& view) {
   c.text({92, 9, 64, 9},
          !car_valid ? kUnknown : (s.car_state == State::ArmPending ? "ARM ATT." : state_label(s.car_state)),
          car_valid ? state_color(s.car_state) : kMuted);
-  c.text({160, 9, 54, 9}, (s.flags & kRadioOk) ? "RADIO" : "R-NOK",
+  // Keep room for the eight-character FFB status and ten-character page titles.
+  c.text({160, 9, 40, 9}, (s.flags & kRadioOk) ? "RADIO" : "R-NOK",
          (s.flags & kRadioOk) ? kGreen : kAmber);
   const bool active=s.flags & kFfbEnabled;
   const bool stopping=s.reason==Reason::Busy && !s.subpage;
@@ -181,14 +182,14 @@ void draw_chrome(Canvas& c, const View& view) {
        locked ? "FFB OFF" : s.ffb_preference ? "FFB PRET" : "FFB ?") :
       (active ? "FFB ON" : s.reason==Reason::Usb ? "ERR USB" :
        stopping ? "STOP..." : confirmed ? "STOP OK" : "FFB ?");
-  c.text({216,9,48,9},ffb,active || (!vehicle && !confirmed) ? kAmber : kMuted);
+  c.text({202, 9, 48, 9}, ffb, active || (!vehicle && !confirmed) ? kAmber : kMuted);
 
   if (view.is_demo) {
     c.fill({266, 4, 48, 20}, kPanelAlt);
     c.stroke_rect({266, 4, 48, 20}, kAmber, 1);
     c.text({272, 9, 36, 9}, "DEMO", kAmber);
   } else {
-    c.text_right({266, 9, 48, 9},
+    c.text_right({252, 9, 62, 9},
                  view.page() != Page::Unknown ? kTitles[static_cast<unsigned>(view.page()) - 1] : kUnknown,
                  kCyan);
   }

@@ -8,7 +8,7 @@
 
 ## Mise à jour d’une paire existante
 
-Débranche la LiPo, les fils de traction, le 5 V externe du D1 ainsi que le 24 V et l’USB du G29. Ferme les moniteurs série. Branche le D1 en USB et la station par sa prise **USB-UART**. Laisse la prise USB native libre.
+Débranche la LiPo 2S, la 3S vidéo si elle est installée, les fils de traction, le 5 V externe du D1 ainsi que le 24 V et l’USB du G29. Ferme les moniteurs série. Branche le D1 en USB et la station par sa prise **USB-UART**. Laisse la prise USB native libre.
 
 Sous Windows, lance [G29.cmd](../G29.cmd) à la racine du dossier extrait avec Python 3.10 ou plus récent et Tcl/Tk. Le premier lancement peut nécessiter Internet. L’outil retrouve le fichier privé `rc_pairing_local.hpp` dans cet ordre.
 

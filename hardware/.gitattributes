@@ -1,2 +1,3 @@
 *.step -text -diff
 *.stl -text -diff
+*.zip binary

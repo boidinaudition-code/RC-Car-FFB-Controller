@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
-// Enregistrement V6 écrit une seule fois par l'installateur, jamais reçu par radio.
+// Format RC6PAIR1 écrit localement par l’installateur. Le choix Sport/Race peut être mis à jour.
 namespace local_pair {
 using Mac=std::array<std::uint8_t,6>;
 using Key=std::array<std::uint8_t,16>;

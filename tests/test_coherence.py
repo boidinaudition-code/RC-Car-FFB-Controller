@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import unittest
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,10 +20,19 @@ class Coherence(unittest.TestCase):
         meme('d1/tools/controle_image.py', 'controle_image.py')
 
     def test_guides(self):
-        for guide in (ROOT/'README.md', ROOT/'AGENTS.md', ROOT/'hardware/README.md', *sorted((ROOT/'docs').glob('*.md'))):
+        guides = [*ROOT.glob('*.md'), *(ROOT/'docs').rglob('*.md'), *(ROOT/'hardware').rglob('*.md')]
+        for guide in sorted(guides):
             for lien in re.findall(r'\]\(([^)]+)\)', guide.read_text(encoding="utf-8")):
-                if not lien.startswith(('http://', 'https://', '#')):
-                    self.assertTrue((guide.parent / lien.split('#')[0]).exists(), f'{guide.name} -> {lien}')
+                if lien.startswith(('http://', 'https://')):
+                    continue
+                chemin, _, ancre = unquote(lien).partition('#')
+                cible = guide.parent / chemin if chemin else guide
+                with self.subTest(guide=str(guide.relative_to(ROOT)), lien=lien):
+                    self.assertTrue(cible.exists(), str(cible))
+                    if ancre and cible.suffix == '.md':
+                        titres = re.findall(r'^#{1,6} +(.+)$', cible.read_text(encoding='utf-8'), re.M)
+                        self.assertIn(ancre, {re.sub(r'[^\w -]', '', t.lower()).replace(' ', '-')
+                                              for t in titres})
 
     def test_images(self):
         racine = ROOT / 'images'

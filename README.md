@@ -7,7 +7,7 @@
 
 Pilote un **Traxxas Rustler 4×4** avec le volant, les pédales et les palettes d’un **Logitech G29**. La station ESP32-S3 lit le volant en USB et communique avec le D1 mini Pro de la voiture en ESP-NOW. Le mouvement du châssis module le retour de force. Tu peux régler les effets sur le CYD avec les boutons du G29, sans ordinateur et sans reflasher.
 
-**[Télécharger le kit complet](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip)** · [Brochage A4](docs/brochage.pdf) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Réglages FFB](#retour-de-force-et-profils-cyd) · [Diagnostic](#diagnostic-rapide) · [Essais](docs/validation.md)
+**[Télécharger le kit complet](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip)** · [Brochage A4](docs/brochage.pdf) · [Tour B et socle M2](hardware/vehicle/tour_b/README.md) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Réglages FFB](#retour-de-force-et-profils-cyd) · [Diagnostic](#diagnostic-rapide) · [Essais](docs/validation.md)
 
 > **État du prototype**
 >
@@ -43,17 +43,27 @@ flowchart LR
 | Capteur | Adafruit LSM6DSOX 4438, adresse `0x6A` | Accélérations et rotations à 208 Hz. Le capteur agit sur le retour de force, jamais sur la direction. |
 | Traction | Traxxas XL-5 3018R, servo d’origine, LiPo 2S 7,4 V | Le BEC du XL-5 alimente le servo. Un convertisseur MP1584EN séparé alimente le D1. |
 
-La vidéo FPV reste indépendante de la commande radio. Les [plans du boîtier et des supports](hardware/README.md) précisent les pièces disponibles et les ajustements à contrôler.
+## Tour B et vidéo FPV
+
+[**Télécharger les pièces STEP et STL**](hardware/vehicle/tour_b/Rustler-Tour-B-M2.zip) · [Notice illustrée](hardware/vehicle/tour_b/Rustler-Guide-B.pdf) · [Socle 07 seul](hardware/vehicle/socle/pieces/07_Socle_M2.stl) · [Montage et visserie](hardware/vehicle/tour_b/README.md)
+
+[![Tour B sur le socle avec ses deux supports Avatar et la patte SMA de l’ESP](hardware/vehicle/tour_b/Rustler-Tour-B.png)](hardware/vehicle/tour_b/README.md)
+
+Le socle se fixe sur deux oreilles **transversales espacées de 44 mm**. Le BEC 5 V est à l’avant et l’IMU à l’arrière. Les étages supérieurs portent le D1 mini Pro, le Moonlight avec son ventilateur centré de 25 × 25 × 9 mm et le GM3 V2. La tour est contrôlée en CAO. La course de la caméra, l’ouverture de la coque et le refroidissement restent à vérifier sur la voiture.
+
+Pour remplacer le socle à petits avant-trous, réimprime uniquement **07**. Teste d’abord le logement Ø 3,2 sur l’éprouvette. Le montage complet demande 18 inserts M2 de Ø extérieur 3,5 × 4 mm, dont quatre pour le socle. Les [plans de la station](hardware/README.md) restent indépendants de la tour.
 
 ## Branchement
 
-[![Schéma complet de la voiture avec les deux alimentations, la LiPo, l’IMU, le STOP, le servo et le XL-5](docs/brochage.png)](docs/brochage.pdf)
+Le schéma ci-dessous couvre la **commande sur LiPo 2S**. La **LiPo 3S vidéo** alimente séparément le VTX et la nacelle en parallèle. Vérifie la tension propre au ventilateur et raccorde les deux antennes au VTX avant la mise sous tension. Débranche les deux batteries avant le câblage, le flash ou le démontage.
+
+[![Schéma de commande sur LiPo 2S avec le convertisseur 5 V, l’IMU, le STOP, le servo et le XL-5](docs/brochage.png)](docs/brochage.pdf)
 
 [Ouvrir en pleine résolution](docs/brochage.png) · [Imprimer en A4 paysage](docs/brochage.pdf)
 
 ### Voiture
 
-Câble hors tension. La LiPo alimente en parallèle le XL-5 et le convertisseur externe. Place le fusible de la branche électronique près du Y, avant son interrupteur. Le calibre de 1 A prévu pour cette branche reste à confirmer selon le câblage et la charge.
+Câble hors tension. La LiPo 2S alimente en parallèle le XL-5 et le convertisseur externe. Place le fusible de la branche électronique près du Y, avant son interrupteur. Le calibre de 1 A prévu pour cette branche reste à confirmer selon le câblage et la charge.
 
 | D1 mini Pro | GPIO | Connexion |
 |---|---:|---|
@@ -81,10 +91,10 @@ Le dépôt distribue **un seul kit autonome**. Le ZIP de `main` contient directe
 ### J’ai déjà une paire fonctionnelle
 
 1. Extrais le ZIP. Prévois Python 3.10 ou plus récent avec Tcl/Tk. Le premier lancement peut nécessiter Internet.
-2. Débranche la LiPo, les fils du moteur, le fil **OUT+ du BEC externe vers le D1**, puis le 24 V et l’USB du G29. Ferme les moniteurs série.
+2. Débranche la LiPo 2S, la 3S vidéo si elle est installée, les fils du moteur, le fil **OUT+ du BEC externe vers le D1**, puis le 24 V et l’USB du G29. Ferme les moniteurs série.
 3. Branche le D1 en USB et la S3 par USB-UART. Lance [G29.cmd](G29.cmd). S’il le demande, sélectionne **ton fichier privé existant** `rc_pairing_local.hpp`. Conserve-le hors du dépôt.
 4. Entrée conserve les ports et le profil XL-5. Si les ports sont mémorisés, `P` relance leur détection et `M` change le choix Sport/Race. Vérifie le résumé et tape `FLASH` lorsque le programme le demande.
-5. Attends la relecture des cartes. Le lanceur ne réécrit que les zones nécessaires. Un D1 déjà identique conserve son programme. Le CYD compatible reste en place.
+5. Attends la relecture des cartes. Le lanceur ne réécrit que les zones nécessaires. Un D1 déjà identique conserve son programme. Le CYD compatible reste en place. Pour le demi-tour à 180° et les deux titres corrigés, utiliser la [procédure propre au CYD](docs/ecran.md#compiler-et-tester).
 
 ### J’ai deux cartes neuves
 
@@ -92,14 +102,14 @@ Suis le [guide de première installation et d’appairage](docs/appairage.md#pre
 
 ## Premier démarrage sans PC
 
-1. **Essai sans traction.** Laisse la LiPo et le moteur débranchés. **Avant chaque mise sous tension du D1**, libère le STOP pour fermer le contact D5–G. Si le contact est ouvert au démarrage, le D1 se verrouille. Avec le fil OUT+ externe déconnecté, alimente le D1 par USB. Fixe le G29, garde la coupure du 24 V accessible et laisse la jante libre pendant sa calibration.
+1. **Essai sans traction.** Laisse les deux batteries et le moteur débranchés. La 3S vidéo reste déconnectée pendant tous les essais de commande ci-dessous. **Avant chaque mise sous tension du D1**, libère le STOP pour fermer le contact D5–G. Si le contact est ouvert au démarrage, le D1 se verrouille. Avec le fil OUT+ externe déconnecté, alimente le D1 par USB. Fixe le G29, garde la coupure du 24 V accessible et laisse la jante libre pendant sa calibration.
 2. **Liaison.** Laisse la voiture immobile trois secondes et attends la liaison. La LED du D1 donne un éclat bref par seconde au repos. Vérifie `IMU OK` sur le CYD si tu souhaites le retour de force.
 3. **Armement.** Sur Conduite, centre le volant et relâche les pédales. Pour demander le retour de force, maintiens **R3** seul une seconde, relâche et attends `FFB PRET`. Attends une seconde, maintiens **OPTIONS** une seconde puis relâche. Sans R3, OPTIONS arme la conduite seule.
 4. **Contrôle.** Si le FFB est actif, braque doucement dans les deux sens. Le rappel doit être dirigé vers le centre. Carré doit le couper. À cette étape, le servo reste hors tension. Désarme avec SHARE ou PS. Si la jante entraîne la main ou si l’effet persiste, coupe le 24 V.
-5. **Passage à la LiPo.** Hors tension, retire l’USB du D1 et reconnecte le 5 V externe. Garde les fils du moteur déconnectés et isolés. Place le châssis sur un support. Branche la LiPo, mets le D1 sous tension et attends le neutre de 1 500 µs avant d’allumer le XL-5 par appui bref. Vérifie le vert fixe au neutre. Moteur toujours débranché, arme de nouveau avec OPTIONS, teste la direction puis désarme.
-6. **Essai moteur.** Coupe les alimentations et débranche la LiPo avant de reconnecter le moteur. Vérifie que le STOP est fermé. Remets sous tension dans le même ordre, quatre roues libres. Arme, accélère doucement jusqu’au premier mouvement, relâche puis désarme. Évite les pleins gaz à vide.
+5. **Passage à la LiPo 2S.** Hors tension, retire l’USB du D1 et reconnecte le 5 V externe. Garde les fils du moteur déconnectés et isolés. Place le châssis sur un support. Branche la 2S, mets le D1 sous tension et attends le neutre de 1 500 µs avant d’allumer le XL-5 par appui bref. Vérifie le vert fixe au neutre. Moteur toujours débranché, arme de nouveau avec OPTIONS, teste la direction puis désarme.
+6. **Essai moteur.** Coupe les alimentations et débranche la 2S avant de reconnecter le moteur. Vérifie que le STOP est fermé. Remets sous tension dans le même ordre, quatre roues libres. Arme, accélère doucement jusqu’au premier mouvement, relâche puis désarme. Évite les pleins gaz à vide.
 
-> Le D1 peut rester alimenté quand le XL-5 est éteint. Après usage, désarme et **débranche la LiPo**. Le STOP sur D5 coupe les signaux PWM. Il ne coupe ni la batterie du Rustler ni le 24 V du G29.
+> Le D1 peut rester alimenté quand le XL-5 est éteint. Après usage, désarme et **débranche la 2S et la 3S vidéo**. Le STOP sur D5 coupe les signaux PWM. Il ne coupe aucune des batteries ni le 24 V du G29.
 
 ## Commandes du G29
 
@@ -158,7 +168,7 @@ Le G29 génère un ressort de rappel centré. La station combine l’angle, le m
 | Bosses | 5 % | 0 % | 5 % |
 
 - **Rapides** se trouve une page à droite de Conduite. Le gain varie de 0 à 100 %. Une fois armé, chaque validation le déplace d’un seul cran de 5 points. À zéro, le FFB se coupe et exige une nouvelle session pour repartir.
-- **FFB avancé** se trouve deux pages à droite, voiture désarmée. Règle un seul effet à la fois. Le gain multiplie les effets. Avec 5 % de gain et 5 % de recentrage, la commande de rappel au repos vaut seulement 0,25 % avant arrondi.
+- **FFB avancé** se trouve deux pages à droite, voiture désarmée. Règle un seul effet à la fois. Le gain multiplie les effets. Avec 5 % de gain et 5 % de recentrage, la contribution théorique du recentrage atteint 0,25 % hors centre après la montée en charge, avant arrondi. Au centre, la consigne est nulle.
 - **Pour comparer au ressort testé à 59 %**, sélectionne P2 et monte progressivement à 55 puis 60 %. Les deux paliers ont une pente différente. L’IMU reste nécessaire, même sur P2.
 - **Pour sauvegarder**, désarme, relâche SHARE ou PS et attends le retour de la liaison. Sur Rapides, vérifie que `Non sauvegarde` a disparu avant de couper la station. Le profil actif et les réglages sont conservés. L’armement et la demande de FFB restent manuels.
 
@@ -175,7 +185,7 @@ Le G29 génère un ressort de rappel centré. La station combine l’angle, le m
 | STOP libéré, commandes toujours bloquées | Le D1 conserve l’arrêt en mémoire jusqu’au redémarrage. Vérifie le contact fermé, coupe puis rétablis l’alimentation et réarme au neutre. |
 | Perte de radio | La voiture abandonne la conduite après 120 ms sans commande valide. Le retour de la liaison n’arme pas la voiture. Vérifie son état réel avant de reprendre. |
 
-Les journaux série à 115 200 bauds indiquent notamment `imu=CAL/OK/OFF` côté voiture et `ffb=OFF/READY/ON`, `gain`, `cmd_pct` et `nvs` côté station. Pour lire le D1 par USB, déconnecte le 5 V externe.
+Les journaux série à 115 200 bauds indiquent notamment `imu=CAL/OK/OFF` côté voiture et `ffb=OFF/READY/ON`, `gain`, `cmd_pct` et `nvs` côté station. Pour lire le D1 par USB, débranche les batteries et déconnecte le 5 V externe.
 
 ## Sources et développement
 

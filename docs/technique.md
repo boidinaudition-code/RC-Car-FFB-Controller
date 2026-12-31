@@ -4,11 +4,11 @@ Le G29 en USB natif pilote la station ESP32-S3 N16R8. Celle-ci communique avec l
 
 [Guide de démarrage](../README.md) · [Schéma de câblage](brochage.pdf) · [Appairage](appairage.md) · [Menus CYD](ecran.md)
 
-Le logiciel ne mesure ni le régime, ni le profil du variateur, ni la tension LiPo. La LED du D1 indique la sélection du logiciel. La LED du XL-5 indique son propre état.
+Le logiciel ne mesure ni le régime, ni le profil du variateur, ni la tension des batteries. La 3S vidéo de la [tour B](../hardware/vehicle/tour_b/README.md) reste indépendante de la 2S de traction. La LED du D1 indique la sélection du logiciel. La LED du XL-5 indique son propre état.
 
 ## Du châssis au volant
 
-Le D1 lit le LSM6DSOX à l’adresse 0x6A. Les entrées SDA et SCL sont D2/GPIO4 et D1/GPIO5. Les repères sont X vers l’avant, Y vers la gauche et Z vers le haut. Les mesures d’accélération et de rotation sont stockées par paires dans la FIFO à 208 Hz. Les échelles sont ±16 g et ±2 000 °/s. Les lectures à 400 kHz se font en dehors des impulsions de direction et de traction. La vérification d’identité, des tags et du compteur FIFO permet de rejeter les lectures incohérentes.
+Le D1 lit le LSM6DSOX à l’adresse 0x6A. Les entrées SDA et SCL sont D2/GPIO4 et D1/GPIO5. Les axes du capteur sont X vers l’avant, Y vers la gauche et Z vers le haut. Dans la [CAO de la tour](../hardware/vehicle/tour_b/README.md#sens-du-montage), ces trois directions correspondent à −Y, +X et +Z. Les mesures d’accélération et de rotation sont stockées par paires dans la FIFO à 208 Hz. Les échelles sont ±16 g et ±2 000 °/s. Les lectures à 400 kHz se font en dehors des impulsions de direction et de traction. La vérification d’identité, des tags et du compteur FIFO permet de rejeter les lectures incohérentes.
 
 Au démarrage, 416 échantillons stables à plat et désarmé fixent le biais du gyroscope et la verticale. Le filtre se stabilise sur 42 échantillons supplémentaires. Ce zéro est refait à chaque démarrage en RAM. Il ne remplace pas un étalonnage six faces. La verticale est suivie avec les vitesses de rotation et corrigée lentement près du repos. La gravité estimée est soustraite puis les six composantes sont filtrées à 12 Hz avant transmission.
 
@@ -36,7 +36,7 @@ La commande interne va de 0 à 1 000 millièmes en valeur absolue. La plage disp
 
 Pour une commande non nulle, CLIP vaut la partie entière de 255 fois la commande normalisée, avec un minimum de 1. La pente K vaut la partie entière de 15 × CLIP / 255. En P2 après montée du gain, 55 % donne CLIP 140 et K 8. Le réglage essayé au banc à 59 % correspond à 150 et 8. À 60 %, les valeurs passent à 153 et 9. La différence de pente peut être perceptible. Il s’agit d’une commande numérique, sans capteur de couple dans le volant ou le train avant.
 
-Le format UART historique limite les champs de la jauge. La V8 transmet la consigne signée en pour cent arrondi, rapportée à 100, dans les deux champs historiques de la jauge, sans changer le codec v5. Le gain et les cinq effets sont en pour cent. Dès le premier pas P1, le code 1/255 peut encore s’afficher 0.
+Le format UART historique limite les champs de la jauge. La V8 transmet la consigne signée en pour cent arrondi dans `ffb_permille` lorsque le FFB est actif. Le champ `ffb_cap_permille` fixe l’échelle de la jauge à 100 si le FFB est disponible, à 0 sinon. Les noms historiques sont conservés dans le codec v5. Le gain et les cinq effets sont en pour cent. Dès le premier pas P1, le code 1/255 peut encore s’afficher 0.
 
 ## Commandes du retour de force
 
@@ -58,7 +58,7 @@ Avec le profil de test distinct des valeurs de départ (50, 25, 10, 75, 60, 65 %
 | Frein AV autorisé | 1 500 | 1 400 | 1 250 | 1 000 |
 | Accélérateur en AR, Sport | 1 500 | 1 460 | 1 400 | 1 300 |
 
-Valeurs en µs, après compensation du repos du pédalier. Le G29 natif 046D:C24F, bcd 6401, fournit l’accélérateur à l’octet 6 et le frein à l’octet 7. De 255 à 247 inclus, la pédale est au repos. De 247 à 0, elle suit une droite arrondie au pour cent. Chaque point vaut 5 µs en AV et en freinage. En AR, on arrondit d’abord les 40 % de la demande au point le plus proche. Ce pourcentage porte sur la course du signal, sans mesure de la vitesse ou de la puissance. L’embrayage reste inactif.
+Valeurs en µs, après compensation du repos du pédalier. Le G29 natif 046D:C24F, bcd 6401, fournit l’accélérateur à l’octet 6 et le frein à l’octet 7. De 255 à 247 inclus, la pédale est au repos. De 247 à 0, la [station](../station/firmware/station-s3/main/steering.hpp) arrondit d’abord la position au millième puis au pour cent. Par exemple, l’octet 147 donne 405 ‰ puis 41 %, soit 1 705 µs en avant. Le CYD tronque les millièmes pour afficher les pédales. L’octet 198 donne ainsi 19 % à l’écran pour 20 % commandés, soit 1 600 µs en avant. Chaque point vaut 5 µs en AV et en freinage. En AR, on arrondit d’abord les 40 % de la demande au point le plus proche. Ce pourcentage porte sur la course du signal, sans mesure de la vitesse ou de la puissance. L’embrayage reste inactif.
 
 Le G29 atteint ici les deux butées de direction vers ±90°. Les valeurs brutes 26 483, 33 007 et 39 899 correspondent à 1 100, 1 500 et 1 900 µs. La bande centrale est de ±400 unités brutes. Le D1 conserve ces butées à chaque démarrage.
 

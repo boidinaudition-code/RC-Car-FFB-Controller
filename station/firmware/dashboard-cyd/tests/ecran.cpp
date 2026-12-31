@@ -7,6 +7,7 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <string_view>
 
 namespace {
 using namespace rc;
@@ -21,6 +22,20 @@ struct Screen {
     std::copy_n(rgb,n,screen.pixels.begin()+kWidth*y);
     ++screen.count;
     return true;
+  }
+  void check_title(std::string_view title) const {
+    // Rendre le titre de référence sur toute la largeur pour détecter une
+    // troncature ou un chevauchement avec l'état FFB dans le bandeau réel.
+    constexpr Rect line{0,9,kWidth-6,9};
+    for(int y=line.y/kStripeRows*kStripeRows;y<line.y+line.h;y+=kStripeRows) {
+      StripeBuffer expected;
+      expected.fill(kPanel);
+      Canvas reference(expected,y,kScreen);
+      reference.text_right(line,title,kCyan);
+      for(int row=0;row<kStripeRows;++row)
+        for(int x=250;x<kWidth;++x)
+          assert(pixels[(y+row)*kWidth+x]==expected[row*kWidth+x]);
+    }
   }
   void save(const char* name) const {
     auto* f=std::fopen(name,"wb");
@@ -64,6 +79,7 @@ int main() {
   s.imu_ok=s.ffb_available=s.wheel.valid=s.wheel.neutral=true;
   s.saved=s.revision=1;
   constexpr const char* names[]={"conduite.ppm","rapides.ppm","ffb.ppm","telemetrie.ppm"};
+  constexpr std::string_view titles[]={"Conduite","Rapides","FFB avance","Telemetrie"};
   for(unsigned page=1; page<=4; ++page) {
     s.page=page;
     s.now=page*100;
@@ -96,6 +112,7 @@ int main() {
     screen.count=0;
     assert(render_frame_partial(v,pages,stripe,sink,hashes));
     assert(screen.count>0);
+    screen.check_title(titles[page-1]);
     screen.save(names[page-1]);
     screen.count=0;
     assert(render_frame_partial(v,pages,stripe,sink,hashes) && screen.count==0);

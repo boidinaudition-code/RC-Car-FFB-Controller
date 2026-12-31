@@ -4,7 +4,7 @@
 
 La station S3 lit les boutons du G29 et conserve les trois profils. Le CYD affiche les données et confirme à la station que le rendu fonctionne. La mise à jour par `G29.cmd` concerne les cartes de conduite. Pour changer le sens de l’affichage, mets à jour [l’application du CYD seul](#compiler-et-tester).
 
-Le [pilote ST7789](../station/components/cyd_panel/src/st7789_panel.cpp) applique un demi-tour de **180°** à toute la dalle en paysage. Le texte d’attente, les menus et les jauges gardent les mêmes coordonnées logiques en 320 × 240. Les commandes du G29 et le sens des jauges restent identiques.
+Le [pilote ST7789](../station/components/cyd_panel/src/st7789_panel.cpp) applique un demi-tour de **180°** à toute la dalle en paysage. Le texte d’attente, les menus et les jauges gardent les mêmes coordonnées logiques en 320 × 240. Les commandes du G29 et le sens des jauges restent identiques. Le bandeau réserve désormais 62 pixels au titre pour afficher intégralement `FFB avance` et `Telemetrie` sans empiéter sur le statut FFB.
 
 ## Branchement sur la station
 
@@ -53,6 +53,7 @@ Une confirmation applique la valeur en mémoire vive. Pour la conserver après e
 |---|---|
 | `FFB PRET` | La station a retenu la demande R3 pour la session. |
 | `FFB ON` | L’effet est autorisé. La consigne peut rester nulle au centre ou s’arrondir à zéro aux premiers crans. |
+| Pédales | Le pourcentage affiché est tronqué. La commande est arrondie au point le plus proche, avec un écart possible d’un point. [Exemple de calcul](technique.md#commandes-de-conduite). |
 | Consigne FFB | Pourcentage signé de commande numérique, sans mesure du couple mécanique. |
 | Direction | Échelle interne du D1 et de la S3, +1 000 à gauche et −1 000 à droite. |
 | Limite | Ce champ du CYD ne représente pas la course moteur disponible. La sélection AV ou AR se lit sur la LED du D1. |
@@ -88,7 +89,7 @@ Sans la station, le message `Attente liaison UART v5...` doit être lisible à l
 idf.py -C station/firmware/dashboard-cyd -p COMx flash monitor
 ```
 
-Le test suivant utilise g++ avec C++17 sous Linux. Il vérifie l’encodage par la station, la réception par le CYD, les quatre pages, le rendu partiel, la réponse UART et le délai de perte de liaison. Aucune carte n’est nécessaire.
+Le test suivant utilise g++ avec C++17 sous Linux. Il vérifie l’encodage par la station, la réception par le CYD, les quatre pages, le rendu complet de chaque titre au pixel près, le rendu partiel, la réponse UART et le délai de perte de liaison. Le demi-tour appliqué par le pilote de la dalle reste à vérifier sur le matériel.
 
 ```sh
 sh station/firmware/dashboard-cyd/tests/ecran.sh

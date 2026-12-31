@@ -303,7 +303,7 @@ def installer(port_d, port_s, data, mode=None):
                 print("Programmes déjà installés. Seuls les réglages nécessaires seront écrits.")
             print("Profil XL-5 demandé sur les deux cartes — " + ("Sport (1)." if mode else "Race (2)."))
             print("L’appairage sera conservé en mémoire flash sur les cartes, en clair.")
-            if input("Batterie débranchée, tape FLASH puis Entrée pour installer la V8. ").strip().upper() != "FLASH":
+            if input("Batteries débranchées (2S et éventuelle 3S vidéo), tape FLASH puis Entrée pour installer la V8. ").strip().upper() != "FLASH":
                 raise RuntimeError("Installation annulée. Aucune écriture sur les cartes.")
         actuels = ports()
         if (any(actuels.get(p) != presents[p] for p in (port_d, port_s))
@@ -319,7 +319,7 @@ def installer(port_d, port_s, data, mode=None):
                 print("D1 mini Pro — écriture et relecture…")
                 _installer(d, 0, ancien_d, PAIRE_D1, d1, secteur, prog_d, donnees_d)
         except (Exception, KeyboardInterrupt):
-            raise RuntimeError("Installation incomplète. Laisse la batterie débranchée et conserve les sauvegardes.") from None
+            raise RuntimeError("Installation incomplète. Laisse les batteries débranchées et conserve les sauvegardes.") from None
         cmds.reset_chip(s, "hard-reset")
         cmds.reset_chip(d, "hard-reset")
     print("Réglage requis sur le XL-5 — " + ("Sport, profil 1." if mode else "Race, profil 2."))

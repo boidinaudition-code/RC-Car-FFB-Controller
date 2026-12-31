@@ -280,7 +280,7 @@ void Canvas::signed_bar(Rect r, std::int32_t value, std::int32_t max_abs, Color 
     const std::int32_t clamped = std::clamp(value, -max_abs, max_abs);
     const int half_w = (r.w - 2) / 2;
     if (clamped > 0) {
-      // +gauche selon contracts.md §2
+      // Convention du CYD (docs/ecran.md) : les valeurs positives vont vers la gauche.
       const int w = static_cast<int>(static_cast<std::int64_t>(clamped) * half_w / max_abs);
       if (w > 0) fill({mid_x - w, r.y + 1, w, r.h - 2}, pos_color);
     } else {

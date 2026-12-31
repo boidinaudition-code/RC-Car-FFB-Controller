@@ -1,5 +1,6 @@
 """Socle pour le capteur et le convertisseur, en mm.
-Un fichier OBJ fourni en argument active la comparaison avec le modèle source.
+Les sorties suivent le repère de la tour B (+X gauche, +Y arrière).
+Le fichier OBJ facultatif et les mesures de référence gardent le repère RX.
 """
 
 import cadquery as cq, numpy as np, trimesh, math, json, pathlib, sys, hashlib
@@ -7,6 +8,9 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 D = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(D.parent / "tour_b"))
+from modele import socle
+
 P = D / "pieces"
 P.mkdir(exist_ok=True)
 
@@ -83,39 +87,20 @@ def mount_base():
     return p
 
 
-def base():
-    p = mount_base()
-    for x, y in POSTS:
-        p = p.union(cyl(5.8, DECK - Z0, x, y, Z0))
-        p = p.union(
-            box(
-                4.5 if x < 0 and y < 0 else 9,
-                2.2,
-                7,
-                -23.5 if x < 0 and y < 0 else math.copysign(20, x),
-                math.copysign(14.4, y),
-                Z0,
-            )
-        )
-        p = p.cut(cyl(2.5, 6.0, x, y, DECK - 5.8))  # blind pilot, 5.8 mm available
-    for x, y in IH:
-        p = p.union(cyl(5, LOW - Z0, x, y, Z0))
-        p = p.cut(cyl(1.7, 5.1, x, y, LOW - 4.9))  # M2 pilot; no underside breakout
-    # Third support under unpopulated IMU PCB edge: confirm underside before tightening.
-    p = p.union(box(5, 2.4, LOW - Z0, IMX, -6.8, Z0))
-    # Two insulating supports for power board; no drilling of PCB.
-    for x in (BUX - 6.5, BUX + 6.5):
-        p = p.union(box(3, 10, LOW - Z0, x, 0, Z0))
-    for y in (-11.6, 11.6):
-        # Raised closed strap tunnels: no strap or buckle below the chassis seating plane.
-        p = p.union(box(9, 4.6, 3.5, BUX, y, Z0))
-        p = p.cut(box(6, 5.2, 1.8, BUX, y, Z0 + 0.55))
-    # small cable tie reliefs as integral loops in middle of base, no underside ties
-    # wire corridor between modules is narrow: route power outside right end and signal outside left.
-    return p
+# Le gabarit et les contrôles historiques sont exprimés dans le repère RX.
+# La pièce 07 provient du même générateur que la tour. Ne pas redéfinir les plots.
+def vers_tour(p):
+    return p.rotate((0, 0, 0), (0, 0, 1), -90)
 
 
-parts = {"01_gabarit_interface_44": mount_base(), "02_socle_commande": base()}
+def vers_rx(p):
+    return p.rotate((0, 0, 0), (0, 0, 1), 90)
+
+
+parts = {
+    "01_gabarit_interface_44": vers_tour(mount_base()),
+    "07_Socle_M2": cq.Workplane(obj=socle()),
+}
 refs = {
     "IMU": box(25.6, 17.8, 4.6, IMX, 0, LOW),
     "BUCK": box(22.5, 17.5, 8, BUX, 0, LOW),
@@ -134,9 +119,7 @@ for n, p in parts.items():
         {"bbox_mm": bbox(p), "volume_mm3": round(vol(p), 3)},
     )
     cq.exporters.export(p, str(P / (n + ".step")))
-    cq.exporters.export(
-        p, str(P / (n + ".stl")), tolerance=0.035, angularTolerance=0.15
-    )
+    p.val().exportStl(str(P / (n + ".stl")), tolerance=0.016, angularTolerance=0.105, relative=False)
     q = cq.importers.importStep(str(P / (n + ".step")))
     ck(n + "_STEP", q.val().isValid() and abs(vol(q) - vol(p)) < 0.02)
     m = trimesh.load(P / (n + ".stl"), force="mesh")
@@ -150,11 +133,11 @@ for n, p in parts.items():
         {"relative_volume_error": err},
     )
 
-basep = parts["02_socle_commande"]
+basep = vers_rx(parts["07_Socle_M2"])
 report = {
     "checks": checks,
     "limitations": [
-        "Relocated RX reference interface only. No D1 mount or physical validation."
+        "Gabarit du RX déporté. La tour et les cartes sont contrôlées séparément. Essai réel requis."
     ],
 }
 if len(sys.argv) > 1:
@@ -201,7 +184,8 @@ if len(sys.argv) > 1:
         },
     )
     # compare lower outer silhouettes to original OBJ at cross sections. Not actual chassis collision test.
-    mesh = trimesh.load(P / "02_socle_commande.stl", force="mesh")
+    mesh = trimesh.load(P / "07_Socle_M2.stl", force="mesh")
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 0, 1]))
 
     def outer(m, z):
         sec = m.section(plane_normal=[0, 0, 1], plane_origin=[0, 0, z])
@@ -222,10 +206,12 @@ for x, y in ANCH:
     ck("M3_clearance_" + str(y), overlap(basep, cyl(3.2, 6, x, y, 6)) < 0.001)
     ck("M3_tool_base_" + str(y), overlap(basep, cyl(7, 40, x, y, 11)) < 0.001)
 for x, y in POSTS:
-    ck(
-        "deck_pilot_" + str((x, y)),
-        overlap(basep, cyl(2.4, 5.7, x, y, DECK - 5.7)) < 0.001,
-    )
+    # Vérifier le vide et la matière restante pour détecter les deux sens d'erreur.
+    bore = cyl(3.2, 5.2, x, y, DECK - 5.2)
+    head = cyl(6.6, 6, x, y, DECK - 6)
+    ck("logement_M2_" + str((x, y)), overlap(basep, bore) < 0.001)
+    ck("renfort_M2_" + str((x, y)),
+       abs(overlap(basep, head) - (vol(head) - vol(bore))) < 0.001)
 for x, y in IH:
     ck("IMU_pilot_" + str(x), overlap(basep, cyl(1.6, 4.8, x, y, LOW - 4.8)) < 0.001)
 for name, ref in refs.items():
@@ -257,12 +243,12 @@ def saveassembly(name, items):
     a = cq.Assembly(name=name)
     for n, p in items.items():
         a.add(p, name=n, color=cq.Color(*colors.get(n, (0.30, 0.32, 0.34))))
-    a.save(str(D / (name + ".step")))
+    a.export(str(D / (name + ".step")))
 
 
 saveassembly(
     "00_implantation_ouverte",
-    {"socle": basep, "IMU": refs["IMU"], "BUCK": refs["BUCK"]},
+    {"socle": parts["07_Socle_M2"], "IMU": vers_tour(refs["IMU"]), "BUCK": vers_tour(refs["BUCK"])},
 )
 
 name = "00_implantation_ouverte"

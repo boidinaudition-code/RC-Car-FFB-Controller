@@ -104,7 +104,7 @@ def selection(pref):
 
 
 def main():
-    print("Débranche la LiPo, le 5 V externe du D1, les fils du moteur, le 24 V et l’USB du G29. Ferme les anciens panneaux.")
+    print("Débranche la 2S et la 3S vidéo si présente, le 5 V externe du D1, les fils du moteur, le 24 V et l’USB du G29. Ferme les anciens panneaux.")
     print("Branche le D1 et la station S3 (USB-UART) sur le PC.")
     pref = charger()
     fichier, data = choisir_paire(pref)
@@ -125,8 +125,8 @@ if __name__ == "__main__":
     try:
         main()
     except (EOFError, KeyboardInterrupt):
-        sys.exit("Arrêt demandé. Débranche la batterie de la voiture.")
+        sys.exit("Arrêt demandé. Débranche les batteries de la voiture.")
     except (RuntimeError, OSError, ValueError) as exc:
         sys.exit(f"Arrêt. {exc}")
     except Exception as exc:
-        sys.exit(f"Arrêt ({type(exc).__name__}). Débranche la batterie et vérifie les ports USB.")
+        sys.exit(f"Arrêt ({type(exc).__name__}). Débranche les batteries et vérifie les ports USB.")

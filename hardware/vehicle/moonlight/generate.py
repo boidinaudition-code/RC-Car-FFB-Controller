@@ -1,4 +1,6 @@
-"""Moonlight and chassis gauges. Dimensions in mm.
+"""Étude sur platine avant séparée. Pour la tour B, voir ../tour_b/README.md.
+
+Moonlight and chassis gauges. Dimensions in mm.
 +Y rear, +X transverse, Z upwards. Front datum is narrow edge of 3916276.
 No full chassis CAD, no physical validation. Sources in hardware/README.md.
 """

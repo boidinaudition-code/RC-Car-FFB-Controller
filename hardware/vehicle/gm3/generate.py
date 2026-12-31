@@ -1,4 +1,6 @@
-"""GM3 adapter geometry, mm; same nominal parts as delivered prototype.
+"""Étude sur platine avant séparée. Pour la tour B, voir ../tour_b/README.md.
+
+GM3 adapter geometry, mm; same nominal parts as delivered prototype.
 Requires CadQuery. OEM GM3 pitch 41 x 8.5 mm; orientation and clearance diameter proposed.
 """
 
