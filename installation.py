@@ -18,16 +18,22 @@ import controle_image
 BASE = Path(__file__).resolve().parent
 SHA_D1 = '758cde5a26043241adc76c4db91011d63f51bcbec47a09d6354c3f444470db94'
 SHA_S3 = 'd538e21073358ff9e73c2741ee6f7c8a0096e12444a2e73c05519a29cdb383b8'
+# La V5.2 mettait à jour le D1 seul. La station gardait le firmware V5.
+D1_V5 = (289936, '4a053fe996e3698b00d67a9232406b9bc2a59ae3c04d7db23319e497252d72a9')
+D1_V51 = (290416, 'ea2c9eed21c4b3aaa5d348c3c19c9cde3d00f3bc8da4343531efda1ce536eb52')
+D1_V52 = (290416, '52052b7401c1f3e77d94d27731035e710861b1d7c2ea3707e66e578e4211d57b')
+S3_V5 = (848512, '5119c71655f0a8430fb948ee016e594764f30e302235adf7a2dfbbc65608c781')
+# La V4 est reconnue uniquement dans les sauvegardes réalisées par le banc V5.
+D1_V4 = (288256, 'aebbe0020798b8aba8425bb5129aa225ab31dceb64957bb1c6263b2289dcf33d')
+S3_V4 = (848096, '42ebe9b2af429296bafd55972eb922cd2389ee85fa4605eac96e38deb555fe76')
 D1_CONNUS = (
     (290032, 'e8c1fc935a17ce72f614c1377a15d487a6e1aa0acd4971eb5599f195ad8ea40b'),  # V6
-    (289936, '4a053fe996e3698b00d67a9232406b9bc2a59ae3c04d7db23319e497252d72a9'),  # V5
-    (290416, 'ea2c9eed21c4b3aaa5d348c3c19c9cde3d00f3bc8da4343531efda1ce536eb52'),  # V5.1
-    (290416, '52052b7401c1f3e77d94d27731035e710861b1d7c2ea3707e66e578e4211d57b'),  # V5.2
+    D1_V5, D1_V51, D1_V52,
 )
 S3_CONNUS = (
     (863984, 'a499c6c4cb74b08d4fb26b2a763bd03c08b19592f5460727f176ce8999ce6829'),  # V7
     (852176, 'bf9f3aa9ac59987e4f0ba01adbe5b2d67111283da2dfaaac16fa8397fe904b57'),  # V6
-    (848512, '5119c71655f0a8430fb948ee016e594764f30e302235adf7a2dfbbc65608c781'),  # V5
+    S3_V5,
 )
 LIMITE = 0x49000
 SECTEUR = controle_image.SECTOR
@@ -180,7 +186,53 @@ def _sauver(dossier, nom, data):
         f.write(f"{_sha(data)}  {nom}\n")
 
 
-def _controle(ancien, emplacement, cible, connus, secteurs, nom):
+def _correspond(image, reference):
+    taille, empreinte = reference
+    return len(image) >= taille and _sha(image[:taille]) == empreinte
+
+
+def _sauvegarde_v5(nom, position, bloc):
+    """Les kits V5 copiaient la fin de la zone programme avant toute mise à jour."""
+    racine = Path(os.environ["LOCALAPPDATA"]) / "Rustler-G29" / "Sauvegardes"
+    fichier = "D1-0x00000.bin" if nom == "D1" else "Station-S3-0x10000.bin"
+    references = (D1_V4, D1_V5, D1_V51) if nom == "D1" else (S3_V4,)
+    for chemin in sorted(racine.glob("*/" + fichier), reverse=True):
+        try:
+            controle = chemin.with_suffix(".sha256")
+            if chemin.stat().st_size != position + SECTEUR or controle.stat().st_size > 160:
+                continue
+            copie = chemin.read_bytes()
+            if (copie[position:] == bloc
+                    and controle.read_text(encoding="ascii").split() == [_sha(copie), fichier]
+                    and any(_correspond(copie, ref) for ref in references)):
+                return True
+        except (OSError, UnicodeError):
+            continue
+    return False
+
+
+def _zones_v52(d1, s3, position_s3, secteurs):
+    """N’accepte un reliquat que sur la combinaison exacte du banc V5.2."""
+    if not (_correspond(d1, D1_V52) and _correspond(s3, S3_V5)):
+        return set()
+    print("Banc V5.2 reconnu (D1 V5.2, station V5). Passage direct à la V8.")
+    zones = set()
+    for nom, image, pos in (("D1", d1, PAIRE_D1), ("S3", s3, position_s3)):
+        bloc = image[pos:pos + SECTEUR]
+        if bloc in secteurs or bloc in (bytes(SECTEUR), b"\xff" * SECTEUR):
+            continue
+        if b"RC6PAIR1" in bloc or bloc.startswith(b"RC6") or bloc[3:8] == b"PAIR1":
+            raise RuntimeError(f"[{nom}-PAIRE] Secteur occupé par une paire différente ou endommagée. "
+                               "Vérifie le fichier d’origine. Aucune écriture.")
+        if not _sauvegarde_v5(nom, pos, bloc):
+            raise RuntimeError(f"[{nom}-HISTORIQUE] Secteur occupé sans sauvegarde V5 correspondante. "
+                               r"Vérifie %LOCALAPPDATA%\Rustler-G29\Sauvegardes. Aucune écriture.")
+        zones.add(nom)
+        print(f"{nom} — les 4 096 octets correspondent à une sauvegarde antérieure au mode autonome.")
+    return zones
+
+
+def _controle(ancien, emplacement, cible, connus, secteurs, nom, zones_v52=()):
     """Sépare l'image identifiée et le secteur privé, avant tout enregistrement."""
     if ancien.startswith(cible):
         programme = None
@@ -193,7 +245,7 @@ def _controle(ancien, emplacement, cible, connus, secteurs, nom):
     bloc = ancien[emplacement:emplacement + SECTEUR]
     # Le profil à l’octet 53 n’est retenu que si toute la paire correspond,
     # y compris le CRC et le remplissage du secteur.
-    if bloc in (b"\xff" * SECTEUR, bytes(SECTEUR)):
+    if nom in zones_v52 or bloc in (b"\xff" * SECTEUR, bytes(SECTEUR)):
         return programme, None
     if bloc not in secteurs:
         raise RuntimeError(f"Secteur d’appairage {nom} déjà occupé ou différent. Aucune écriture.")
@@ -275,8 +327,9 @@ def installer(port_d, port_s, data, mode=None):
         print("Lecture des programmes du D1 et de la station. Laisse les câbles branchés.")
         ancien_d = _lire(d, 0, LIMITE + SECTEUR)
         ancien_s = _lire(s, FACTORY, capacite)
-        prog_d, mode_d = _controle(ancien_d, PAIRE_D1, d1, D1_CONNUS, secteurs, "D1")
-        prog_s, mode_s = _controle(ancien_s, paire_s3, s3, S3_CONNUS, secteurs, "S3")
+        zones = _zones_v52(ancien_d, ancien_s, paire_s3, secteurs)
+        prog_d, mode_d = _controle(ancien_d, PAIRE_D1, d1, D1_CONNUS, secteurs, "D1", zones)
+        prog_s, mode_s = _controle(ancien_s, paire_s3, s3, S3_CONNUS, secteurs, "S3", zones)
         if mode is None:
             mode = _mode_actuel(mode_d, mode_s)
         secteur = secteurs[mode]
@@ -297,11 +350,18 @@ def installer(port_d, port_s, data, mode=None):
             if prog_s:
                 _sauver(dossier, "Station-S3-0x10000.bin", prog_s)
                 _sauver(dossier, "Table-S3-0x08000.bin", table)
+            if "D1" in zones:
+                _sauver(dossier, "Avant-V8-D1.bin", ancien_d[PAIRE_D1:PAIRE_D1 + SECTEUR])
+            if "S3" in zones:
+                _sauver(dossier, "Avant-V8-S3.bin", ancien_s[paire_s3:paire_s3 + SECTEUR])
             print(f"Sauvegardes privées vérifiées dans {dossier}")
         if changement:
             if not prog_d and not prog_s:
                 print("Programmes déjà installés. Seuls les réglages nécessaires seront écrits.")
             print("Profil XL-5 demandé sur les deux cartes — " + ("Sport (1)." if mode else "Race (2)."))
+            if zones:
+                print("Après confirmation, les anciens secteurs sauvegardés seront réutilisés pour la paire sur "
+                      + " et ".join(sorted(zones)) + ".")
             print("L’appairage sera conservé en mémoire flash sur les cartes, en clair.")
             if input("Batteries débranchées (2S et éventuelle 3S vidéo), tape FLASH puis Entrée pour installer la V8. ").strip().upper() != "FLASH":
                 raise RuntimeError("Installation annulée. Aucune écriture sur les cartes.")
@@ -310,6 +370,16 @@ def installer(port_d, port_s, data, mode=None):
                 or bytes(d.read_mac() or ()) != mac_d or bytes(s.read_mac() or ()) != mac_s):
             raise RuntimeError("Carte ou port modifié depuis la détection. Aucune écriture.")
         try:
+            # Traiter les reliquats avant de changer de programme. En cas d’arrêt
+            # entre deux étapes, les deux images V5 restent alors identifiables.
+            if "D1" in zones:
+                _installer(d, 0, ancien_d, PAIRE_D1, d1, secteur, None, True)
+                ancien_d = ancien_d[:PAIRE_D1] + secteur + ancien_d[PAIRE_D1 + SECTEUR:]
+                donnees_d = False
+            if "S3" in zones:
+                _installer(s, FACTORY, ancien_s, paire_s3, s3, secteur, None, True)
+                ancien_s = ancien_s[:paire_s3] + secteur
+                donnees_s = False
             if prog_s or donnees_s:
                 print("Station S3 — écriture et relecture…")
                 _installer(s, FACTORY, ancien_s, paire_s3, s3, secteur, prog_s, donnees_s)

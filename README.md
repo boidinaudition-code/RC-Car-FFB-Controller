@@ -93,7 +93,7 @@ Le dépôt distribue **un seul kit autonome**. Le ZIP de `main` contient directe
 1. Extrais le ZIP. Prévois Python 3.10 ou plus récent avec Tcl/Tk. Le premier lancement peut nécessiter Internet.
 2. Débranche la LiPo 2S, la 3S vidéo si elle est installée, les fils du moteur, le fil **OUT+ du BEC externe vers le D1**, puis le 24 V et l’USB du G29. Ferme les moniteurs série.
 3. Branche le D1 en USB et la S3 par USB-UART. Lance [G29.cmd](G29.cmd). S’il le demande, sélectionne **ton fichier privé existant** `rc_pairing_local.hpp`. Conserve-le hors du dépôt.
-4. Entrée conserve les ports et le profil XL-5. Si les ports sont mémorisés, `P` relance leur détection et `M` change le choix Sport/Race. Vérifie le résumé et tape `FLASH` lorsque le programme le demande.
+4. Si tu viens du [banc V5.2](docs/appairage.md#passage-du-banc-v52-au-kit-autonome), choisis le profil réel du XL-5, 1 pour Sport ou 2 pour Race. Sur une paire autonome, Entrée conserve les ports et le profil XL-5. Si les ports sont mémorisés, `P` relance leur détection et `M` change le choix Sport/Race. Vérifie le résumé et tape `FLASH` lorsque le programme le demande.
 5. Attends la relecture des cartes. Le lanceur ne réécrit que les zones nécessaires. Un D1 déjà identique conserve son programme. Le CYD compatible reste en place. Pour le demi-tour à 180° et les deux titres corrigés, utiliser la [procédure propre au CYD](docs/ecran.md#compiler-et-tester).
 
 ### J’ai deux cartes neuves

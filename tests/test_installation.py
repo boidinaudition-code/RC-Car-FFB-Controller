@@ -303,6 +303,101 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.saisie.call_count,1)
         self.assertFalse(list(self.base.rglob("*.sha256")))
 
+    def banc_v52(self, bloc_d=None, bloc_s=None):
+        # Couple V5.2 + V5, avant les firmwares autonomes. Images de test.
+        def reference(data):
+            return len(data), inst._sha(data)
+        self.histo = self.base / "Rustler-G29" / "Sauvegardes" / "20261230_120000_000000"
+        self.histo.mkdir(parents=True)
+        self.d_ancien, self.s_ancien = b"ancien D1", b"ancienne S3"
+        for nom, image in (("D1_V52", self.avd), ("S3_V5", self.avs),
+                           ("D1_V51", self.d_ancien), ("S3_V4", self.s_ancien)):
+            p = patch.object(inst, nom, reference(image))
+            p.start()
+            self.addCleanup(p.stop)
+        self.bloc_d = bloc_d if bloc_d is not None else bytes(range(256)) * 16
+        self.bloc_s = bloc_s if bloc_s is not None else b"ancienne zone S3" * 256
+        self.assertEqual(len(self.bloc_s), inst.SECTEUR)
+        self.memoire[self.d, 0] = self.ancien_d[:0x48000] + self.bloc_d + self.ancien_d[0x49000:]
+        self.memoire[self.s, 0x10000] = self.ancien_s[:-4096] + self.bloc_s
+        inst._sauver(self.histo, "D1-0x00000.bin", self.d_ancien.ljust(0x48000, b"\xff") + self.bloc_d)
+        inst._sauver(self.histo, "Station-S3-0x10000.bin",
+                      self.s_ancien.ljust(APP[3]-4096, b"\xff") + self.bloc_s)
+
+    def test_v52_deux_reliquats_et_relance(self):
+        self.banc_v52()
+        self.saisie.side_effect = ["1", "FLASH"]
+        self.secteur = inst.secteur_paire(self.pair, 1)
+        for _ in range(2):
+            inst.installer("COM6", "COM7", self.pair)
+        self.assertEqual(self.cmd.write_flash.call_count, 4)
+        self.assertEqual(self.memoire[self.d,0][0x48000:0x49000], self.secteur)
+        self.assertEqual(self.memoire[self.d,0][0x49000:], b"P" * 4096)
+        self.assertEqual(self.memoire[self.s,0x10000][-4096:], self.secteur)
+        for nom, bloc in (("D1", self.bloc_d), ("S3", self.bloc_s)):
+            copie, = self.base.rglob("Avant-V8-" + nom + ".bin")
+            self.assertEqual(copie.read_bytes(), bloc)
+        for copie in self.base.rglob("*.bin"):
+            self.assertNotIn(self.pair, copie.read_bytes())
+
+    def test_v52_d1_seul_avec_reliquat(self):
+        self.banc_v52(bloc_s=b"\xff"*4096)
+        self.installer()
+        self.assertEqual(self.cmd.write_flash.call_count, 4)
+        self.assertFalse(list(self.base.rglob("Avant-V8-S3.bin")))
+
+    def test_v52_sans_sauvegarde(self):
+        self.banc_v52()
+        (self.histo / "D1-0x00000.bin").unlink()
+        self.refuser("D1-HISTORIQUE")
+
+    def test_v52_sauvegarde_s3_alteree(self):
+        self.banc_v52()
+        (self.histo / "Station-S3-0x10000.sha256").write_text("illisible")
+        self.refuser("S3-HISTORIQUE")
+
+    def test_v52_contenu_modifie(self):
+        self.banc_v52()
+        self.memoire[self.d,0] = self.memoire[self.d,0][:0x48fff] + b"!" + self.ancien_d[0x49000:]
+        self.refuser("D1-HISTORIQUE")
+
+    def test_v52_origine_inconnue(self):
+        self.banc_v52()
+        with patch.object(inst, "D1_V51", (12, inst._sha(b"non reconnu!"))):
+            self.refuser("D1-HISTORIQUE")
+
+    def test_v52_paire_differente_meme_avec_sauvegarde(self):
+        self.banc_v52(bloc_d=inst.secteur_paire(self.pair[:-1] + b"?"))
+        self.refuser("D1-PAIRE")
+
+    def test_v52_paire_endommagee_meme_avec_sauvegarde(self):
+        self.banc_v52(bloc_s=self.secteur[:-1] + b"!")
+        self.refuser("S3-PAIRE")
+
+    def test_v52_ne_concerne_pas_une_autre_station(self):
+        self.banc_v52()
+        with patch.object(inst, "S3_V5", (42, "autre")):
+            self.refuser("occupé")
+
+    def test_v52_annulation(self):
+        self.banc_v52()
+        self.saisie.return_value = ""
+        self.refuser("annulée")
+
+    def test_v52_reprise_apres_premier_secteur(self):
+        self.banc_v52()
+        def couper(esp, segments, **options):
+            self.ecrire(esp, segments, **options)
+            raise OSError("arrêt simulé")
+        self.cmd.write_flash.side_effect = couper
+        with self.assertRaisesRegex(RuntimeError, "incomplète"):
+            self.installer()
+        self.cmd.write_flash.side_effect = self.ecrire
+        self.installer()
+        self.assertEqual(self.cmd.write_flash.call_count, 4)
+        self.assertTrue(self.memoire[self.d,0].startswith(self.d1))
+        self.assertTrue(self.memoire[self.s,0x10000].startswith(self.s3))
+
     def test_secteur_non_vide_d1(self):
         self.memoire[self.d,0] = self.ancien_d[:0x48fff] + b"?" + self.ancien_d[0x49000:]
         self.refuser("occupé")

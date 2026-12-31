@@ -44,7 +44,9 @@ sh tests/verify.sh
 
 Le scénario `imu_menu` commence sur P1, passe sur P2, règle 55 % puis confirme 60 % pendant l’armement. Il obtient les limites numériques 1, 140 et 153 sur 255, puis lit le gain enregistré après désarmement. Les [résultats du modèle](technique.md) précisent le profil de mesure employé pour isoler les effets de l’IMU.
 
-Le 31 décembre 2026, la suite locale a réussi les 64 tests Python, les deux tests CTest (station et USB), les essais du capteur, de la mémoire, des menus et du CYD ainsi que les 24 scénarios radio. Le test des quatre titres détecte le défaut avec l’ancien bandeau et passe avec le nouveau. Les [captures](ecran.md#navigation) sont issues du rendu simulé.
+Le 31 décembre 2026, la suite locale a réussi les 75 tests Python, les deux tests CTest (station et USB), les essais du capteur, de la mémoire, des menus et du CYD ainsi que les 24 scénarios radio. Le test des quatre titres détecte le défaut avec l’ancien bandeau et passe avec le nouveau. Les [captures](ecran.md#navigation) sont issues du rendu simulé.
+
+La [migration V5.2 vers V8](appairage.md#passage-du-banc-v52-au-kit-autonome) a également été rejouée avec les binaires distribués du D1 V5.2 et de la station V5. Les mémoires, les anciennes données du secteur, les ports et l’appairage étaient simulés. Le lanceur initial a reproduit le refus du secteur D1. Avec les sauvegardes correspondantes, le nouveau lanceur a terminé la mise à jour en Sport et en Race, puis une seconde exécution sans écriture. Les tests incluent aussi les sauvegardes absentes ou altérées, les paires différentes et la reprise après la première écriture. La migration sur les cartes physiques reste à confirmer.
 
 ### Tour B et socle M2
 

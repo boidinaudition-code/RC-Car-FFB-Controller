@@ -23,6 +23,23 @@ Après détection, Entrée conserve le profil XL-5 existant. Si les deux ports s
 
 Le programme vérifie les identités, la taille des mémoires, la table de partitions de la station et les empreintes des programmes présents. Il ne remplace que les zones nécessaires. Les empreintes de migration restent dans [installation.py](../installation.py). Les sauvegardes de programmes reconnus, dans `%LOCALAPPDATA%\Rustler-G29\Sauvegardes`, excluent les secteurs privés et ne remplacent pas le fichier d’appairage.
 
+## Passage du banc V5.2 au kit autonome
+
+Lance `G29.cmd` sur le PC utilisé pour la V5.2, avec le fichier d’appairage d’origine. La version V5.2 mettait à jour le D1 seul. La station gardait le programme V5. Chaque démarrage nécessitait alors que le PC charge la paire par USB. **La mise à jour vers la V8 se fait directement.**
+
+1. Vérifie que le lanceur affiche `Banc V5.2 reconnu`. Les programmes identifiés sont le D1 V5.2 et la S3 V5.
+2. Choisis le profil réellement sélectionné sur le XL-5. Le choix 1 correspond à Sport avec les palettes, le choix 2 à Race sans marche arrière. Le lanceur ne modifie pas le variateur.
+3. Vérifie le résumé et tape `FLASH`. Laisse les deux câbles USB branchés pendant les écritures et les relectures. Le message final `Station S3 V8 et D1 V7 vérifiés` est normal.
+
+Les anciens bancs laissaient parfois des données à l’emplacement que la conduite autonome réserve à l’appairage. L’installateur compare tout secteur occupé sans paire reconnaissable aux sauvegardes réalisées lors des mises à jour du banc. Il exige un ancien programme identifié, le contrôle du fichier `.sha256` et une correspondance des 4 096 octets. Il conserve une copie locale du reliquat vérifié avant de le remplacer. Une paire différente ou endommagée reste bloquée.
+
+| Message | Suite à donner |
+|---|---|
+| `D1-HISTORIQUE` ou `S3-HISTORIQUE` | Le lanceur n’a pas trouvé de sauvegarde correspondante. Sur le PC d’origine, vérifie les sous-dossiers de `%LOCALAPPDATA%\Rustler-G29\Sauvegardes`. Conserve ensemble le fichier `D1-0x00000.bin` ou `Station-S3-0x10000.bin` et son fichier `.sha256`. Si tu as changé de PC, recopie les sous-dossiers datés manquants au même endroit et relance. |
+| `D1-PAIRE` ou `S3-PAIRE` | Un enregistrement ressemble à une paire déjà programmée. Vérifie que le PC utilise le fichier privé d’origine. N’efface pas la carte et ne régénère pas les clés. |
+
+Ces arrêts précèdent toute écriture. Pour le diagnostic, le code affiché suffit. Ne communique ni le fichier privé ni les sauvegardes.
+
 ## Première installation sur deux cartes vierges
 
 Cette procédure repose sur les images et la table de partitions du kit. Les vérifications logicielles ont été réalisées hors ligne. **L’installation complète sur deux cartes vierges reste à essayer sur le matériel.** Le lanceur seul ne crée ni le chargeur ni la table de partitions.
