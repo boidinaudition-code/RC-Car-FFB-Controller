@@ -86,9 +86,12 @@ std::optional<std::size_t> UartLink::encode_ui_status(
 }
 
 bool UartLink::has_fresh_snapshot(std::uint32_t now_ms) const {
-  const auto timeout = snapshot_.page == 5 && snapshot_.subpage == 5 ?
-      kImuStatusTimeoutMs : kSnapshotTimeoutMs;
-  return seen_snapshot_ && elapsed_ms(now_ms, last_snapshot_ms_) < timeout;
+  // Ne jamais laisser une invitation à relâcher affichée sur des données figées.
+  const auto page=snapshot_.dashboard.screen;
+  if (page==Screen::HoldArm || page==Screen::HoldFfb || page==Screen::HoldDiag ||
+      page==Screen::GearConfirmed || page==Screen::GearPending)
+    return seen_snapshot_ && elapsed_ms(now_ms, last_snapshot_ms_) < kHoldTimeoutMs;
+  return seen_snapshot_ && elapsed_ms(now_ms, last_snapshot_ms_) < kSnapshotTimeoutMs;
 }
 
 bool UartLink::has_fresh_diag(std::uint32_t now_ms) const {

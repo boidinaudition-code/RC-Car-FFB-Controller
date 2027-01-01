@@ -1,8 +1,8 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Rustler V8 - Installation G29 autonome - Reglages FFB sur CYD
+title Rustler V11 - Installation G29 autonome - Station et voiture, CYD a part
 pushd "%~dp0" || exit /b 1
-echo Rustler V8   /   G29  -  Reglages FFB sur CYD  -  Station S3  -  D1 mini Pro
+echo Rustler V11   /   G29  -  Station S3  -  D1 mini Pro  /  CYD a part
 echo.
 for %%F in (banc.py installation.py controle_image.py images\D1.bin images\S3.bin) do if not exist "%%F" goto :incomplet
 if not defined LOCALAPPDATA goto :erreur

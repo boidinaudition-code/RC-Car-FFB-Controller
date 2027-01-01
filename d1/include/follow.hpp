@@ -18,7 +18,9 @@ static_assert(pedal_width(0,0)==1500 && pedal_width(50,0)==1750 &&
               pedal_width(0,100)==1000 && pedal_width(100,50)==1250);
 
 class Control {
-    bool latched_{}, resting_{}, running_{}, release_{};
+    // Deux causes de verrouillage local, conservées jusqu’au redémarrage.
+    std::uint32_t latched_{};
+    bool resting_{}, running_{}, release_{};
     std::uint32_t rest_at_{}, arm_at_{};
     unsigned accel_{}, brake_{};
     bool sport_{}, reverse_{}, can_brake_{}, braking_{}, at_zero_{};
@@ -53,17 +55,19 @@ public:
     int steer{};
     bool running() const { return running_; }
     bool locked() const { return latched_; }
+    std::uint32_t fault_mask() const { return latched_; }
     unsigned steering_us() const { return latched_?0:running_?width(steer):neutral; }
     unsigned throttle_us() const {
         return latched_?0:running_?pedal_width(accel_,brake_):neutral;
     }
-    void missed_fall() { latched_=true; disarm(); }
-    void stop_d5() { latched_=true; disarm(); }
+    void missed_fall() { latched_|=unsigned(rc::contracts::Fault::PwmUnsafe); disarm(); }
+    void stop_d5() { latched_|=unsigned(rc::contracts::Fault::StopNc); disarm(); }
     void radio_fault() { link=false; disarm(); }
     rc::contracts::Telemetry telemetry() const {
         using namespace rc::contracts;
         Telemetry t{};
-        t.firmware_version=sport_?0x70001u:0x70000u;
+        t.firmware_version=sport_?0x90001u:0x90000u;
+        t.fault_mask=latched_;
         t.state=latched_?State::Failsafe:active?State::Armed:State::Disarmed;
         if(!latched_) {
             t.steering_pwm_us=steering_us();

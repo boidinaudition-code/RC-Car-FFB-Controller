@@ -10,8 +10,9 @@
 namespace rc::cyd_app {
 
 inline constexpr std::uint32_t kSnapshotTimeoutMs = 500;
+inline constexpr std::uint32_t kHoldTimeoutMs = 180; // 3 trames manquées à 20 Hz
 inline constexpr std::uint32_t kDiagTimeoutMs = 500;
-inline constexpr std::uint32_t kCydFirmwareVersion = (1u << 24) | (6u << 16) | 0u;
+inline constexpr std::uint32_t kCydFirmwareVersion = contracts::kCydHoldVersion;
 
 class UartLink {
 public:

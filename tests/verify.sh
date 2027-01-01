@@ -14,4 +14,5 @@ sh tests/imu.sh
 sh tests/tuning_store.sh
 sh tests/tuning_menu.sh
 sh station/firmware/dashboard-cyd/tests/ecran.sh
-sh tests/radio.sh
+sh tests/radio.sh all
+OUT="$temp/reactivite" bash tests/reactivite/run.sh

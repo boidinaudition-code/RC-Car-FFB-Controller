@@ -1,4 +1,5 @@
 #pragma once
+#include "dashboard.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -6,7 +7,8 @@
 
 namespace rc::contracts {
 // DTO natifs uniquement : jamais memcpy/cast sur un transport ou un record.
-inline constexpr std::uint8_t kWireVersion = 5;
+inline constexpr std::uint8_t kWireVersion = 6; // V11, écran CYD 1.8 et station uniquement
+inline constexpr std::uint8_t kRadioVersion = 6; // V9 radio includes calibrated roll
 inline constexpr std::size_t kMaxDecodedBytes = 128, kMaxCobsBytes = 129;
 inline constexpr std::size_t kRadioHeaderBytes = 32, kUartHeaderBytes = 26;
 inline constexpr std::uint32_t kImuStatusTimeoutMs = 300, kServiceIdleMs = 60000,
@@ -145,8 +147,8 @@ struct ImuCalStatus {
 enum class RadioType : std::uint8_t { Hello=1, Offer=2, Confirm=3, Command=0x10, Telemetry=0x11, ImuCalReq=0x20, ImuCalStatus=0x21 };
 enum class UartType : std::uint8_t { Hello=1, Snapshot=2, Diag=3, UiStatus=4 };
 struct WireSize { std::uint8_t type; std::uint16_t payload_bytes; };
-inline constexpr std::array<WireSize,7> kRadioSizes{{{1,0},{2,0},{3,0},{16,8},{17,34},{32,8},{33,16}}};
-inline constexpr std::array<WireSize,4> kUartSizes{{{1,0},{2,97},{3,40},{4,13}}};
+inline constexpr std::array<WireSize,7> kRadioSizes{{{1,0},{2,0},{3,0},{16,8},{17,36},{32,8},{33,16}}};
+inline constexpr std::array<WireSize,4> kUartSizes{{{1,0},{2,32},{3,40},{4,13}}};
 enum class Direction : std::uint8_t { StationToCar, CarToStation, StationToCyd, CydToStation };
 struct RadioHeader {
   RadioType type{}; std::uint64_t station_nonce{}, car_epoch{};
@@ -161,7 +163,13 @@ struct Telemetry {
   State state{State::Boot}; std::uint32_t fault_mask{}; std::int8_t rssi{-128};
   std::uint16_t validity{}, imu_age_ms{0xffff}; std::uint8_t local_accel_cap_pct{};
   std::uint32_t firmware_version{};
+  std::int16_t roll_ddeg{}; // 0.1 degrees, positive when the right side drops
 };
+// Depuis le CYD 1.7, en page Conduite, les deux octets réservés aux
+// étapes sur les autres pages indiquent le geste et son avancement.
+inline constexpr std::uint32_t kCydHoldVersion=(1u<<24)|(8u<<16);
+enum class HoldAction : std::uint8_t { None, Ffb, Arm };
+struct HoldProgress { HoldAction action{}; std::uint8_t percent{}; };
 struct Snapshot {
   State local_state{State::Boot}, car_state{State::Unknown};
   std::uint32_t local_fault{}, car_fault{};
@@ -183,6 +191,8 @@ struct Snapshot {
   std::uint32_t imu_cal_transaction{}, imu_cal_revision{};
   std::uint16_t imu_cal_request{}; ImuPhase imu_cal_phase{}; ImuReason imu_cal_reason{};
   std::uint8_t imu_cal_progress_pct{}, imu_cal_faces{}, imu_cal_valid{}, imu_cal_record_flags{};
+  HoldProgress hold{};
+  Dashboard dashboard{}; // seule partie transmise à l’écran en UART v6
 };
 using UiModel = Snapshot;
 struct UiStatus { std::uint32_t rendered_snapshot_seq{}, render_counter{}; std::uint8_t render_fault{}; std::uint32_t firmware_version{}; };

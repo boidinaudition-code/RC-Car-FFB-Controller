@@ -3,6 +3,8 @@
 #include <array>
 
 namespace rc::ffb {
+// Only the dynamic P3 component. 10 permille/ms gives 0 to 30% in 30 ms.
+inline constexpr unsigned kImuRise=10;
 // Entrées SI déjà corrigées/anti-aliasées ; x calibré AVANT courbe direction.
 // Double pour le rejeu de référence ; aucun transport ni estimation de vitesse.
 struct Input {
@@ -12,10 +14,12 @@ struct Input {
   bool allowed{}, input_valid{}, imu_valid{};
   contracts::ProfileSettings settings{};
   std::uint16_t cap_permille{};
+  bool boost{}; int roll_ddeg{}; unsigned blend_ms{300};
+  double roll_rate_rad_s{};
 };
 struct Trace {
-  double center{}, damp{}, lateral{}, yaw{}, road{}, gate{}, freshness{}, dynamic{}, raw{};
-  int limit_permille{};
+  double center{}, damp{}, lateral{}, yaw{}, road{}, roll{}, gate{}, freshness{}, dynamic{}, reference{}, raw{};
+  int limit_permille{},imu_direction{}; // Before damping by wheel speed. No force authority.
   double continuous{}, velocity_s_inv{};
   bool active{};
 };
@@ -33,7 +37,7 @@ class Model {
   bool begin_transition(const contracts::ProfileSettings& target, std::uint32_t now_ms, bool qualified);
   bool transitioning() const { return transitioning_; }
   contracts::FfbOutput step(const Input& input);
-  contracts::FfbOutput step(const contracts::FfbInput& input);
+  contracts::FfbOutput step(const contracts::FfbInput& input, bool boost=false, int roll_ddeg=0, unsigned blend_ms=300);
   void reset();
   const Trace& trace() const { return trace_; }
  private:

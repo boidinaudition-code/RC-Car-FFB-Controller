@@ -1,35 +1,47 @@
-# Appairage et première installation
+# Installation et appairage de la V11
 
-| État des cartes | Marche à suivre |
+| Matériel de départ | Parcours |
 |---|---|
-| Les deux cartes fonctionnent déjà avec le kit | Garde le fichier privé existant et lance [G29.cmd](../G29.cmd). |
-| Deux cartes vierges, réservées à ce montage | Suis la procédure de première installation ci-dessous. |
-| Carte remplacée, programme inconnu, fichier perdu ou appairage différent | Retrouve d’abord le fichier de la paire et identifie chaque carte. La migration automatique ne couvre pas ce cas. |
+| Station V10 ou V10.1, CYD 1.7.0-cyd180 et D1 opérationnel | [Mettre à jour l’écran puis la station](#mettre-à-jour-lécran-puis-la-station). Laisse le D1 en place. |
+| Kit V8 du dépôt, ou paire déjà en V11 à vérifier | [Utiliser G29.cmd](#utiliser-g29cmd) pour le D1 et la station. Prépare le [CYD](ecran.md#écran-neuf-ou-issu-de-la-v8) séparément. |
+| Ancien banc V5.2 | [Migrer la paire existante](#passage-du-banc-v52-au-kit-autonome) avec les sauvegardes privées. |
+| Deux cartes vierges réservées au Rustler | [Installer les deux cartes](#première-installation-sur-deux-cartes-vierges) puis suivre le [guide du CYD](ecran.md#écran-neuf-ou-issu-de-la-v8). |
+| Carte remplacée, programme inconnu ou fichier d’appairage perdu | Identifie les cartes et retrouve la paire d’origine avant toute écriture. |
 
-## Mise à jour d’une paire existante
+**Avant de brancher l’USB**, ferme les moniteurs série. Débranche la LiPo 2S, la 3S vidéo éventuelle, les deux fils du moteur, le 5 V externe du D1 ainsi que le 24 V et l’USB du volant. Déconnecte le faisceau du CYD hors tension. Extrais le dossier complet sur le PC du dernier flash.
 
-Débranche la LiPo 2S, la 3S vidéo si elle est installée, les fils de traction, le 5 V externe du D1 ainsi que le 24 V et l’USB du G29. Ferme les moniteurs série. Branche le D1 en USB et la station par sa prise **USB-UART**. Laisse la prise USB native libre.
+## Mettre à jour l’écran puis la station
 
-Sous Windows, lance [G29.cmd](../G29.cmd) à la racine du dossier extrait avec Python 3.10 ou plus récent et Tcl/Tk. Le premier lancement peut nécessiter Internet. L’outil retrouve le fichier privé `rc_pairing_local.hpp` dans cet ordre.
+1. Branche le CYD seul en USB. Lance [Installer-CYD.cmd](../Installer-CYD.cmd), choisis son port, puis valide par Entrée et confirme par `FLASH`. Attends la relecture de `1.8.0-cyd180`. Débranche l’écran.
+2. Branche la S3 seule par **USB-UART**, prise USB native libre. Lance [Installer-V11.cmd](../Installer-V11.cmd), choisis le port, valide par Entrée et indique le fichier d’appairage si demandé. Tape `FLASH`. Attends `V11 vérifiée sur la S3`.
+3. Débranche l’USB. Reconnecte le faisceau du CYD hors tension. Pour le [premier essai](../README.md), laisse le moteur débranché, fixe le G29 et dégage la jante avant l’allumage. Le centrage est automatique.
+
+Les deux lanceurs reconnaissent les images de départ par leur empreinte. Si tu as déjà installé la V11 depuis l’archive, garde cette installation. La station reconnaît aussi cette image sans la réécrire. Ils sauvegardent le programme d’origine et relisent les données après écriture. Ils conservent les paramètres et l’appairage. En cas d’interruption, relance le même outil sur le même PC. Si la carte ou l’image reste inconnue, conserve le message et n’efface rien.
+
+Pour revenir aux programmes précédents après cette migration, isole les cartes de la même façon. Dans chacun des deux lanceurs, saisis `RETOUR`, puis confirme à nouveau par `RETOUR`. Restaure les deux programmes avant de reconnecter le faisceau. En cas de retour à la V10, laisse le FFB désactivé. Cette version précède le correctif du ressort en grand braquage.
+
+## Utiliser G29.cmd
+
+[G29.cmd](../G29.cmd) gère **la station et le D1**. Le [CYD](ecran.md) a son propre installateur. Sur le PC Windows équipé de Python 3.10 ou plus récent avec Tcl/Tk, branche le D1 en USB et la S3 par USB-UART. Lance le fichier à la racine du dossier extrait. Le premier lancement peut nécessiter Internet. L’outil retrouve le fichier privé `rc_pairing_local.hpp` dans cet ordre.
 
 1. Chemin mémorisé sous `%LOCALAPPDATA%\Rustler-G29`.
 2. Dossier désigné par `RC_PAIRING_DIR`.
 3. Dossier `%USERPROFILE%\RC-local`.
 4. Sélection manuelle dans une fenêtre.
 
-**Réutilise le fichier d’origine.** Les adresses MAC ne suffisent pas à recréer les clés. Un nouveau tirage pour les mêmes cartes ne correspondrait plus aux données enregistrées. Conserve une copie privée hors du dépôt. Le fichier, son contenu et les sauvegardes des cartes restent hors de Git et des tickets publics.
+**Réutilise le fichier d’origine.** Les adresses MAC ne suffisent pas à recréer les clés. Conserve une copie privée hors du dépôt. Garde le fichier, les sauvegardes et les journaux sur ton PC.
 
-Après détection, Entrée conserve le profil XL-5 existant. Si les deux ports sont déjà mémorisés, `P` relance leur détection et `M` permet de changer le profil. Le choix logiciel doit correspondre au réglage physique du XL-5. Confirme par `FLASH` quand l’outil le demande. Attends la relecture des deux cartes.
+Une fois les ports mémorisés, Entrée conserve le profil XL-5 existant, `P` relance leur détection et `M` permet de changer de profil. Le choix logiciel doit correspondre au réglage physique du XL-5. Confirme par `FLASH` quand l’outil le demande. Attends la relecture des deux cartes.
 
-Le programme vérifie les identités, la taille des mémoires, la table de partitions de la station et les empreintes des programmes présents. Il ne remplace que les zones nécessaires. Les empreintes de migration restent dans [installation.py](../installation.py). Les sauvegardes de programmes reconnus, dans `%LOCALAPPDATA%\Rustler-G29\Sauvegardes`, excluent les secteurs privés et ne remplacent pas le fichier d’appairage.
+Le programme vérifie les identités, la taille des mémoires, la table de partitions de la station et les empreintes des programmes présents. Il ne remplace que les zones nécessaires. Après migration de la station vers la V11, le D1 compatible des kits V10 et V10.1 reste en place, y compris lors d’un changement Sport/Race. Les empreintes reconnues figurent dans [installation.py](../installation.py). Les sauvegardes dans `%LOCALAPPDATA%\Rustler-G29\Sauvegardes` excluent les secteurs d’appairage. Conserve également le fichier privé.
 
 ## Passage du banc V5.2 au kit autonome
 
-Lance `G29.cmd` sur le PC utilisé pour la V5.2, avec le fichier d’appairage d’origine. La version V5.2 mettait à jour le D1 seul. La station gardait le programme V5. Chaque démarrage nécessitait alors que le PC charge la paire par USB. **La mise à jour vers la V8 se fait directement.**
+Lance `G29.cmd` sur le PC utilisé pour la V5.2, avec le fichier d’appairage d’origine. La version V5.2 mettait à jour le D1 seul. La station gardait le programme V5. Chaque démarrage nécessitait alors que le PC charge la paire par USB. **La mise à jour vers la V11 se fait directement.**
 
 1. Vérifie que le lanceur affiche `Banc V5.2 reconnu`. Les programmes identifiés sont le D1 V5.2 et la S3 V5.
 2. Choisis le profil réellement sélectionné sur le XL-5. Le choix 1 correspond à Sport avec les palettes, le choix 2 à Race sans marche arrière. Le lanceur ne modifie pas le variateur.
-3. Vérifie le résumé et tape `FLASH`. Laisse les deux câbles USB branchés pendant les écritures et les relectures. Le message final `Station S3 V8 et D1 V7 vérifiés` est normal.
+3. Vérifie le résumé et tape `FLASH`. Laisse les deux câbles USB branchés pendant les écritures et les relectures. Le message final `Station S3 V11 et D1 vérifiés` est normal.
 
 Les anciens bancs laissaient parfois des données à l’emplacement que la conduite autonome réserve à l’appairage. L’installateur compare tout secteur occupé sans paire reconnaissable aux sauvegardes réalisées lors des mises à jour du banc. Il exige un ancien programme identifié, le contrôle du fichier `.sha256` et une correspondance des 4 096 octets. Il conserve une copie locale du reliquat vérifié avant de le remplacer. Une paire différente ou endommagée reste bloquée.
 
@@ -72,11 +84,12 @@ Vérifie les quatre lignes `OK`. Utilise les fichiers distribués ensemble. Un b
 
 ### 2. Lire les identités et créer la paire privée
 
-Remplace les deux ports d’exemple par ceux du Gestionnaire de périphériques. Vérifie que chaque commande `flash-id` indique **16MB**. Relève les deux adresses MAC, en conservant l’ordre station puis voiture.
+Indique les deux ports du Gestionnaire de périphériques. Vérifie que chaque commande `flash-id` indique **16MB**. Relève les deux adresses MAC, en conservant l’ordre station puis voiture.
 
 ```powershell
-$s3 = 'COM6'
-$d1 = 'COM7'
+$s3 = Read-Host 'Port USB-UART de la station'
+$d1 = Read-Host 'Port USB du D1'
+if ($s3 -eq $d1) { throw 'Les ports doivent être distincts' }
 & $py -m esptool --chip esp32s3 --port $s3 flash-id
 & $py -m esptool --chip esp8266 --port $d1 flash-id
 & $py -m esptool --chip esp32s3 --port $s3 read-mac
@@ -95,10 +108,10 @@ Le [générateur](../tools/rc_pair.py) écrit deux clés aléatoires distinctes 
 
 ### 3. Installer les programmes, uniquement sur les deux cartes vierges
 
-La station utilise DIO à 80 MHz et le D1 DIO à 40 MHz. Les adresses de la station viennent du fichier `flash_args` du build ESP-IDF. L’image D1 inclut son chargeur.
+Les images contiennent leurs paramètres de flash, DIO à 80 MHz pour la station et DIO à 40 MHz pour le D1. L’image `S3-init.bin` regroupe le chargeur à `0x0` et la table à `0x8000`. Elle sert uniquement sur une station vierge. L’application de la station commence à `0x10000`. L’image D1 inclut son propre chargeur.
 
 ```powershell
-& $py -m esptool --chip esp32s3 --port $s3 write-flash --flash-mode dio --flash-freq 80m --flash-size 16MB 0x0 .\images\bootloader.bin 0x8000 .\images\partition-table.bin 0x10000 .\images\S3.bin
+& $py -m esptool --chip esp32s3 --port $s3 write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 .\images\S3-init.bin 0x10000 .\images\S3.bin
 ```
 
 Attends la confirmation de cette première écriture avant de poursuivre.
@@ -107,7 +120,7 @@ Attends la confirmation de cette première écriture avant de poursuivre.
 & $py -m esptool --chip esp8266 --port $d1 write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 .\images\D1.bin
 ```
 
-Les deux images ne contiennent aucune clé personnelle. Tant que la paire manque, la station peut indiquer `ERROR PAIR/RADIO` et redémarrer, et le D1 peut indiquer `PAIR_ERROR`.
+Les images ne contiennent aucune clé personnelle. Tant que la paire manque, les cartes peuvent indiquer `ERROR PAIR/RADIO`.
 
 ### 4. Enregistrer la paire
 
@@ -115,4 +128,4 @@ Lance `.\G29.cmd` depuis la racine et suis les indications de détection. Les pr
 
 Les deux exemplaires du même enregistrement `RC6PAIR1` sont conservés en clair en flash. Le D1 utilise le secteur à `0x48000`. La S3 utilise les 4 derniers Kio de sa partition `factory`, à `0x186000` avec la table fournie. Ces emplacements sont gérés par le lanceur.
 
-Au redémarrage, la station doit indiquer `PAIRED` et le D1 doit sortir de `PAIR_ERROR`. La validation de la liaison radio et de la conduite se fait ensuite sur le [banc sans traction](../README.md). Tu peux consulter les commandes [esptool pour ESP32-S3](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html) et [pour ESP8266](https://docs.espressif.com/projects/esptool/en/latest/esp8266/esptool/basic-commands.html).
+Au redémarrage, les journaux peuvent afficher `RC8 S3 PAIRED` et `RC7 D1 PAIRED`. Ces préfixes historiques sont normaux. La validation de la liaison radio et de la conduite se fait ensuite sur le [banc sans traction](../README.md). Tu peux consulter les commandes [esptool pour ESP32-S3](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html) et [pour ESP8266](https://docs.espressif.com/projects/esptool/en/latest/esp8266/esptool/basic-commands.html).

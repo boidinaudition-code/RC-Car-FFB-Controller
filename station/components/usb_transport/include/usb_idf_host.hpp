@@ -70,7 +70,8 @@ class IdfHost {
   void ffb_tick();
   void prototype_tick();
   bool prototype_ok() const;
-  bool prototype_live_{};
+  proto::Packet prototype_next() const;
+  bool prototype_live_{}, prototype_stale_{};
   proto::Lease prototype_lease_{};
   proto::Packet prototype_packet_{};
   // 0 locked, 1 stopping, 2 ready, 3 effect, 4 fault.

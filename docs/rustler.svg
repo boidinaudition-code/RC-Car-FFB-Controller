@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="414" viewBox="0 0 1200 414" role="img" aria-labelledby="titre desc">
+<title id="titre">Rustler 4×4 · Les deux sens de la liaison ESP-NOW</title>
+<desc id="desc">La station ESP32-S3 envoie la direction et les pédales du G29 au D1 mini Pro de la voiture. Le D1 renvoie les mesures de l’IMU pour que la station calcule le retour de force.</desc>
+<defs>
+ <linearGradient id="fond" x2="1" y2=".6"><stop stop-color="#08161e"/><stop offset=".54" stop-color="#0b1017"/><stop offset="1" stop-color="#0f212a"/></linearGradient>
+ <linearGradient id="acier" x2=".3" y2="1"><stop stop-color="#617582"/><stop offset=".5" stop-color="#253643"/><stop offset="1" stop-color="#14212b"/></linearGradient>
+ <pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 0H23M0 0V23" stroke="#7193ac" stroke-opacity=".16"/></pattern>
+ <pattern id="tread" width="16" height="12" patternUnits="userSpaceOnUse"><path d="M1 3l7 5 7-5" fill="none" stroke="#405161" stroke-width="4"/></pattern>
+ <g id="tyre"><rect width="43" height="78" rx="8" fill="#060d12" stroke="#71849a" stroke-width="1.5"/><rect x="4" y="4" width="35" height="70" rx="4" fill="url(#tread)"/></g>
+ <g id="spoke"><path d="M-91-18L-35-16L-30 20L-88 12L-96 1Z" fill="url(#acier)" stroke="#8194a1" stroke-width="1.4"/><path d="M-84-12H-51L-48 12L-83 7Z" fill="#0b131b" stroke="#607485"/><path d="M-68-8v13m-7-6h14" stroke="#c4d6e0" stroke-width="4" stroke-linecap="round"/></g>
+</defs>
+<rect width="1200" height="414" rx="21" fill="url(#fond)"/>
+<rect width="1200" height="414" rx="21" fill="url(#grid)"/>
+<path d="M43 91H1157M43 340H1157" stroke="#39515e"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f3f8fc">
+ <g transform="translate(48 66) skewX(-11)" font-weight="bold" font-size="48" letter-spacing="-2">
+ <path d="M0-35H11V0H0ZM17-35H28V0H17Z" fill="#34e5eb"/>
+ <text x="40">RUSTLER <tspan fill="#36e2eb">4×4</tspan></text>
+ </g>
+ <text x="1059" y="57" text-anchor="end" font-size="17" font-weight="bold" letter-spacing="3.1" fill="#c6d6e1">PILOTAGE AUTONOME</text>
+ <rect x="1083" y="29" width="73" height="38" fill="#39e5eb" rx="8"/>
+ <text x="1119" y="55" font-size="22" text-anchor="middle" fill="#08161e" font-weight="bold">V11</text>
+ <g transform="translate(199 216)">
+  <path d="M-61 -54L-45 -63V32L-55 40ZM61 -54L45 -63V32L55 40Z" fill="url(#acier)" stroke="#8ba1b1"/>
+  <path d="M-30 22L-18 83H18L30 22M-13 39L-8 71L8 71L13 39Z" fill-rule="evenodd" fill="url(#acier)" stroke="#879cab" stroke-width="1.4"/>
+  <use href="#spoke"/><use href="#spoke" transform="scale(-1 1)"/>
+  <path d="M50 -11H84V8H50Z" fill="#0b131b"/>
+  <circle cx="60" cy="-2" r="3" fill="#ee76ab"/><circle cx="69" cy="-8" r="3" fill="#55efab"/>
+  <circle cx="78" cy="-2" r="3" fill="#ff956b"/><circle cx="69" cy="5" r="3" fill="#7fc5ff"/>
+  <circle r="91" fill="none" stroke="#64798b" stroke-width="22"/>
+  <circle r="91" fill="none" stroke="#162430" stroke-width="19"/>
+  <circle r="91" fill="none" stroke="#547282" stroke-dasharray="2 5"/>
+  <path d="M-7-91H7" stroke="#3edce7" stroke-width="22"/>
+  <circle r="42" stroke="#92a5b4" stroke-width="2" fill="url(#acier)"/><circle r="34" fill="#081119" stroke="#142631" stroke-width="4"/>
+  <path d="M-24-27Q0-43 24-27" fill="none" stroke="#57f7a9" stroke-dasharray="3 2" stroke-width="4"/>
+  <text y="7" text-anchor="middle" font-weight="bold" font-size="20">G29</text>
+  <circle cx="-49" cy="36" r="8" stroke="#98b9ce" fill="#101b25"/><circle cx="49" cy="36" r="10" stroke="#f87157" stroke-width="4" fill="#101b25"/>
+ </g>
+ <g transform="translate(1004 216)">
+  <path d="M-81-60L81-60M-81 65H81" stroke="#6b8494" stroke-width="9"/>
+  <use href="#tyre" x="-101" y="-90"/><use href="#tyre" x="58" y="-90"/><use href="#tyre" x="-101" y="16"/><use href="#tyre" x="58" y="16"/>
+  <path d="M-38-99H38L48-79L52-34L42-4L47 69L38 87H-38L-47 69L-42-4L-52-34L-48-79Z" fill="#103843" stroke="#40e7ed" stroke-width="2.5"/>
+  <path d="M-36-95L-12-55H12L36-95L24-39H-24Z" fill="#168898"/><path d="M-40-87H-19L-15-80H-37ZM40-87H19L15-80H37Z" fill="#e1ffff"/>
+  <path d="M-41-57Q0-65 41-57L28-16H-28ZM-38-36L-29-8V28L-35 42ZM38-36L29-8V28L35 42ZM-28 37H28L36 66H-36Z" fill="#06151e" stroke="#52b9ca" stroke-width="1.5"/>
+  <path d="M-31-54L-21-26L-11-55ZM29-53L22-29L13-54Z" fill="#183341"/>
+  <path d="M-26 48H26M-28 55H28M-30 62H30" stroke="#294d5a" stroke-width="3"/>
+  <rect x="-24" y="-10" width="48" height="40" rx="5" fill="#57f5a1"/>
+  <text y="17" text-anchor="middle" font-size="21" font-weight="bold" fill="#0b2926">D1</text>
+  <path d="M-58 78L-45 86H45L58 78V101H-58Z" stroke="#8495a8" stroke-width="2" fill="#1b2e3b"/>
+  <path d="M-41 92H-22M41 92H22" stroke="#ffb534" stroke-width="4"/>
+ </g>
+ <g text-anchor="middle">
+  <text x="600" y="144" font-size="22" font-weight="bold">Direction et pédales</text>
+  <path d="M358 165H838" stroke="#36e2eb" stroke-width="4"/>
+  <path d="M849 165L826 154V176Z" fill="#36e2eb"/>
+  <circle cx="358" cy="165" r="6" fill="#36e2eb"/>
+  <rect x="510" y="191" width="180" height="46" rx="23" stroke="#566e7b" fill="#11232e"/>
+  <text x="600" y="221" font-size="20" font-weight="bold" letter-spacing="3">ESP-NOW</text>
+  <path d="M358 264H842" stroke="#57f5a1" stroke-width="4"/>
+  <path d="M347 264L370 253V275Z" fill="#57f5a1"/>
+  <circle cx="842" cy="264" r="6" fill="#57f5a1"/>
+  <text x="600" y="303" font-size="22" font-weight="bold">Mesures IMU et état du véhicule</text>
+  <g font-size="19" font-weight="bold">
+   <text x="199" y="383">G29 · ESP32-S3 · CYD</text>
+   <text x="600" y="383" fill="#adc4d2">100 Hz en conduite</text>
+   <text x="1004" y="383">D1 mini Pro · LSM6DSOX</text>
+  </g>
+ </g>
+</g>
+</svg>

@@ -1,6 +1,7 @@
 // Exécute le pilote du D1 avec le bus simulé et de vrais registres de télémétrie.
 #include "imu.hpp"
 #include <iostream>
+#include <string>
 using namespace sim_imu;
 using rc::contracts::Telemetry;
 namespace {
@@ -29,6 +30,7 @@ void absent() {
 void start() {
     present=true; frozen=incorrect_tag=overrun=false; identity=0x6c;
     raw={0,0,2049,10,-10,5};
+    status_bits=0; forced_depth=-1; wrong_slot=bad_second=false;
     driver=imu::Driver{};
     t0=sim::time;
 }
@@ -38,6 +40,7 @@ void ready() {
     run(300000);
     const auto t=get();
     assert(t.validity==45 && t.imu_age_ms<15);
+    assert(driver.calibrated() && driver.progress()==458 && std::string(driver.reason())=="OK");
     assert(!(t.ax||t.ay||t.az||t.gx||t.gy||t.gz));
     assert(registers[0x12]==0x44 && registers[0x10]==0x54 && registers[0x11]==0x5c);
     assert(registers[9]==0x55 && registers[10]==6);
@@ -47,7 +50,14 @@ int main() {
     start(); present=false; driver.begin(); run(3000000); absent();
     start(); identity=0x6b; driver.begin(); run(3000000); absent();
     start(); sim::time=0xffe00000u; t0=sim::time; ready(); // repli micros()
-    for(unsigned n=0;n<20000;++n) { run(1000,false); assert(get().validity==45); }
+    // Seuil d'alerte FIFO ou compteur de cadence seuls : aucune coupure,
+    // y compris si plusieurs paires attendent lors d'une impulsion PWM.
+    for(unsigned flags:{0x00,0x10,0x80,0x90}) {
+        status_bits=flags;
+        for(unsigned n=0;n<5000;++n) { run(1000,false); assert(get().validity==45); }
+    }
+    assert(driver.peak_words()>=4 && driver.peak_words()<=8 && double_reads);
+    status_bits=0;
     // 0,25 g à gauche, vitesse de lacet +70 °/s, capteur horizontal.
     raw[1]=512; raw[5]+=1000; run(500000,false);
     auto t=get(); assert(t.validity==45);
@@ -68,6 +78,28 @@ int main() {
         assert(std::string(driver.status(micros()))=="OFF");
         present=true; frozen=incorrect_tag=overrun=false;
         run(300000); absent();
+    }
+    // Vérifier les causes mémorisées, y compris le compteur FIFO sur dix bits.
+    for(unsigned flags:{0x08,0x20,0x40,0x01}) {
+        start(); ready();
+        status_bits=flags;
+        run(30000,false); absent();
+        assert(driver.event_current() && driver.last_event().flags==flags);
+        assert(std::string(driver.reason())==(flags==1?"LAG":"FIFO"));
+        if(flags==1) assert(driver.last_event().words>=256);
+        status_bits=0;
+        const auto initial=resets;
+        run(1200000,false); absent(); assert(resets==initial);
+        run(2700000); assert(resets==initial+1 && get().validity==45);
+        assert(!driver.event_current() && driver.last_event().flags==flags);
+    }
+    for(unsigned fault:{0,1}) {
+        start(); ready();
+        wrong_slot=fault==0;
+        bad_second=fault==1;
+        if(bad_second) forced_depth=4;
+        run(30000,false); absent();
+        assert(driver.event_current() && std::string(driver.reason())=="TAG");
     }
     start(); driver.begin();
     raw[2]=-2049; run(2800000); absent();

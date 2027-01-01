@@ -1,4 +1,5 @@
 #include "usb_idf_host.hpp"
+#include "esp_timer.h"
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
@@ -37,6 +38,7 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
   } else if (e->event==USB_HOST_CLIENT_EVENT_DEV_GONE && e->dev_gone.dev_hdl==h.device_) {
     // Marquer si on attendait une réénumération (bascule en cours)
     const bool was_waiting_reconnect = (h.switch_state_==ModeSwitchState::WaitReconnect);
+    proto::note_trip(proto::generation.load(),"USB_GONE");
     proto::revoke();
     h.prototype_live_=false;
     h.device_gone_=true;
@@ -55,8 +57,9 @@ void IdfHost::event(const usb_host_client_event_msg_t* e,void* arg) {
 }
 
 void IdfHost::fail(Error e) {
+  proto::note_trip(proto::generation.load(),"USB_STATE");
   proto::revoke();
-  prototype_live_=false;
+  prototype_live_=prototype_stale_=false;
   transport_.fail(e); closing_=true; reading_=false;
   if (ffb_state_!=0) ffb_stop(true); // tenter STOP avant drainage si le device existe encore
   if (switch_state_==ModeSwitchState::Cmd1Pending ||
@@ -191,6 +194,8 @@ void IdfHost::ffb_buttons(const std::uint8_t* p) {
   // Observe each report before EP0 masking or coalescing of input events.
   const bool held=proto::stop_button(p);
   if (held && !ffb_button_held_) {
+    proto::note_trip(proto::generation.load(),(p[1]&0x10)?"BTN_SHARE":
+                     (p[3]&0x10)?"BTN_PS":"BTN_SQUARE");
     proto::revoke();
     if (prototype_live_) ffb_stop(false);
   }
@@ -219,8 +224,7 @@ static constexpr unsigned kRampInitCount=sizeof(kRampInit)/sizeof(kRampInit[0]);
 bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
   if (!stop_sequence) {
     if (!prototype_live_ || payload!=prototype_packet_.data() || !prototype_ok() ||
-        prototype_packet_!=proto::packet(prototype_lease_,proto::raw(transport_.latest().bytes.data()),
-                                         ffb_state_==3)) return false;
+        prototype_packet_!=prototype_next()) return false;
   } else
   // Last-line allowlist, independent of the console, queue and task watchdog.
   {
@@ -241,7 +245,7 @@ bool IdfHost::ffb_submit(const std::uint8_t* payload, bool stop_sequence) {
 }
 void IdfHost::ffb_stop(bool fault) {
   proto::revoke();
-  prototype_live_=false;
+  prototype_live_=prototype_stale_=false;
   ffb_prepare_pending_=false;
   ffb_center_polarity_=0; ffb_level_=0;
   if (fault || ffb_state_==4) ffb_state_=4;
@@ -252,6 +256,7 @@ void IdfHost::ffb_stop(bool fault) {
   ffb_stop_pending_=ffb_target();
 }
 void IdfHost::ffb_fault() {
+  if(prototype_live_) proto::note_trip(prototype_lease_.token,"USB_OUT");
   ++ffb_errors_;
   ffb_stop(true);
   ffb_stage_=0;
@@ -287,36 +292,67 @@ bool IdfHost::ffb_request(int command, BenchSpring) {
 }
 bool IdfHost::prototype_ok() const {
   const auto& r=transport_.latest();
-  return prototype_lease_.current(transfer_epoch_) && prototype_lease_.valid(now_) &&
+  return prototype_lease_.current(transfer_epoch_) && prototype_lease_.envelope_fresh(now_) &&
       transfer_epoch_==boot_epoch_ && transfer_epoch_==transport_.epoch() && stop_sequence_ &&
       !ffb_errors_ && (ffb_state_==0 || ffb_state_==3) && !ffb_stop_pending_ &&
       interface_.endpoint==0x81 && interface_.packet_bytes==16 && ffb_healthy() &&
       now_-r.local_ms<proto::lease_ms && !ffb_button_held_ && !proto::stop_button(r.bytes.data());
 }
 
+proto::Packet IdfHost::prototype_next() const {
+  if (prototype_stale_) return {0x13};
+  return proto::timed_packet(prototype_lease_,proto::raw(transport_.latest().bytes.data()),
+                             ffb_state_==3,now_);
+}
+
 void IdfHost::prototype_tick() {
   if (!proto::spring_enabled) return;
   auto next=prototype_lease_;
   proto::mailbox.read(next);
-  // The station can publish on the other core during handle_events(). Defer
-  // such an update to the next service tick, never use a future timestamp.
-  if (next.sent_ms-now_>10 || next.sent_ms==now_) prototype_lease_=next;
+  // handle_events() runs after step() samples the clock. A publication
+  // completed during those callbacks must be compared to the time AFTER
+  // the read. Keep all original publication, HID and RX deadlines.
+  const auto checked=static_cast<std::uint32_t>(esp_timer_get_time()/1000);
+  if (std::uint32_t(checked-now_)<0x80000000u) now_=checked;
+  if (std::uint32_t(now_-next.sent_ms)<0x80000000u) prototype_lease_=next;
   if (!prototype_lease_.current(transfer_epoch_)) {
     if (prototype_live_) ffb_stop(false);
     return;
   }
   if (!prototype_ok()) {
+    const auto& l=prototype_lease_;
+    const auto& r=transport_.latest();
+    if(l.current(transfer_epoch_)) {
+      const auto* cause=now_-l.sent_ms>=proto::lease_ms ? "USB_AUTH" :
+          !r.valid || now_-r.local_ms>=proto::lease_ms ? "USB_LIVE" :
+          now_-l.hid_ms>=proto::lease_ms ? "USB_INPUT" :
+          !l.local_start && now_-l.rx_ms>=150 ? "USB_RX" : "USB_STATE";
+      proto::note_trip(l.token,cause);
+    }
     ffb_stop(!ffb_button_held_ && prototype_lease_.current(transfer_epoch_));
     return;
   }
+  // Session, live HID, station and radio must all be fresh independently.
+  // If only the original sample has aged out, pause until a fresh command.
+  const bool stale=!prototype_lease_.valid(now_);
+  if (stale && !prototype_stale_) ++proto::skipped_inputs;
+  // Once an ON slot needs OFF, wait for that OFF to complete even if
+  // a fresh lease arrives while the preceding OUT is still in flight.
+  prototype_stale_=stale || (prototype_stale_ && ffb_state_==3);
   prototype_live_=true;
   if (ffb_pending_) return;
   const bool refresh=ffb_state_==3;
-  const auto packet=proto::packet(prototype_lease_,proto::raw(transport_.latest().bytes.data()),refresh);
+  const auto packet=prototype_next();
   // Drop the slot immediately on centre crossing. Rate-limit only refreshes
   // and increases. A numerical zero does not authorize another ARM.
   if (!refresh && packet[0]==0x13) return;
-  if (refresh && packet[6]>=prototype_packet_[6] && now_-ffb_last_update_<20) return;
+  // Allow at most one rising P3 update per 10 ms, only if the
+  // shifted spring changed. Keep wall, startup and repeats at 20 ms.
+  const auto& l=prototype_lease_;
+  const bool changed_imu=l.extra_k && !l.launch && !l.local_start && !l.wall &&
+      l.center!=g29range::center && !std::equal(packet.begin()+1,packet.end(),prototype_packet_.begin()+1);
+  const unsigned gap=changed_imu ? 10u : 20u;
+  if (refresh && packet[6]>=prototype_packet_[6] && now_-ffb_last_update_<gap) return;
   prototype_packet_=packet;
   if (!ffb_submit(prototype_packet_.data())) {
     if (prototype_lease_.current(transfer_epoch_)) ffb_fault();
@@ -359,7 +395,7 @@ void IdfHost::ffb_tick() {
 
 void IdfHost::open(std::uint8_t address) {
   proto::revoke();
-  prototype_live_=false;
+  prototype_live_=prototype_stale_=false;
   prototype_lease_={};
   ffb_button_held_=false;
   session_stop_started_=false;
@@ -493,8 +529,12 @@ void IdfHost::completed(usb_transfer_t* t) {
     if (!h.ffb_tx_stop_) {
       if (h.transfer_epoch_!=h.transport_.epoch() ||
           std::memcmp(t->data_buffer,h.prototype_packet_.data(),7)!=0) h.ffb_fault();
-      else if (h.prototype_live_ && !h.ffb_stop_pending_ && h.prototype_packet_[0]==0x13)
-        h.ffb_state_=0;
+      else if (h.prototype_live_ && !h.ffb_stop_pending_) {
+        const auto& pkt=h.prototype_packet_;
+        if (pkt[0]==0x13) h.ffb_state_=0;
+        else if ((pkt[0]==0x11 || pkt[0]==0x1c) && pkt[1]==0x0b && pkt[6])
+          proto::note_spring_ack(pkt[6]);
+      }
       return;
     }
     if (h.ffb_stop_pending_ && h.ffb_tx_stop_) {
@@ -560,7 +600,10 @@ void IdfHost::completed(usb_transfer_t* t) {
       }
       // SET_IDLE may legitimately STALL. A corrupt GET_REPORT during a
       // drive lease, however, cannot be hidden behind a good older sample.
-      if (h.get_report_result_==3 && h.prototype_live_) h.ffb_stop(true);
+      if (h.get_report_result_==3 && h.prototype_live_) {
+        proto::note_trip(h.prototype_lease_.token,"USB_GET");
+        h.ffb_stop(true);
+      }
     }
     return;
   }
@@ -669,7 +712,13 @@ void IdfHost::step(std::uint32_t now) {
     idle_auto_attempted_=true;
     request_set_idle(5); // HID duration in 4 ms units
   }
-  const bool poll=!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=10;
+  // While the rim is pushing against a wall, spontaneous interrupts
+  // already deliver fresh axes and buttons. Only poll EP0 when needed.
+  // Never suppress an interrupt or ignore a failed control transfer.
+  const auto& latest=transport_.latest();
+  const bool fresh_wall=prototype_live_ && prototype_lease_.wall && latest.valid &&
+      latest.epoch==transfer_epoch_ && std::uint32_t(now-latest.local_ms)<8;
+  const bool poll=!fresh_wall && (!get_attempted_ || std::uint32_t(now-last_get_attempt_ms_)>=10);
   if (station_idle_ && reading_ && !closing_ && !ctrl_pending_ &&
       interface_.number==0 && observed_pid_==kPidG29Native &&
       (observed_bcd_device_==0x6400 || observed_bcd_device_==0x6401) &&

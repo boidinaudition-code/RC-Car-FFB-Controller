@@ -94,6 +94,9 @@ follow::Control pilot;
 imu::Driver motion;
 d1::Mac mac{};
 bool paired=false;
+// Deux télémétries par période nominale de commande. L'ACK de commande
+// peut se répéter. Aucun rattrapage en rafale si l'émetteur est occupé.
+constexpr uint32_t telemetry_period_ms=10;
 uint32_t last_state=0,last_poll=0,last_tx=0;
 
 bool pair_local() {
@@ -116,6 +119,9 @@ void telemetry() {
     if(!pilot.locked()) motion.append(t,micros());
     session.set_local_telemetry(t);
 }
+bool imu_window(uint32_t now,uint32_t until) {
+    return !high && !d5stop && !timer_fault && now-last_esc<until && now-last_rise<until;
+}
 void poll_radio() {
     session.set_outputs_safe(!pilot.active && !high);
     telemetry();
@@ -129,9 +135,18 @@ void poll_radio() {
     const uint32_t now=millis();
     pilot.consume(session,now);
     if(radio.fault()) pilot.radio_fault();
-    if(pilot.link && now-last_tx>=20 && radio.canSend()) {
+    if(pilot.link && now-last_tx>=telemetry_period_ms && radio.canSend()) {
+        // Si un retard coïncide avec l'envoi, lire avant de publier, après
+        // les commandes radio et seulement si les deux fronts sont loin.
+        // append() revérifie l'âge réel après la lecture, même en rattrapage.
+        const uint32_t us=micros();
+        if(imu_window(us,17000) && motion.refresh_due(us))
+            motion.poll(us,!pilot.active);
+        if(timer_fault) pilot.missed_fall();
+        if(d5stop) pilot.stop_d5();
         telemetry();
-        if(session.send_telemetry(now)) last_tx=now;
+        const auto tx=millis();
+        if(session.send_telemetry(tx)) last_tx=tx;
         else pilot.radio_fault();
     }
 }
@@ -142,12 +157,30 @@ void state(uint32_t now) {
     digitalWrite(LED_BUILTIN,on?LOW:HIGH);
     if(now-last_state<250 || Serial.availableForWrite()<96) return;
     last_state=now;
-    char buf[96];
-    const int len=std::snprintf(buf,sizeof buf,"RC7 D1 %s link=%u D6=%u D7=%u pulse=%u/%u imu=%s\n",
+    char buf[126];
+    const uint32_t sample_time=micros();
+    int len=std::snprintf(buf,sizeof buf,"RC7 D1 %s link=%u D6=%u D7=%u pulse=%u/%u imu=%s D5=%u fault=%u why=%s n=%u",
         !paired?"PAIR_ERROR":pilot.locked()?"STOP":pilot.running()?(pilot.reverse()?"RUN_AR":"RUN_AV"):pilot.active?"ARM":"IDLE",
         unsigned(pilot.link),paired?pilot.steering_us():0u,paired?pilot.throttle_us():0u,
-        unsigned(last_esc_nominal),unsigned((last_esc_cycles+40u)/80u),motion.status(micros()));
-    if(len>0 && unsigned(len)<sizeof buf) Serial.write((const uint8_t*)buf,len);
+        unsigned(last_esc_nominal),unsigned((last_esc_cycles+40u)/80u),motion.status(sample_time),
+        unsigned((GPI&nc)!=0),unsigned(pilot.fault_mask()),motion.reason(),motion.progress());
+    if(len<=0 || unsigned(len)>=sizeof buf-1) return;
+    auto add=[&](const char* format,auto... args) {
+        const auto room=sizeof buf-unsigned(len);
+        const int n=std::snprintf(buf+len,room,format,args...);
+        if(n>0 && unsigned(n)<room) len+=n;
+    };
+    const auto& e=motion.last_event();
+    if(motion.event_current()) {
+        add(" fifo=%u flags=%u dt=%u",e.words,e.flags,unsigned(e.dt));
+    } else if(motion.measuring() && !pilot.locked() && !pilot.active) {
+        add(" mg=%d,%d,%d",motion.rest_mg(0),motion.rest_mg(1),motion.rest_mg(2));
+    } else if(motion.calibrated() && !pilot.locked()) {
+        add(" peak=%u",motion.peak_words());
+        if(e.reason) add(" prev=%s,%u,%u,%u",e.reason,e.words,e.flags,unsigned(e.dt));
+    }
+    buf[len++]='\n';
+    if(Serial.availableForWrite()>len) Serial.write((const uint8_t*)buf,len);
 }
 void pulse_or_report() {
     // Après lecture valide de la paire, émettre le neutre dès le démarrage,
@@ -167,7 +200,7 @@ void pulse_or_report() {
     else if(pilot.steering_us() && now-last_rise>=20000) rise(out,pilot.steering_us());
     else {
         // Lire le capteur entre les impulsions, en laissant une marge avant chaque voie.
-        if(!d5stop && !timer_fault && now-last_esc<18000 && now-last_rise<18000)
+        if(imu_window(now,18000))
             motion.poll(now,!pilot.active);
         state(millis());
     }

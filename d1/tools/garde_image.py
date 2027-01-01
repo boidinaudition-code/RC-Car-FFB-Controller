@@ -21,3 +21,13 @@ image = env.File('$BUILD_DIR/${PROGNAME}.bin')
 env.NoCache(image)
 env.AlwaysBuild(image)
 env.AddPostAction(image, check_image)
+
+# Les diagnostics du D1 utilisent uniquement %s, %d et %u. Le calcul du filtre
+# utilise toujours des flottants. Seul leur formatage dans newlib est retiré.
+flags = list(env['LINKFLAGS'])
+for symbol in ('_printf_float', '_scanf_float'):
+    if symbol in flags:
+        pos = flags.index(symbol)
+        if pos > 0 and flags[pos - 1] == '-u':
+            del flags[pos - 1:pos + 1]
+env.Replace(LINKFLAGS=flags)

@@ -46,7 +46,7 @@ template<bool R> void fields(Cursor<R>& c, Command& s) {
 }
 template<bool R> void fields(Cursor<R>& c, Telemetry& s) {
   F(ax); F(ay); F(az); F(gx); F(gy); F(gz); F(battery_mv); F(steering_pwm_us); F(esc_pwm_us);
-  F(state); F(fault_mask); F(rssi); F(validity); F(imu_age_ms); F(local_accel_cap_pct); c.reserved(); F(firmware_version);
+  F(state); F(fault_mask); F(rssi); F(validity); F(imu_age_ms); F(local_accel_cap_pct); c.reserved(); F(firmware_version); F(roll_ddeg);
 }
 template<bool R> void fields(Cursor<R>& c, ImuCalRequest& s) {
   F(transaction_id); F(request_id); F(action); F(step);
@@ -55,13 +55,14 @@ template<bool R> void fields(Cursor<R>& c, ImuCalStatus& s) {
   F(transaction_id); F(request_id); F(step); F(phase); F(reason); F(progress_pct); F(accepted_faces); F(record_flags); F(durable_revision);
 }
 template<bool R> void fields(Cursor<R>& c, Snapshot& s) {
-  F(local_state); F(car_state); F(local_fault); F(car_fault); F(reason); F(page); F(selection); F(ui_mode); F(subpage);
-  F(edit_param); F(candidate); F(param_revision); F(saved_revision); F(validity); F(flags);
-  F(gain_pct); F(profile_id); F(accel_limit_pct); F(brightness_pct); F(center_pct); F(damping_pct); F(lateral_pct); F(yaw_pct); F(road_pct);
-  F(wheel_range_deg); F(ffb_cap_permille); F(ffb_permille); F(steering); F(accel); F(brake); F(battery_mv); F(ay_cms2); F(yaw_ddeg_s); F(rssi);
-  F(telemetry_age_ms); F(rtt_ms); F(steering_pwm_us); F(esc_pwm_us); F(imu_age_ms); F(car_accel_cap_pct); F(calibration_step); F(calibration_total);
-  F(steering_expo_pct); F(accel_progress_pct); F(ffb_preference); F(operating_mode); F(live_adjustment_flags);
-  F(imu_cal_transaction); F(imu_cal_revision); F(imu_cal_request); F(imu_cal_phase); F(imu_cal_reason); F(imu_cal_progress_pct); F(imu_cal_faces); F(imu_cal_valid); F(imu_cal_record_flags);
+  // UART 6 : vue prête à peindre. Aucune valeur de conduite ne provient du CYD.
+  F(dashboard.screen); F(dashboard.power); F(dashboard.force); F(dashboard.gear);
+  F(dashboard.requested); F(dashboard.last_cut); F(dashboard.profile); F(dashboard.gain);
+  F(dashboard.gas); F(dashboard.brake); F(dashboard.progress); F(dashboard.row);
+  F(dashboard.draft); F(dashboard.command); F(dashboard.edit);
+  F(dashboard.center); F(dashboard.damping); F(dashboard.lateral); F(dashboard.yaw);
+  F(dashboard.road); F(dashboard.roll); F(dashboard.yaw_rate); F(dashboard.angle);
+  F(dashboard.steer_us); F(dashboard.esc_us); F(dashboard.age_ms);
 }
 template<bool R> void fields(Cursor<R>& c, Diag& s) {
   F(snapshot_seq); F(diag_validity); F(buttons); F(raw_steering); F(raw_accel); F(raw_brake); F(station_version); F(car_version); F(cyd_version);
@@ -94,7 +95,7 @@ template<class Frame> Reject envelope(Bytes b, bool radio) {
   if(u16(b,0)!=(radio?0x5243:0x4442)) return Reject::Magic;
   if(b.size!=header+u16(b,header-2)+2) return Reject::Length;
   if(u16(b,b.size-2)!=crc16({b.data,b.size-2})) return Reject::Crc;
-  if(b.data[2]!=kWireVersion) return Reject::Version;
+  if(b.data[2]!=(radio?kRadioVersion:kWireVersion)) return Reject::Version;
   const int length=frame_size<Frame>(radio,b.data[3]);
   if(length<0) return Reject::Type;
   if(length!=u16(b,header-2)) return Reject::Length;
@@ -112,7 +113,8 @@ bool sentinel(std::uint32_t validity, unsigned bit, std::uint16_t value) {
 bool valid(const Telemetry& s) {
   const auto v=s.validity;
   if(static_cast<unsigned>(s.state)>3 || (s.fault_mask&~kFaultMask) || (v&~127u)) return false;
-  if(!(v&1) && (s.ax||s.ay||s.az||s.gx||s.gy||s.gz)) return false;
+  if(!(v&1) && (s.ax||s.ay||s.az||s.gx||s.gy||s.gz||s.roll_ddeg)) return false;
+  if(s.roll_ddeg < -900 || s.roll_ddeg > 900) return false;
   return sentinel(v,1,s.battery_mv) && sentinel(v,2,s.steering_pwm_us) && sentinel(v,3,s.esc_pwm_us) &&
     sentinel(v,5,s.imu_age_ms) && s.rssi<=0 && bool(v&16)!=(s.rssi==-128) &&
     ((v&64)?s.local_accel_cap_pct<=20:s.local_accel_cap_pct==0);
@@ -132,42 +134,19 @@ bool valid(const Diag& s) {
     ((v&32)||(!s.raw_report_id&&!s.raw_report_len&&!s.raw_report_crc));
 }
 bool valid(const Snapshot& s) {
-  const auto v=s.validity;
-  const auto flags=s.flags;
-  if(static_cast<unsigned>(s.local_state)>4 || (static_cast<unsigned>(s.car_state)>3 && s.car_state!=State::Unknown) ||
-     (s.local_fault&~kFaultMask) || (s.car_fault&~kFaultMask) || static_cast<unsigned>(s.reason)==2 || static_cast<unsigned>(s.reason)>22 ||
-     s.page<1 || s.page>5 || (s.selection!=255 && s.selection>((s.page==2 || s.page==3)?5:4)) || s.ui_mode>4 || s.subpage>9 ||
-     (flags&~0x1f7fu) || (v&~0xfffu)) return false;
-  if(s.ui_mode==1 ? !valid_parameter_value(s.edit_param,s.candidate) : s.edit_param!=0 || s.candidate!=0) return false;
-  if(!valid_parameter_value(1,s.gain_pct)||!valid_parameter_value(3,s.accel_limit_pct)||!valid_parameter_value(4,s.brightness_pct)||
-     !valid_parameter_value(5,s.center_pct)||!valid_parameter_value(6,s.damping_pct)||!valid_parameter_value(7,s.lateral_pct)||
-     !valid_parameter_value(8,s.yaw_pct)||!valid_parameter_value(9,s.road_pct)||!valid_parameter_value(10,s.wheel_range_deg)||
-     !valid_parameter_value(12,s.ffb_cap_permille)||!valid_parameter_value(13,s.steering_expo_pct)||!valid_parameter_value(14,s.accel_progress_pct)) return false;
-  if((s.profile_id>2 && s.profile_id!=255)||static_cast<unsigned>(s.operating_mode)>1||(s.live_adjustment_flags&~15u)||
-     s.ffb_permille < -150||s.ffb_permille>150||s.steering < -1000||s.steering>1000||s.accel>1000||s.brake>1000||s.car_accel_cap_pct>20) return false;
-  if(s.operating_mode==OperatingMode::DegradedCyd && (!(s.live_adjustment_flags&8)||(s.live_adjustment_flags&7)||(flags&24)||s.ffb_permille)) return false;
-  if(!(flags&8) && s.ffb_permille) return false;
-  if(!(v&1) && (s.car_state!=State::Unknown || s.car_fault)) return false;
-  if(!(v&2) && (s.steering||s.accel||s.brake)) return false;
-  if(!(v&4) && s.ffb_permille) return false;
-  if(!(v&16) && (s.ay_cms2||s.yaw_ddeg_s)) return false;
-  if(!sentinel(v,3,s.battery_mv)||!sentinel(v,6,s.telemetry_age_ms)||!sentinel(v,7,s.rtt_ms)||
-     !sentinel(v,8,s.steering_pwm_us)||!sentinel(v,9,s.esc_pwm_us)||!sentinel(v,10,s.imu_age_ms)||
-     s.rssi>0||bool(v&32)==(s.rssi==-128)||(!(v&2048)&&s.car_accel_cap_pct)) return false;
-  const bool cal=s.page==5 && s.subpage==5;
-  const bool absent=s.imu_cal_phase==ImuPhase::Absent;
-  const bool zero_extension=!s.imu_cal_transaction&&!s.imu_cal_revision&&!s.imu_cal_request&&absent&&s.imu_cal_reason==ImuReason::None&&
-    !s.imu_cal_progress_pct&&!s.imu_cal_faces&&!s.imu_cal_valid&&!s.imu_cal_record_flags;
-  if(!cal) {
-    if(!zero_extension) return false;
-    if(s.subpage==2||s.subpage==3) return s.calibration_step>=1&&s.calibration_step<=5&&s.calibration_total==5;
-    return !s.calibration_step&&!s.calibration_total;
-  }
-  if(s.edit_param||s.candidate||(flags&(4096|1024|8|16))||s.ffb_permille) return false;
-  if(!((s.calibration_step==0&&s.calibration_total==0)||(s.calibration_step>=1&&s.calibration_step<=10&&s.calibration_total==10))) return false;
-  if(absent) return zero_extension;
-  return valid_imu_status({s.imu_cal_transaction,s.imu_cal_request,s.calibration_step,s.imu_cal_phase,s.imu_cal_reason,
-    s.imu_cal_progress_pct,s.imu_cal_faces,s.imu_cal_record_flags,s.imu_cal_revision}) && s.imu_cal_valid==(s.imu_cal_record_flags&1);
+  const auto& d=s.dashboard;
+  if (d.screen>=Screen::Count || d.power>Power::Fault || d.force>Force::On ||
+      d.gear>Gear::Reverse || d.requested>Gear::Reverse || d.last_cut>Cut::Other ||
+      !d.profile || d.profile>3 || d.gain>100 || d.gas>100 || d.brake>100 ||
+      d.command < -100 || d.command>100 || d.row>=6 || d.progress>100 ||
+      d.draft>100 || d.center>100 || d.damping>100 || d.lateral>100 ||
+      d.yaw>100 || d.road>100) return false;
+  if (d.force==Force::On && d.power!=Power::Armed) return false;
+  if (d.screen==Screen::GearConfirmed &&
+      (d.power!=Power::Armed || d.gear==Gear::Unknown || d.gear!=d.requested)) return false;
+  if ((d.screen==Screen::HoldFfb || d.screen==Screen::HoldArm || d.screen==Screen::HoldDiag ||
+       d.screen==Screen::Settings || d.screen==Screen::Diagnostic) && d.power!=Power::Disarmed) return false;
+  return true;
 }
 // Payload attendu, sans conversion silencieuse d'une alternative variant erronée.
 template<class T, bool R, class Variant> bool payload(Cursor<R>& c, Variant& v) {
@@ -267,7 +246,7 @@ template<class Frame> Result<std::size_t> encode_decoded(Frame f, Direction d, M
   const std::size_t total=(radio?kRadioHeaderBytes:kUartHeaderBytes)+length+2;
   if(!out.data||out.size<total) return fail<std::size_t>(Reject::Length);
   std::array<std::uint8_t,kMaxDecodedBytes> b{};
-  put16(b.data(),0,radio?0x5243:0x4442); b[2]=kWireVersion;
+  put16(b.data(),0,radio?0x5243:0x4442); b[2]=radio?kRadioVersion:kWireVersion;
   Cursor<false> c{b.data(),total-2,3}; header_fields(c,f.header);
   auto n=static_cast<std::uint16_t>(length); c.field(n);
   bool good;

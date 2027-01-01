@@ -10,14 +10,15 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 import installation as inst
+import s3_ffb
 
 
-def image_s3():
+def image_s3(version=0):
     app = inst.bin_image.ESP32S3FirmwareImage()
     app.chip_id, app.entrypoint = 9, 0x40378000
     app.max_rev_full = 65535
     app.segments = [
-        inst.bin_image.ImageSegment(0x3c000020, b"\x32\x54\xcd\xab" + bytes(252)),
+        inst.bin_image.ImageSegment(0x3c000020, b"\x32\x54\xcd\xab" + bytes(44) + b"station-s3\0" + bytes(196) + bytes([version])),
         inst.bin_image.ImageSegment(0x40378000, bytes(64)),
     ]
     for i, segment in enumerate(app.segments):
@@ -81,7 +82,8 @@ class Installation(unittest.TestCase):
         self.ancien_s = self.avs.ljust(APP[3], b"\0")
         appliquer(patch.object(inst, "D1_CONNUS", ((len(self.avd), inst._sha(self.avd)),)))
         appliquer(patch.object(inst, "S3_CONNUS", ((len(self.avs), inst._sha(self.avs)),)))
-        self.memoire = {(self.d, 0): self.ancien_d, (self.s, 0x8000): self.table,
+        self.memoire = {(self.s, 0x9000): b"N" * 0x7000,
+                        (self.d, 0): self.ancien_d, (self.s, 0x8000): self.table,
                         (self.s, 0x10000): self.ancien_s}
         self.cmd = appliquer(patch.object(inst, "cmds", autospec=True))
         self.cmd.detect_chip.side_effect = lambda port, baud: nullcontext(
@@ -173,7 +175,7 @@ class Installation(unittest.TestCase):
         for _ in range(2):
             inst.installer("COM6", "COM7", self.pair)
         self.saisie.assert_called_once()
-        self.assertIn("V8", self.saisie.call_args.args[0])
+        self.assertIn("V11", self.saisie.call_args.args[0])
         self.cmd.write_flash.assert_called_once()
         self.assertEqual(self.cmd.write_flash.call_args.args, (self.s, [(0x10000, self.s3)]))
         self.assertEqual(self.memoire[self.d, 0], d1)
@@ -183,13 +185,13 @@ class Installation(unittest.TestCase):
         sauvegarde, = self.base.rglob("Station-S3-0x10000.bin")
         self.assertEqual(sauvegarde.read_bytes(), self.avs)
 
-    def test_v7_vers_v8_station_seule_sport(self):
+    def test_maj_station_seule_sport(self):
         self.verifier_station_seule(1)
 
-    def test_v7_vers_v8_station_seule_race(self):
+    def test_maj_station_seule_race(self):
         self.verifier_station_seule(0)
 
-    def test_station_v8_deja_a_jour(self):
+    def test_station_v11_deja_a_jour(self):
         self.enregistrer(0, 0)
         station = self.s3.ljust(APP[3]-4096, b"\xff") + self.secteur
         self.memoire[self.s, 0x10000] = station
@@ -242,6 +244,87 @@ class Installation(unittest.TestCase):
         self.assertEqual(bloc[:60], b"RC6PAIR1" + self.pair + bytes([1]) + bytes(6))
         self.assertEqual(bloc[60:64], binascii.crc32(bloc[:60]).to_bytes(4, "little"))
         self.assertEqual(bloc[64:], b"\xff"*4032)
+
+    def test_d1_compatible_conserve_apres_maj_s3(self):
+        self.enregistrer(1, 1)
+        self.memoire[self.s, 0x10000] = self.s3.ljust(APP[3]-4096, b"\xff") + inst.secteur_paire(self.pair, 1)
+        with patch.object(inst, "D1_COMPATIBLE", (len(self.avd), inst._sha(self.avd))):
+            inst.installer("COM6", "COM7", self.pair)
+            self.cmd.write_flash.assert_not_called()
+            self.installer()  # Passage explicite de Sport à Race.
+            self.assertEqual(self.cmd.write_flash.call_count, 2)
+            self.assertTrue(self.memoire[self.d, 0].startswith(self.avd))
+            self.assertEqual(self.memoire[self.d, 0][0x48000:0x49000], self.secteur)
+
+    def test_migration_s3_et_retour(self):
+        source = image_s3(version=10)
+        before = source.ljust(APP[3]-4096, b"\xff") + self.secteur
+        self.memoire[self.s, 0x10000] = before
+        self.saisie.side_effect = ["FLASH", "RETOUR"]
+        with patch.object(s3_ffb, "ORIGINALS", {inst._sha(source): (len(source), "V10.1")}):
+            self.assertTrue(s3_ffb.update("COM7", self.pair))
+            self.assertTrue(self.memoire[self.s, 0x10000].startswith(self.s3))
+            self.assertTrue(s3_ffb.update("COM7", self.pair))
+            self.cmd.write_flash.assert_called_once()
+            self.s3 = source  # L'émulateur attend désormais le programme d'origine.
+            self.assertTrue(s3_ffb.update("COM7", self.pair, restore=True))
+        self.assertEqual(self.cmd.write_flash.call_count, 2)
+        self.assertEqual(self.memoire[self.s, 0x10000], before)
+        self.assertEqual(self.memoire[self.d, 0], self.ancien_d)
+        self.assertEqual(self.memoire[self.s, 0x9000], b"N" * 0x7000)
+        for f in self.base.rglob("*.bin"):
+            self.assertNotIn(self.pair, f.read_bytes())
+
+    def test_v11_archive_conservee_et_retour(self):
+        origine, archive = image_s3(version=10), image_s3(version=11)
+        def partition(image):
+            return image.ljust(APP[3]-4096, b"\xff") + self.secteur
+        self.memoire[self.s, 0x10000] = partition(archive)
+        self.memoire[self.d, 0] = self.d1.ljust(0x48000, b"\xff") + self.secteur + b"P" * 4096
+        dossier = s3_ffb.backups() / ("20260101" + s3_ffb.suffix(self.pair))
+        dossier.mkdir(parents=True)
+        inst._sauver(dossier, s3_ffb.BACKUP_NAME, origine)
+        inst._sauver(dossier, s3_ffb.TABLE_NAME, self.table)
+        inst._sauver(dossier, s3_ffb.ORIGIN_NAME, inst._sha(origine).encode())
+        ref = (len(archive), inst._sha(archive))
+        with (patch.object(s3_ffb, "ORIGINALS", {inst._sha(origine): (len(origine), "V10")}),
+              patch.object(inst, "S3_V11_KIT", ref), patch.object(inst, "S3_CONNUS", (ref,))):
+            self.installer()
+            self.assertTrue(s3_ffb.update("COM7", self.pair))
+            self.cmd.write_flash.assert_not_called()
+            self.saisie.assert_not_called()
+            self.saisie.return_value = "RETOUR"
+            self.s3 = origine
+            self.assertTrue(s3_ffb.update("COM7", self.pair, restore=True))
+            self.cmd.write_flash.assert_called_once()
+            self.assertEqual(self.memoire[self.s, 0x10000], partition(origine))
+            self.assertEqual(s3_ffb.original(self.pair, self.table), origine)
+            derniere = max(s3_ffb.backups().iterdir())
+            self.assertEqual(s3_ffb.checked_file(derniere, s3_ffb.BACKUP_NAME), archive)
+
+    def test_migration_s3_garde_zone(self):
+        avant = self.ancien_s[:-4096] + self.secteur
+        pos = len(avant) - inst.SECTEUR
+        for chip, base, addr, image, bloc in (
+            (self.d, inst.FACTORY, pos, self.s3, self.secteur),
+            (self.s, inst.TABLE, pos, self.s3, self.secteur),
+            (self.s, inst.FACTORY, pos - 4096, self.s3, self.secteur),
+            (self.s, inst.FACTORY, pos, self.s3, inst.secteur_paire(self.pair, 1)),
+            (self.s, inst.FACTORY, pos, bytes(pos + 1), self.secteur),
+        ):
+            with self.assertRaises(RuntimeError):
+                inst._installer_s3(chip, base, avant, addr, image, bloc)
+        self.cmd.write_flash.assert_not_called()
+
+    def test_nvs_alteree_bloque_suite(self):
+        def corrompre(esp, segments, **options):
+            self.ecrire(esp, segments, **options)
+            self.memoire[self.s, 0x9000] = b"!" * 0x7000
+        self.cmd.write_flash.side_effect = corrompre
+        with self.assertRaisesRegex(RuntimeError, "incomplète"):
+            self.installer()
+        self.assertEqual(self.memoire[self.d, 0], self.ancien_d)
+        self.cmd.reset_chip.assert_not_called()
 
     def test_bascule_profil(self):
         self.installer()
@@ -335,7 +418,7 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.memoire[self.d,0][0x49000:], b"P" * 4096)
         self.assertEqual(self.memoire[self.s,0x10000][-4096:], self.secteur)
         for nom, bloc in (("D1", self.bloc_d), ("S3", self.bloc_s)):
-            copie, = self.base.rglob("Avant-V8-" + nom + ".bin")
+            copie, = self.base.rglob("Avant-V11-" + nom + ".bin")
             self.assertEqual(copie.read_bytes(), bloc)
         for copie in self.base.rglob("*.bin"):
             self.assertNotIn(self.pair, copie.read_bytes())
@@ -344,7 +427,7 @@ class Installation(unittest.TestCase):
         self.banc_v52(bloc_s=b"\xff"*4096)
         self.installer()
         self.assertEqual(self.cmd.write_flash.call_count, 4)
-        self.assertFalse(list(self.base.rglob("Avant-V8-S3.bin")))
+        self.assertFalse(list(self.base.rglob("Avant-V11-S3.bin")))
 
     def test_v52_sans_sauvegarde(self):
         self.banc_v52()

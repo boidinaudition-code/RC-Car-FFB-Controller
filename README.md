@@ -1,206 +1,155 @@
 # Rustler 4×4 au volant du Logitech G29
 
-[![Tests et compilation](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/workflows/ci.yml)
-![Version du kit](https://img.shields.io/badge/kit-V8-007963)
-![Mode autonome](https://img.shields.io/badge/conduite-sans_PC-145675)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-465F71)](LICENSE)
+[![Rustler V11 · Commandes du G29 vers la voiture, mesures de l’IMU vers le volant](docs/rustler.svg)](docs/technique.md)
 
-Pilote un **Traxxas Rustler 4×4** avec le volant, les pédales et les palettes d’un **Logitech G29**. La station ESP32-S3 lit le volant en USB et communique avec le D1 mini Pro de la voiture en ESP-NOW. Le mouvement du châssis module le retour de force. Tu peux régler les effets sur le CYD avec les boutons du G29, sans ordinateur et sans reflasher.
+**Pilote le Rustler sans PC.** Tourne le G29, dose les pédales et choisis le sens de marche aux palettes. La voiture renvoie ses mouvements à la station, qui traduit le roulis, le lacet et les bosses en efforts dans le volant. Le petit écran CYD te guide du centrage jusqu’au départ.
 
-**[Télécharger le kit complet](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip)** · [Brochage A4](docs/brochage.pdf) · [B2 Mini et socle M2](hardware/vehicle/b2_mini/README.md) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Réglages FFB](#retour-de-force-et-profils-cyd) · [Diagnostic](#diagnostic-rapide) · [Essais](docs/validation.md)
+[**Télécharger la V11**](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Brochage A4](docs/brochage.pdf) · [B2 Mini](#b2-mini-et-vidéo-fpv) · [Diagnostic](#diagnostic-rapide)
 
-> **État du prototype**
->
-> La direction au G29 et la marche avant à faible régime ont fonctionné sur la voiture. La combinaison des palettes, du freinage, de l’IMU et du réglage en direct a été testée en simulation. Les essais physiques de l’ensemble restent à terminer. Commence moteur débranché.
-
-| Conduite | Réglage des effets | Télémétrie |
+| En conduite | Retour du châssis | Réglage du profil |
 |:---:|:---:|:---:|
-| ![Page Conduite du CYD](docs/visuels/conduite.png) | ![Page FFB avancé du CYD](docs/visuels/ffb.png) | ![Page Télémétrie du CYD](docs/visuels/telemetrie.png) |
+| [![Marche avant, profil P3, gain de 30 %](docs/cyd/01-avant.png)](docs/ecran.md#lire-les-jauges-et-changer-de-sens) | [![Diagnostic du roulis, du lacet et des deux sorties PWM](docs/cyd/22-diagnostic.png)](docs/ecran.md#diagnostic) | [![Réglages FFB avec la ligne Latéral et roulis sélectionnée](docs/cyd/18-reglages.png)](docs/ecran.md#régler-et-mémoriser-les-profils) |
 
-*Aperçus produits par le logiciel du CYD avec des données simulées. Les réglages affichés illustrent plusieurs profils.*
+*Captures du moteur de rendu de la V11 avec des données simulées. [Parcourir les 47 vues](docs/galerie.md) · [Lire le guide du CYD](docs/ecran.md)*
 
-## Du volant à la voiture
+## Installation
 
-```mermaid
-flowchart LR
-  G["G29 · pédales et palettes"] -->|USB| S["Station ESP32-S3"]
-  S -->|Ressort USB| G
-  S <-->|UART| C["Écran CYD"]
-  S -->|Commandes ESP-NOW| D["D1 mini Pro"]
-  D -->|Télémétrie| S
-  I["IMU LSM6DSOX"] -->|I²C| D
-  D -->|D6| V["Servo de direction"]
-  D -->|D7| E["XL-5 et moteur"]
-  B["STOP normalement fermé"] -->|D5| D
-```
+**Déjà en V11 depuis le ZIP ?** Garde tes programmes. La version GitHub retire les chemins de compilation des images ESP32. Elle reconnaît celles du ZIP sans imposer de nouveau flash.
 
-| Côté | Matériel | Rôle |
-|---|---|---|
-| Volant | Logitech G29 avec alimentation 24 V et pédalier | Direction, accélérateur, frein, palettes et commandes du menu. L’embrayage reste libre. |
-| Station | ESP32-S3-DevKitC-1 N16R8, flash 16 Mo, PSRAM 8 Mo | Hôte USB, radio chiffrée, calcul du rappel et sauvegarde des réglages. |
-| Écran | ESP32-2432S028, ESP32 classique, dalle ST7789 320 × 240 | Affichage et réglages depuis le volant. La conduite reste possible sans écran. |
-| Voiture | D1 mini Pro ESP8266, flash 16 Mo | Commande du servo et du variateur à 50 Hz, arrêt local et télémétrie. |
-| Capteur | Adafruit LSM6DSOX 4438, adresse `0x6A` | Accélérations et rotations à 208 Hz. Le capteur agit sur le retour de force, jamais sur la direction. |
-| Traction | Traxxas XL-5 3018R, servo d’origine, LiPo 2S 7,4 V | Le BEC du XL-5 alimente le servo. Un convertisseur MP1584EN séparé alimente le D1. |
+| Ton matériel actuel | Procédure |
+|---|---|
+| Station V10 ou V10.1 et écran 1.7.0-cyd180 | [Mettre à jour le CYD puis la station](docs/appairage.md#mettre-à-jour-lécran-puis-la-station). **Le D1 reste tel quel.** |
+| Kit V8 du dépôt | [Mettre à jour la paire avec G29.cmd](docs/appairage.md#utiliser-g29cmd), puis [installer l’écran depuis la V8](docs/ecran.md#écran-neuf-ou-issu-de-la-v8). |
+| Banc V5.2 | [Réutiliser la paire et les sauvegardes](docs/appairage.md#passage-du-banc-v52-au-kit-autonome). |
+| Nouvelles cartes | [Câbler le montage](#branchement), puis [préparer le D1 et la S3](docs/appairage.md#première-installation-sur-deux-cartes-vierges) et [installer le CYD](docs/ecran.md#écran-neuf-ou-issu-de-la-v8). |
 
-## B2 Mini et vidéo FPV
+### Mise à jour depuis la V10 ou la V10.1
 
-[**Guide de montage et visserie**](hardware/vehicle/b2_mini/README.md) · [Kit STEP et STL](hardware/vehicle/b2_mini/Rustler-B2-Mini-STEP-STL.zip) · [Notice illustrée en cinq planches](hardware/vehicle/b2_mini/Rustler-B2-Mini.pdf) · [Socle 07](hardware/vehicle/b2_mini/STL/07_Socle_M2.stl)
+Sur le PC Windows du dernier flash, extrais le ZIP en entier et ferme les moniteurs série. Garde **`rc_pairing_local.hpp`** et les sauvegardes sur ce PC. Débranche les batteries, les fils du moteur, le 5 V externe du D1 ainsi que le 24 V et l’USB du G29. Déconnecte le faisceau S3–CYD hors tension.
 
-[![B2 Mini, position du GM3 entre les longerons et comparaison des hauteurs](hardware/vehicle/b2_mini/Rustler-B2-Mini.png)](hardware/vehicle/b2_mini/README.md)
+1. **Écran seul en USB** → lance [Installer-CYD.cmd](Installer-CYD.cmd). Choisis son port et valide par `FLASH` à la demande. Attends la relecture de `1.8.0-cyd180`. Débranche l’écran.
+2. **Station seule sur USB-UART** → lance [Installer-V11.cmd](Installer-V11.cmd). Confirme la carte et le fichier d’appairage, puis `FLASH`. Attends la vérification de la S3.
+3. **Hors tension** → reconnecte le faisceau du CYD. Les deux programmes utilisent le même protocole d’affichage. Laisse le moteur débranché pour l’essai.
 
-La **B2 Mini** recule l’axe vidéo de **20 mm**. Son pont amovible place le GM3 V2-20 entre les bras du renfort 6719. Le Moonlight, son ventilateur centré de 25 × 25 × 9 mm et les trois antennes se logent sous la coque dans le modèle. Le socle 07 reste en place sur les deux fixations transversales espacées de 44 mm, BEC 5 V à l’avant et IMU à l’arrière. Prévois dix inserts M2 de Ø extérieur 3,5 × 4 mm, dont six à poser si le socle est déjà équipé.
+Si le transfert s’interrompt, relance le même outil depuis le même dossier. [Reprise et retour à la sauvegarde](docs/appairage.md#mettre-à-jour-lécran-puis-la-station)
 
-**Commence par les [trois outils de contrôle](hardware/vehicle/b2_mini/README.md#mesures-avant-impression).** Le jeu latéral estimé est de 0,5 mm par côté. Essaie d’abord Z41 avec deux cales de 5 mm, ou plus haut si les mesures l’imposent. À Z36 sans cale, les coins avant de la nacelle risquent de toucher le renfort. Valide les dégagements sur la voiture avant de réduire les cales ou de découper le pare-brise. Conserve le renfort intact.
+## Premier départ
 
-Les [plans de la station](hardware/README.md) et la [notice de l’ancienne tour B](hardware/vehicle/tour_b/README.md) restent disponibles.
+> [!IMPORTANT]
+> Fixe le G29 et garde la jante dégagée. Le volant peut se recentrer seul, même voiture désarmée. Le STOP sur D5 coupe les signaux de la voiture. Le 24 V du G29 reste indépendant. Pour le premier essai, garde les deux fils du moteur débranchés.
+
+| 1 · Prêt au départ | 2 · Préparer les effets | 3 · Armer |
+|:---:|:---:|:---:|
+| ![Choix du pilote à l’arrêt](docs/cyd/29-pret.png) | ![Barre de progression de R3](docs/cyd/30-r3.png) | ![Appui sur le bouton menu à 100 %](docs/cyd/34-menu-ok.png) |
+
+1. Relâche le STOP, vérifie le contact fermé entre D5 et GND et laisse le Rustler immobile, à plat. Branche le G29 sur le port USB natif de la S3. Attends la fin du balayage, du centrage et du calage de l’IMU.
+2. Volant centré, pédales libres, maintiens **R3** et relâche à **100 %**. Attends **Prêt à armer**. Pour conduire sans effets, saute cette étape.
+3. Maintiens **☰** pendant une seconde et relâche à **100 %**. Vérifie **ARMÉ** et, si demandé, **FFB ON**. Chaque armement repart en marche avant.
+4. Tourne légèrement la jante, puis incline doucement le châssis vers la droite. Avec l’effet de roulis actif, la composante de retour doit pousser vers la gauche. Essaie **Carré**, puis **PS**. Coupe les alimentations avant de reconnecter le moteur.
+
+**État des essais** — La direction, l’accélération à faible régime et le retour au neutre ont été observés sur ce Rustler. La nouvelle interface, ses confirmations et les parcours d’installation ont été testés sur ordinateur. [Ce qui reste à vérifier sur la voiture](docs/validation.md#essais-à-terminer-sur-les-cartes)
+
+## Commandes du G29
+
+| Commande | Effet |
+|---|---|
+| **PS** | Désarme la voiture et interrompt le rappel de veille. |
+| **Carré** | Coupe les effets de conduite. La voiture reste armée. |
+| **R3**, puis **☰** | Prépare le retour de force, puis arme. Maintiens chaque bouton séparément et relâche à 100 %. |
+| **Palette gauche** · **palette droite** | Sélectionnent respectivement la marche AR et la marche AV en Sport. |
+| **L3** | Passe de P1 à P2, P3 puis P1, même armé si les deux pédales sont libres. |
+| **+** et **−** | Ajustent le gain du profil actif par pas de 5 points depuis Conduite. |
+| **← →** puis **↑ ↓** | Ouvrent les réglages une fois désarmé et sélectionnent une ligne. |
+| **Croix**, molette, **Croix** | Ouvre, ajuste puis valide une valeur. Rond annule. |
+| **Triangle** | Revient à Conduite. Depuis Conduite, maintiens 1 s une fois désarmé pour le diagnostic. |
+
+### Changer de sens
+
+En **Sport**, immobilise la voiture et laisse les pédales libres au moins **0,5 s**. Tire une seule palette. La station attend l’acquittement du D1 au neutre avant d’afficher le sens pendant **1,2 s**. Le nouvel état reste ensuite visible en haut de l’écran. En cas de refus, corrige la cause et redonne un coup de palette.
+
+| Palette gauche | Palette droite | Exemple de refus |
+|:---:|:---:|:---:|
+| ![Marche arrière](docs/cyd/06-confirmation-ar.png) | ![Marche avant](docs/cyd/07-confirmation-av.png) | ![Changement refusé, pédales enfoncées](docs/cyd/09-refus-pedales.png) |
+
+L’encart confirme **le choix reçu par le D1**. Le Rustler ne mesure pas la rotation des roues. Le profil logiciel doit correspondre au profil physique du XL-5. **Sport n° 1** permet la marche arrière et limite les freinages successifs. **Race n° 2** garde la marche avant et le freinage répété. [Comprendre le freinage et le mode du variateur](docs/technique.md#sélection-de-sens-et-freinage)
+
+### Direction et pédales
+
+La plage utile du G29 est de **270°**. Les butées virtuelles se font sentir à partir de ±127° et atteignent leur maximum à ±135° lorsque le FFB est actif. Les fins de course D6 mesurées sur ce châssis sont de **1 100 µs à gauche, 1 500 µs au centre et 1 900 µs à droite**.
+
+| Demande sur D7 | Repos | 50 % | 100 % |
+|---|---:|---:|---:|
+| Accélérateur en AV | 1 500 µs | 1 750 µs | 2 000 µs |
+| Frein en AV, si autorisé | 1 500 µs | 1 250 µs | 1 000 µs |
+| Accélérateur en AR, Sport | 1 500 µs | 1 400 µs | 1 300 µs |
+
+Le frein est prioritaire. En marche arrière, il commande le neutre. Ces durées sont des consignes électriques. Sur les roues levées, la rotation avant a commencé vers 1 600 µs.
+
+## Retour de force et profils CYD
+
+Les trois profils ont les mêmes six réglages. Le **gain global** agit sur le mélange du **recentrage**, de l’**amortissement**, du **latéral avec roulis**, du **lacet** et des **bosses**. Tu peux modifier le roulis sans augmenter le recentrage.
+
+- **P1 et P3** démarrent à 5 % sur chaque ligne. Règle-les indépendamment.
+- **P2** démarre avec un gain de 5 %, le recentrage à 100 % et les autres effets à zéro. Utilise-le pour isoler le rappel.
+- Un changement par **L3** en conduite se fait progressivement en **0,5 s**. Les valeurs existantes sont conservées. Les réglages effectués en roulant sont enregistrés après désarmement, effets arrêtés.
+
+La jauge **Cons. FFB** indique ce que la station demande au G29. Elle ne mesure pas le couple dans tes mains. [Régler les six paramètres](docs/ecran.md#régler-et-mémoriser-les-profils) · [Voir le calcul des effets](docs/technique.md#force-envoyée-au-volant)
 
 ## Branchement
 
-Le schéma ci-dessous couvre la **commande sur LiPo 2S**. La **LiPo 3S vidéo** alimente séparément le VTX et la nacelle en parallèle. Vérifie la tension propre au ventilateur et raccorde les deux antennes au VTX avant la mise sous tension. Débranche les deux batteries avant le câblage, le flash ou le démontage.
-
-[![Schéma de commande sur LiPo 2S avec le convertisseur 5 V, l’IMU, le STOP, le servo et le XL-5](docs/brochage.png)](docs/brochage.pdf)
+[![Commande du Rustler sur LiPo 2S, convertisseur 5 V, IMU, STOP, servo et XL-5](docs/brochage.png)](docs/brochage.pdf)
 
 [Ouvrir en pleine résolution](docs/brochage.png) · [Imprimer en A4 paysage](docs/brochage.pdf)
 
 ### Voiture
 
-Câble hors tension. La LiPo 2S alimente en parallèle le XL-5 et le convertisseur externe. Place le fusible de la branche électronique près du Y, avant son interrupteur. Le calibre de 1 A prévu pour cette branche reste à confirmer selon le câblage et la charge.
+Le **D1 mini Pro ESP8266 de 16 Mo** commande le servo et le XL-5 3018R. La LiPo 2S alimente en parallèle le variateur et le convertisseur externe. Règle le MP1584EN à **5,00 V au multimètre** avant de brancher le D1. Le **6 V du BEC d’origine** alimente uniquement le servo. Les masses sont communes et les deux positifs restent séparés.
 
-| D1 mini Pro | GPIO | Connexion |
-|---|---:|---|
-| 5V | — | OUT+ du MP1584EN réglé à **5,00 V** au multimètre avant raccordement |
-| G | — | OUT−, masse IMU, COM du STOP et noir du XL-5 |
-| 3V3 | — | VIN du LSM6DSOX |
-| D1 | 5 | SCL de l’IMU |
-| D2 | 4 | SDA de l’IMU |
-| D5 | 14 | Contact normalement fermé du STOP, autre borne à G |
-| D6 | 12 | Signal du servo, avec une résistance de 325 Ω en série |
-| D7 | 13 | Petit fil blanc du XL-5, avec une seconde résistance de 325 Ω en série |
-
-**Le fil rouge 6 V du XL-5 va uniquement au servo.** Relie le noir du servo directement au noir du variateur et établis la masse commune avec le D1. Ne réunis jamais les positifs 5 V et 6 V. Laisse le récepteur d’origine déconnecté et retire tout pont de test entre D6 et D7.
-
-Fixe l’IMU rigidement, **X vers l’avant, Y vers la gauche, Z vers le haut**. Garde les fils I²C courts. À chaque démarrage, laisse le châssis à plat et immobile pendant au moins trois secondes. Le D1 refait le zéro automatiquement.
+| D1 mini Pro | Connexion |
+|---|---|
+| **5V · G** | Sortie du convertisseur 5 V et retour de masse. Débranche le +5 V externe avant de passer sur USB. |
+| **3V3 · G** | VIN et GND du module Adafruit LSM6DSOX, adresse `0x6A`. |
+| **D1 · D2** | SCL sur GPIO5 et SDA sur GPIO4. Place X vers l’avant, Y vers la gauche et Z vers le haut. |
+| **D5** · GPIO14 | Contact normalement fermé du STOP vers GND. |
+| **D6** · GPIO12 | Signal du servo à travers 325 Ω en série. |
+| **D7** · GPIO13 | Signal du XL-5 à travers une seconde résistance de 325 Ω en série. |
 
 ### Station
 
-Branche le G29 sur le **port USB natif OTG** de la S3 et alimente la station en 5 V par USB-UART. Le CYD reçoit sa propre alimentation USB. Relie TX GPIO17 de la S3 à RX GPIO22 du CYD, RX GPIO18 à TX GPIO27 et les deux GND. L’UART fonctionne à 115 200 bauds en logique 3,3 V. [Branchement, menus et diagnostic du CYD](docs/ecran.md)
+La **S3 DevKitC-1 N16R8** reçoit le G29 sur l’USB natif et son alimentation par USB-UART. Le **CYD ESP32-2432S028** utilise sa propre alimentation USB. Le rendu cible la dalle **ST7789 de 320 × 240 pixels**, en paysage retourné de 180°.
 
-## Installation
-
-Le dépôt distribue **un seul kit autonome**. Le ZIP de `main` contient directement le lanceur Windows, les images contrôlées et leurs sources. La station affiche `RC8 S3` et le D1 conserve son identifiant `RC7 D1`. Cette combinaison est celle du kit V8.
-
-### J’ai déjà une paire fonctionnelle
-
-1. Extrais le ZIP. Prévois Python 3.10 ou plus récent avec Tcl/Tk. Le premier lancement peut nécessiter Internet.
-2. Débranche la LiPo 2S, la 3S vidéo si elle est installée, les fils du moteur, le fil **OUT+ du BEC externe vers le D1**, puis le 24 V et l’USB du G29. Ferme les moniteurs série.
-3. Branche le D1 en USB et la S3 par USB-UART. Lance [G29.cmd](G29.cmd). S’il le demande, sélectionne **ton fichier privé existant** `rc_pairing_local.hpp`. Conserve-le hors du dépôt.
-4. Si tu viens du [banc V5.2](docs/appairage.md#passage-du-banc-v52-au-kit-autonome), choisis le profil réel du XL-5, 1 pour Sport ou 2 pour Race. Sur une paire autonome, Entrée conserve les ports et le profil XL-5. Si les ports sont mémorisés, `P` relance leur détection et `M` change le choix Sport/Race. Vérifie le résumé et tape `FLASH` lorsque le programme le demande.
-5. Attends la relecture des cartes. Le lanceur ne réécrit que les zones nécessaires. Un D1 déjà identique conserve son programme. Le CYD compatible reste en place. Pour le demi-tour à 180° et les deux titres corrigés, utiliser la [procédure propre au CYD](docs/ecran.md#compiler-et-tester).
-
-### J’ai deux cartes neuves
-
-Suis le [guide de première installation et d’appairage](docs/appairage.md#première-installation-sur-deux-cartes-vierges). Il faut d’abord installer le chargeur et la table de partitions de la station ainsi que les deux applications. Le lanceur refuse une image inconnue. **Ne régénère pas les clés d’une paire existante.**
-
-## Premier démarrage sans PC
-
-1. **Essai sans traction.** Laisse les deux batteries et le moteur débranchés. La 3S vidéo reste déconnectée pendant tous les essais de commande ci-dessous. **Avant chaque mise sous tension du D1**, libère le STOP pour fermer le contact D5–G. Si le contact est ouvert au démarrage, le D1 se verrouille. Avec le fil OUT+ externe déconnecté, alimente le D1 par USB. Fixe le G29, garde la coupure du 24 V accessible et laisse la jante libre pendant sa calibration.
-2. **Liaison.** Laisse la voiture immobile trois secondes et attends la liaison. La LED du D1 donne un éclat bref par seconde au repos. Vérifie `IMU OK` sur le CYD si tu souhaites le retour de force.
-3. **Armement.** Sur Conduite, centre le volant et relâche les pédales. Pour demander le retour de force, maintiens **R3** seul une seconde, relâche et attends `FFB PRET`. Attends une seconde, maintiens **OPTIONS** une seconde puis relâche. Sans R3, OPTIONS arme la conduite seule.
-4. **Contrôle.** Si le FFB est actif, braque doucement dans les deux sens. Le rappel doit être dirigé vers le centre. Carré doit le couper. À cette étape, le servo reste hors tension. Désarme avec SHARE ou PS. Si la jante entraîne la main ou si l’effet persiste, coupe le 24 V.
-5. **Passage à la LiPo 2S.** Hors tension, retire l’USB du D1 et reconnecte le 5 V externe. Garde les fils du moteur déconnectés et isolés. Place le châssis sur un support. Branche la 2S, mets le D1 sous tension et attends le neutre de 1 500 µs avant d’allumer le XL-5 par appui bref. Vérifie le vert fixe au neutre. Moteur toujours débranché, arme de nouveau avec OPTIONS, teste la direction puis désarme.
-6. **Essai moteur.** Coupe les alimentations et débranche la 2S avant de reconnecter le moteur. Vérifie que le STOP est fermé. Remets sous tension dans le même ordre, quatre roues libres. Arme, accélère doucement jusqu’au premier mouvement, relâche puis désarme. Évite les pleins gaz à vide.
-
-> Le D1 peut rester alimenté quand le XL-5 est éteint. Après usage, désarme et **débranche la 2S et la 3S vidéo**. Le STOP sur D5 coupe les signaux PWM. Il ne coupe aucune des batteries ni le 24 V du G29.
-
-## Commandes du G29
-
-| Commande | Fonction |
+| S3 | CYD |
 |---|---|
-| OPTIONS maintenu 1 s puis relâché | Armer depuis Conduite, au neutre. Chaque armement repart en marche avant. |
-| R3 maintenu 1 s puis relâché avant OPTIONS | Demander le FFB pour la session. |
-| Carré | Couper le retour de force en gardant la direction disponible. |
-| SHARE ou PS | Désarmer. Un nouvel armement volontaire est nécessaire. |
-| Palette gauche / droite | Sélectionner la marche arrière / avant en Sport, véhicule arrêté et pédales relâchées. |
-| Accélérateur | Doser la demande dans le sens sélectionné. |
-| Frein | Prioritaire sur l’accélérateur. En marche arrière, demande le neutre. |
-| Gauche / droite, haut / bas | Changer de page, puis de ligne. |
-| Croix ou clic de molette | Ouvrir un réglage et le valider. |
-| Molette, + ou − | Modifier la valeur par crans de 5 points. |
-| Rond / Triangle | Annuler la saisie / revenir à Conduite. |
+| TX · GPIO17 | RX · GPIO22 |
+| RX · GPIO18 | TX · GPIO27 |
+| GND | GND |
 
-**La LED du D1** émet un éclat bref chaque seconde au repos connecté. Elle reste fixe en marche avant et clignote rapidement en marche arrière. Cette LED indique le sens demandé. Le variateur ne renvoie pas le sens réel des roues.
+[Contrôler la liaison série](docs/ecran.md#branchement-sur-la-station) · [Boîtier, façade et support du volant](hardware/README.md#station-au-volant)
 
-## Direction, pédales et XL-5
+## B2 Mini et vidéo FPV
 
-Les butées relevées sur ce châssis sont **1 100 µs à gauche, 1 500 µs au centre et 1 900 µs à droite**. Le G29 atteint les extrémités de cette plage vers ±90°. La course de la pédale détermine une largeur d’impulsion, pas une vitesse mesurée.
+[![B2 Mini avec la nacelle GM3 entre les longerons et le Moonlight au-dessus du D1](hardware/vehicle/b2_mini/Rustler-B2-Mini.png)](hardware/vehicle/b2_mini/README.md)
 
-| Consigne après normalisation | Repos | 20 % | 50 % | 100 % |
-|---|---:|---:|---:|---:|
-| Accélération AV | 1 500 µs | 1 600 µs | 1 750 µs | 2 000 µs |
-| Frein AV autorisé | 1 500 µs | 1 400 µs | 1 250 µs | 1 000 µs |
-| Accélération AR en Sport | 1 500 µs | 1 460 µs | 1 400 µs | 1 300 µs |
+La **B2 Mini** recule l’axe vidéo de **20 mm**. Le socle 07 porte le convertisseur à l’avant et l’IMU à l’arrière. Le pont amovible place la nacelle GM3 entre les bras du renfort 6719. La LiPo 3S vidéo reste indépendante de la 2S de propulsion.
 
-À vide, la LED du XL-5 s’est éteinte vers 1 550 µs et les roues ont commencé à tourner en avant vers 1 600 µs. Le retour au repos les a arrêtées. Ces observations sont propres au véhicule testé.
+Commence par [mesurer le passage entre les longerons](hardware/vehicle/b2_mini/README.md#mesures-avant-impression). Essaie la hauteur Z41 avec deux cales de 5 mm avant de descendre. Les coins de la nacelle peuvent toucher le renfort en Z36. Vérifie les dégagements sur le châssis avant toute découpe.
 
-### Choisir le mode de propulsion
-
-Le mode physique du XL-5 et le choix du lanceur doivent correspondre. **La LED verte fixe au neutre confirme la protection LiPo, pas le profil sélectionné.** Le D1 ne peut ni lire ni changer le profil du variateur.
-
-| Profil XL-5 | Fonctionnement du kit |
-|---|---|
-| **1 · Sport** | AV, frein et AR. Pour changer de sens, attends l’arrêt réel des roues, relâche les pédales une seconde puis tire une seule palette. La course inverse est limitée à 40 %. Le premier appui peut encore freiner. |
-| **2 · Race** | AV et frein proportionnel répétable. Les palettes sont ignorées et la marche arrière est désactivée sur le variateur. |
-
-Pour choisir le profil **moteur débranché**, alimente le D1 et attends le neutre. Depuis le XL-5 éteint, maintiens EZ-Set pendant le vert, le rouge et l’extinction. Relâche au premier éclat rouge pour Sport ou au groupe de deux éclats pour Race. Un relâchement dès le rouge fixe lance la calibration. Avec la LiPo 2S, vérifie le retour au vert fixe avant l’essai. [Notice Traxxas XL-5 3018R](https://wetronic.nl/files/traxxas-xl-5-esc-manual-trx3018.pdf#page=3)
-
-En Sport, deux freinages successifs peuvent faire reculer le XL-5. Le D1 autorise une seule séquence continue de freinage après trois impulsions AV d’au moins 1 600 µs, dans une fenêtre de cinq secondes. Sous 20 % de frein ou au relâchement, il revient au neutre. Un nouvel appui exige une nouvelle séquence AV suffisante. Ce mécanisme ne détecte pas un redémarrage du variateur. [Détails du freinage et des transitions](docs/technique.md#sélection-de-sens-et-freinage)
-
-## Retour de force et profils CYD
-
-Le G29 génère un ressort de rappel centré. La station combine l’angle, le mouvement du volant, l’accélération latérale, le lacet et les variations verticales de l’IMU. Les bosses modulent le rappel pendant le mouvement. Une secousse verticale seule à l’arrêt ne déclenche pas l’effet.
-
-| Réglage de départ | P1 · Premier essai | P2 · Ressort seul | P3 · Libre |
-|---|---:|---:|---:|
-| Gain global | 5 % | 5 % | 5 % |
-| Recentrage | 5 % | 100 % | 5 % |
-| Amortissement | 5 % | 0 % | 5 % |
-| Effort latéral | 5 % | 0 % | 5 % |
-| Lacet | 5 % | 0 % | 5 % |
-| Bosses | 5 % | 0 % | 5 % |
-
-- **Rapides** se trouve une page à droite de Conduite. Le gain varie de 0 à 100 %. Une fois armé, chaque validation le déplace d’un seul cran de 5 points. À zéro, le FFB se coupe et exige une nouvelle session pour repartir.
-- **FFB avancé** se trouve deux pages à droite, voiture désarmée. Règle un seul effet à la fois. Le gain multiplie les effets. Avec 5 % de gain et 5 % de recentrage, la contribution théorique du recentrage atteint 0,25 % hors centre après la montée en charge, avant arrondi. Au centre, la consigne est nulle.
-- **Pour comparer au ressort testé à 59 %**, sélectionne P2 et monte progressivement à 55 puis 60 %. Les deux paliers ont une pente différente. L’IMU reste nécessaire, même sur P2.
-- **Pour sauvegarder**, désarme, relâche SHARE ou PS et attends le retour de la liaison. Sur Rapides, vérifie que `Non sauvegarde` a disparu avant de couper la station. Le profil actif et les réglages sont conservés. L’armement et la demande de FFB restent manuels.
-
-[Les quatre écrans du CYD](docs/ecran.md) · [Calcul du ressort et télémétrie](docs/technique.md#force-envoyée-au-volant)
+[Guide et visserie](hardware/vehicle/b2_mini/README.md) · [Notice illustrée](hardware/vehicle/b2_mini/Rustler-B2-Mini.pdf) · [Kit STEP et STL](hardware/vehicle/b2_mini/Rustler-B2-Mini-STEP-STL.zip) · [Toutes les pièces](hardware/README.md)
 
 ## Diagnostic rapide
 
-| Symptôme | Premier point à vérifier |
+| Ce que tu vois | Premier contrôle |
 |---|---|
-| XL-5 vert clignotant malgré les 6 V du BEC | Vérifie la masse et la continuité du petit fil blanc sur D7, puis la présence du neutre avant l’allumage. Un faux contact a déjà causé ce symptôme sur le Rustler. |
-| LED rouge fixe au neutre avec une LiPo | Ne roule pas. Vérifie la détection basse tension avec la notice du XL-5. |
-| Direction disponible mais aucun rappel | Vérifie le 24 V, `IMU OK`, le gain, puis la séquence R3 et OPTIONS. Le centre reste silencieux et la force cesse d’augmenter après 250 ms sans mouvement du volant. |
-| Image CYD visible, menu immobile | Vérifie le retour TX27 vers RX18, les masses et la liaison du D1. |
-| STOP libéré, commandes toujours bloquées | Le D1 conserve l’arrêt en mémoire jusqu’au redémarrage. Vérifie le contact fermé, coupe puis rétablis l’alimentation et réarme au neutre. |
-| Perte de radio | La voiture abandonne la conduite après 120 ms sans commande valide. Le retour de la liaison n’arme pas la voiture. Vérifie son état réel avant de reprendre. |
+| **Station hors ligne** | Vérifie la paire de versions S3 et CYD, la masse commune et les deux fils TX/RX croisés. |
+| **STOP** au démarrage | Vérifie le contact fermé D5–GND. Une fois la cause corrigée, redémarre le D1. |
+| **IMU** en préparation | Laisse le châssis immobile et à plat. Si le calage ne finit pas, vérifie l’alimentation et le sens des fils SDA et SCL. |
+| **FFB ON** mais aucun effet en inclinant la voiture | Vérifie le gain et la ligne Latéral + roulis. Tourne légèrement la jante puis incline la voiture aussitôt. Les effets dynamiques s’estompent après 4,7 s sans mouvement du volant. |
+| **FFB interrompu** | Désarme avec PS, puis maintiens Triangle 1 s pour lire la dernière coupure. Après correction, refais R3 puis ☰. |
 
-Les journaux série à 115 200 bauds indiquent notamment `imu=CAL/OK/OFF` côté voiture et `ffb=OFF/READY/ON`, `gain`, `cmd_pct` et `nvs` côté station. Pour lire le D1 par USB, débranche les batteries et déconnecte le 5 V externe.
+Pour conserver jusqu’à cinq minutes de relevés, branche la S3 en USB-UART sur le PC du flash et lance [FFB-5min.cmd](FFB-5min.cmd). Le préfixe `V10.1` du journal reste normal en V11. [Lire les champs du diagnostic](docs/ecran.md#diagnostic)
 
-## Sources et développement
+## Développement
 
-| Dossier | Contenu |
-|---|---|
-| [station/firmware/station-s3](station/firmware/station-s3/) | Hôte G29, radio, profil actif, réglages, retour de force |
-| [station/firmware/dashboard-cyd](station/firmware/dashboard-cyd/) | Tableau de bord et tests de rendu |
-| [station/components](station/components/) | Transport USB, modèle FFB, codecs et composants communs |
-| [d1](d1/) | D1 mini Pro, lecture IMU, STOP et commandes PWM |
-| [images](images/) | Images vérifiées de la distribution et [empreintes SHA-256](images/SHA256SUMS) |
-| [tests](tests/) | Simulations et contrôle de cohérence |
-| [hardware](hardware/README.md) | CAO, gabarits et pièces imprimables |
+[Sources station et écran](station/) · [Sources voiture](d1/) · [Contrats et cadences](docs/technique.md) · [Tests et latences simulées](docs/validation.md) · [Contribuer](AGENTS.md) · [Licence MIT](LICENSE)
 
-**Pour compiler ou contribuer**, suis le [guide de validation](docs/validation.md). La station et le CYD utilisent ESP-IDF 5.4.2. Le D1 utilise PlatformIO et Arduino ESP8266. Les [instructions de contribution](AGENTS.md) précisent les contrôles à effectuer avant publication.
-
-[Brochage WEMOS](https://www.wemos.cc/en/latest/d1/d1_mini_pro.html) · [Capteur Adafruit](https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu/pinouts) · [Convertisseur MP1584](https://www.monolithicpower.com/en/products/power-management/switching-converters-controllers/step-down-buck/converters/mp1584.html) · [Licence MIT](LICENSE)
+La commande `sh tests/verify.sh` lance les contrôles hors matériel. Les [instructions de compilation](docs/validation.md#compiler-les-trois-cartes) précisent les outils pour chaque carte. Les [vérifications GitHub](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/actions/workflows/ci.yml) n’ouvrent aucun port série et ne flashent rien.

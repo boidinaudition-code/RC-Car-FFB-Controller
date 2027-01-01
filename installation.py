@@ -1,4 +1,4 @@
-"""G29 V8. Vérifie la station S3, le D1 V7 et leur appairage. Écrit les seules zones à mettre à jour."""
+"""G29 V11. Vérifie la station S3, le D1 et leur appairage. Écrit les seules zones à mettre à jour."""
 from contextlib import ExitStack
 from datetime import datetime
 import hashlib
@@ -16,8 +16,8 @@ import controle_image
 
 
 BASE = Path(__file__).resolve().parent
-SHA_D1 = '758cde5a26043241adc76c4db91011d63f51bcbec47a09d6354c3f444470db94'
-SHA_S3 = 'd538e21073358ff9e73c2741ee6f7c8a0096e12444a2e73c05519a29cdb383b8'
+SHA_D1 = '08fde480e209daf7ed19a8c2b07fd6b1e27dceb206fbd0e93b4be8a114af0136'
+SHA_S3 = '05a92c9aad0fb46391d91f38cfb4d21f8c200bd6c00af3416bc7bc190a4d7e1f'
 # La V5.2 mettait à jour le D1 seul. La station gardait le firmware V5.
 D1_V5 = (289936, '4a053fe996e3698b00d67a9232406b9bc2a59ae3c04d7db23319e497252d72a9')
 D1_V51 = (290416, 'ea2c9eed21c4b3aaa5d348c3c19c9cde3d00f3bc8da4343531efda1ce536eb52')
@@ -26,11 +26,19 @@ S3_V5 = (848512, '5119c71655f0a8430fb948ee016e594764f30e302235adf7a2dfbbc65608c7
 # La V4 est reconnue uniquement dans les sauvegardes réalisées par le banc V5.
 D1_V4 = (288256, 'aebbe0020798b8aba8425bb5129aa225ab31dceb64957bb1c6263b2289dcf33d')
 S3_V4 = (848096, '42ebe9b2af429296bafd55972eb922cd2389ee85fa4605eac96e38deb555fe76')
+# Le D1 des kits V10 et V10.1 utilise déjà le même contrat radio.
+D1_COMPATIBLE = (279440, 'f35803984474d5c645dbfee1af6fa2f92c30f8ecd60805002483999ef65ed752')
 D1_CONNUS = (
+    D1_COMPATIBLE,
+    (294784, '758cde5a26043241adc76c4db91011d63f51bcbec47a09d6354c3f444470db94'),  # V7 et V8
     (290032, 'e8c1fc935a17ce72f614c1377a15d487a6e1aa0acd4971eb5599f195ad8ea40b'),  # V6
     D1_V5, D1_V51, D1_V52,
 )
+# La V11 fournie en archive avant publication utilise les mêmes commandes.
+S3_V11_KIT = (877856, '4a0b0da2a5253cff177fbc7d629c9147cc078df8acae7ed80adb8f58012be5da')
 S3_CONNUS = (
+    S3_V11_KIT,
+    (874208, 'd538e21073358ff9e73c2741ee6f7c8a0096e12444a2e73c05519a29cdb383b8'),  # V8
     (863984, 'a499c6c4cb74b08d4fb26b2a763bd03c08b19592f5460727f176ce8999ce6829'),  # V7
     (852176, 'bf9f3aa9ac59987e4f0ba01adbe5b2d67111283da2dfaaac16fa8397fe904b57'),  # V6
     S3_V5,
@@ -55,7 +63,7 @@ def _images():
     controle_image.verify(d1, report=False)
     if controle_image.sector_end(len(d1)) > PAIRE_D1:
         raise RuntimeError("L’application D1 dépasse la zone réservée au programme.")
-    if s3[32:36] != b"\x32\x54\xcd\xab":
+    if s3[32:36] != b"\x32\x54\xcd\xab" or s3[80:112].split(b"\0", 1)[0] != b"station-s3":
         raise RuntimeError("S3.bin doit être l’application ESP-IDF seule.")
     app = bin_image.LoadFirmwareImage("esp32s3", s3)
     if (app.chip_id != 9 or not app.append_digest or app.data_length + 32 != len(s3)
@@ -184,6 +192,8 @@ def _sauver(dossier, nom, data):
         raise RuntimeError("Sauvegarde locale incorrecte. Aucune écriture sur les cartes.")
     with fichier.with_suffix(".sha256").open("x", encoding="ascii") as f:
         f.write(f"{_sha(data)}  {nom}\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def _correspond(image, reference):
@@ -215,7 +225,7 @@ def _zones_v52(d1, s3, position_s3, secteurs):
     """N’accepte un reliquat que sur la combinaison exacte du banc V5.2."""
     if not (_correspond(d1, D1_V52) and _correspond(s3, S3_V5)):
         return set()
-    print("Banc V5.2 reconnu (D1 V5.2, station V5). Passage direct à la V8.")
+    print("Banc V5.2 reconnu (D1 V5.2, station V5). Passage direct à la V11.")
     zones = set()
     for nom, image, pos in (("D1", d1, PAIRE_D1), ("S3", s3, position_s3)):
         bloc = image[pos:pos + SECTEUR]
@@ -284,21 +294,32 @@ def _ecrire(esp, adresse, data):
                      flash_size="keep", erase_all=False)
 
 
+def _ecrire_programme(esp, base, avant, emplacement, image):
+    fin = controle_image.sector_end(len(image))
+    if not image or fin > emplacement or emplacement + SECTEUR > len(avant):
+        raise RuntimeError("Zone réservée à l’appairage. Aucune écriture.")
+    _ecrire(esp, base, image)
+    apres = _lire(esp, base, len(avant))
+    # esptool peut compléter le dernier secteur. Tout le reste est immuable.
+    if not apres.startswith(image) or apres[fin:] != avant[fin:]:
+        raise RuntimeError("Échec du contrôle du programme.")
+    return apres
+
+
+def _installer_s3(esp, base, avant, emplacement, image, secteur):
+    """Parcours V10 ou V10.1 ↔ V11. Aucun accès en écriture au secteur privé."""
+    if esp.CHIP_NAME != "ESP32-S3" or base != FACTORY or emplacement != len(avant) - SECTEUR:
+        raise RuntimeError("Écriture hors de la zone application de la station interdite.")
+    if secteur != avant[emplacement:]:
+        raise RuntimeError("Zone réservée à l’appairage. Aucune écriture.")
+    _ecrire_programme(esp, base, avant, emplacement, image)
+
+
 def _installer(esp, base, avant, emplacement, image, secteur, programme, ecrire_paire):
-    if programme is None and not ecrire_paire:
-        return
-    attendu = bytearray(avant)
     if programme is not None:
-        _ecrire(esp, base, image)
-        fin = controle_image.sector_end(len(image))
-        # L'outil peut compléter le dernier secteur. Vérifier l’image exacte et
-        # tous les octets hors des secteurs explicitement demandés.
-        attendu[:len(image)] = image
-        apres = _lire(esp, base, len(avant))
-        if not apres.startswith(image) or apres[fin:] != avant[fin:]:
-            raise RuntimeError("Échec du contrôle du programme.")
-        attendu[len(image):fin] = apres[len(image):fin]
+        avant = _ecrire_programme(esp, base, avant, emplacement, image)
     if ecrire_paire:
+        attendu = bytearray(avant)
         _ecrire(esp, base + emplacement, secteur)
         attendu[emplacement:emplacement + SECTEUR] = secteur
         if _lire(esp, base, len(avant)) != attendu:
@@ -329,16 +350,20 @@ def installer(port_d, port_s, data, mode=None):
         ancien_s = _lire(s, FACTORY, capacite)
         zones = _zones_v52(ancien_d, ancien_s, paire_s3, secteurs)
         prog_d, mode_d = _controle(ancien_d, PAIRE_D1, d1, D1_CONNUS, secteurs, "D1", zones)
+        if prog_d is not None and _correspond(prog_d, D1_COMPATIBLE):
+            prog_d = None  # Garder le programme lors d’un changement Sport/Race.
         prog_s, mode_s = _controle(ancien_s, paire_s3, s3, S3_CONNUS, secteurs, "S3", zones)
+        if prog_s is not None and _correspond(prog_s, S3_V11_KIT):
+            prog_s = None
         if mode is None:
             mode = _mode_actuel(mode_d, mode_s)
         secteur = secteurs[mode]
         donnees_d, donnees_s = mode_d != mode, mode_s != mode
         changement = any((prog_d, donnees_d, prog_s, donnees_s))
         if not prog_d and not donnees_d:
-            print("D1 V7 et appairage vérifiés. Aucune écriture sur le D1.")
+            print("D1 et appairage vérifiés. Aucune écriture sur le D1.")
         if not prog_s and not donnees_s:
-            print("Station S3 V8 et appairage vérifiés. Aucune écriture sur la station.")
+            print("Station S3 V11 et appairage vérifiés. Aucune écriture sur la station.")
         if prog_d or prog_s:
             dossier = (Path(os.environ["LOCALAPPDATA"]) / "Rustler-G29" / "Sauvegardes"
                        / datetime.now().strftime("%Y%m%d_%H%M%S_%f"))
@@ -351,9 +376,9 @@ def installer(port_d, port_s, data, mode=None):
                 _sauver(dossier, "Station-S3-0x10000.bin", prog_s)
                 _sauver(dossier, "Table-S3-0x08000.bin", table)
             if "D1" in zones:
-                _sauver(dossier, "Avant-V8-D1.bin", ancien_d[PAIRE_D1:PAIRE_D1 + SECTEUR])
+                _sauver(dossier, "Avant-V11-D1.bin", ancien_d[PAIRE_D1:PAIRE_D1 + SECTEUR])
             if "S3" in zones:
-                _sauver(dossier, "Avant-V8-S3.bin", ancien_s[paire_s3:paire_s3 + SECTEUR])
+                _sauver(dossier, "Avant-V11-S3.bin", ancien_s[paire_s3:paire_s3 + SECTEUR])
             print(f"Sauvegardes privées vérifiées dans {dossier}")
         if changement:
             if not prog_d and not prog_s:
@@ -363,12 +388,15 @@ def installer(port_d, port_s, data, mode=None):
                 print("Après confirmation, les anciens secteurs sauvegardés seront réutilisés pour la paire sur "
                       + " et ".join(sorted(zones)) + ".")
             print("L’appairage sera conservé en mémoire flash sur les cartes, en clair.")
-            if input("Batteries débranchées (2S et éventuelle 3S vidéo), tape FLASH puis Entrée pour installer la V8. ").strip().upper() != "FLASH":
+            if input("Batteries débranchées (2S et éventuelle 3S vidéo), tape FLASH puis Entrée pour installer la V11. ").strip().upper() != "FLASH":
                 raise RuntimeError("Installation annulée. Aucune écriture sur les cartes.")
         actuels = ports()
         if (any(actuels.get(p) != presents[p] for p in (port_d, port_s))
                 or bytes(d.read_mac() or ()) != mac_d or bytes(s.read_mac() or ()) != mac_s):
             raise RuntimeError("Carte ou port modifié depuis la détection. Aucune écriture.")
+        debut_params = TABLE + SECTEUR
+        if prog_s or donnees_s:
+            params = _lire(s, debut_params, FACTORY - debut_params)
         try:
             # Traiter les reliquats avant de changer de programme. En cas d’arrêt
             # entre deux étapes, les deux images V5 restent alors identifiables.
@@ -383,6 +411,8 @@ def installer(port_d, port_s, data, mode=None):
             if prog_s or donnees_s:
                 print("Station S3 — écriture et relecture…")
                 _installer(s, FACTORY, ancien_s, paire_s3, s3, secteur, prog_s, donnees_s)
+                if _lire(s, debut_params, FACTORY - debut_params) != params:
+                    raise RuntimeError("Modification inattendue des réglages NVS ou PHY.")
                 if _lire(s, TABLE, SECTEUR) != table:
                     raise RuntimeError("Modification inattendue de la table de partitions S3.")
             if prog_d or donnees_d:

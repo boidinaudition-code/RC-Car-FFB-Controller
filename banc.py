@@ -1,4 +1,4 @@
-"""Installation USB du kit G29 V8 avec contrôle des deux cartes."""
+"""Installation USB du kit G29 V11 avec contrôle des deux cartes."""
 import json
 import os
 from pathlib import Path
@@ -105,7 +105,7 @@ def selection(pref):
 
 def main():
     print("Débranche la 2S et la 3S vidéo si présente, le 5 V externe du D1, les fils du moteur, le 24 V et l’USB du G29. Ferme les anciens panneaux.")
-    print("Branche le D1 et la station S3 (USB-UART) sur le PC.")
+    print("Hors tension, retire le faisceau du CYD. Branche le D1 et la station S3 (USB-UART) sur le PC.")
     pref = charger()
     fichier, data = choisir_paire(pref)
     d, s, modifier = selection(pref)
@@ -116,8 +116,8 @@ def main():
         CONFIG.write_text(json.dumps({"d1": d, "s3": s, "fichier": str(fichier)}), encoding="utf-8")
     except OSError:
         print("Ports non mémorisés. Les cartes ont bien été vérifiées.")
-    print("Station S3 V8 et D1 V7 vérifiés. Les deux cartes restent appairées sans PC.")
-    print("Pour régler le retour de force, utilise le volant et les menus du CYD.")
+    print("Station S3 V11 et D1 vérifiés. Les deux cartes restent appairées sans PC.")
+    print("Vérifie le CYD séparément (1.8.0-cyd180). Fixe le G29 et laisse la jante libre au démarrage.")
     print("Garde le moteur débranché pour le premier essai. Lis README.md avant d’armer.")
 
 

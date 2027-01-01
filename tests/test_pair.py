@@ -58,7 +58,8 @@ class Appairage(unittest.TestCase):
         data = banc.lire_paire(self.path)
         sectors = tuple(installation.secteur_paire(data, mode) for mode in (0, 1))
         d1, s3, _ = installation._images()
-        table = (installation.BASE / "images" / "partition-table.bin").read_bytes()
+        initialisation = (installation.BASE / "images" / "S3-init.bin").read_bytes()
+        table = initialisation[installation.TABLE:]
         capacity = installation._factory(table.ljust(4096, b"\xff"), len(s3))
         self.assertEqual(installation.FACTORY + capacity - 4096, 0x186000)
         for app, offset, known in ((d1, 0x48000, installation.D1_CONNUS),

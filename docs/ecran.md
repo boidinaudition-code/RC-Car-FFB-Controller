@@ -1,98 +1,132 @@
-# Écran CYD et réglages du G29
+# CYD · Du démarrage à la conduite
 
-[Retour au guide du Rustler](../README.md)
+[Accueil](../README.md) · [Installation](../README.md#installation) · [Câblage](#branchement-sur-la-station) · [Tous les écrans](galerie.md)
 
-La station S3 lit les boutons du G29 et conserve les trois profils. Le CYD affiche les données et confirme à la station que le rendu fonctionne. La mise à jour par `G29.cmd` concerne les cartes de conduite. Pour changer le sens de l’affichage, mets à jour [l’application du CYD seul](#compiler-et-tester).
+Le CYD affiche les décisions de la station. Tu commandes tout depuis le G29. La V11 regroupe les informations sur **Conduite**, **Réglages FFB** et **Diagnostic**. Les images de ce guide proviennent du moteur de rendu du firmware, avec des données simulées.
 
-Le [pilote ST7789](../station/components/cyd_panel/src/st7789_panel.cpp) applique un demi-tour de **180°** à toute la dalle en paysage. Le texte d’attente, les menus et les jauges gardent les mêmes coordonnées logiques en 320 × 240. Les commandes du G29 et le sens des jauges restent identiques. Le bandeau réserve désormais 62 pixels au titre pour afficher intégralement `FFB avance` et `Telemetrie` sans empiéter sur le statut FFB.
+## Démarrer
 
-## Branchement sur la station
-
-La cible du dépôt est un **ESP32-2432S028** avec ESP32 classique, flash de 4 Mio et écran **ST7789** en paysage, 320 × 240 pixels. Vérifie le contrôleur de la dalle et les marquages GPIO si la révision diffère. L’interface de commande utilise le volant, sans tactile.
-
-| Station ESP32-S3 | CYD | Signal |
+| 1 · Choisis avec ou sans FFB | 2 · Relâche R3 à 100 % | 3 · Arme avec ☰ |
 |---|---|---|
-| GPIO17, TX | GPIO22, RX | Données à afficher |
-| GPIO18, RX | GPIO27, TX | Identification et retour de rendu |
-| GND | GND | Masse commune |
+| ![Prêt au départ, choix entre R3 et menu](cyd/29-pret.png) | ![Progression du maintien R3](cyd/30-r3.png) | ![Relâcher le bouton menu à 100 %](cyd/34-menu-ok.png) |
 
-Utilise l’UART à 115 200 bauds, 8 bits, sans parité, 1 bit d’arrêt, logique 3,3 V. Alimente chaque carte en 5 V par sa propre prise USB, côté USB-UART pour la S3. Garde son port USB natif pour le volant. Seuls les trois fils du tableau relient les cartes. Laisse les broches 3V3 séparées et n’applique jamais 5 V sur les GPIO.
+1. Pour le premier essai, débranche les deux fils du moteur. Fixe la base du G29 et laisse la jante libre. Pose le Rustler à plat, pédales et boutons relâchés. Le volant peut tourner tout seul pendant le calibrage et le maintien au centre, même avec **DÉSARMÉ · FFB OFF**.
+2. Attends **Prêt au départ**. Pour activer les effets de conduite, garde le volant centré et les pédales libres. Maintiens **R3** pendant 1 s, relâche à 100 % et attends [FFB PRÊT](cyd/32-ffb-pret.png). Pour rouler sans effets, saute cet appui.
+3. Maintiens **☰** pendant 1 s, puis relâche à 100 %. C’est le bouton à trois traits sur le G29. Attends **ARMÉ** et vérifie l’état FFB. Chaque armement redémarre en marche avant.
+4. Pour essayer les effets IMU, tourne légèrement la jante après l’armement, puis incline doucement le châssis. Si le volant reste immobile pendant 5 s, tourne-le à nouveau pour relancer les effets dynamiques.
+
+**PS désarme. Carré coupe le FFB de conduite et laisse la voiture armée.** Si le FFB s’interrompt, désarme avec PS avant de refaire R3 puis ☰. Le STOP D5 agit sur la voiture. La coupure du 24 V du G29 reste indépendante.
 
 ## Navigation
 
-Une fois les liaisons USB et radio établies, relâche les boutons. Depuis **Conduite**, appuie à droite pour ouvrir **Rapides**, puis à droite une deuxième fois pour ouvrir **FFB avancé** lorsque la voiture est désarmée.
-
-| Action | Commande du G29 |
+| Commande du G29 | Action |
 |---|---|
-| Changer de page | Gauche ou droite sur la croix directionnelle |
-| Choisir une ligne | Haut ou bas |
-| Ouvrir un réglage puis le confirmer | Croix ou clic central de la molette |
-| Modifier une valeur | Molette, boutons + et − ou croix directionnelle |
-| Abandonner la modification | Rond |
-| Revenir à Conduite et annuler une saisie en cours | Triangle |
+| **L3** | Depuis Conduite, passe de P1 à P2, P3 puis P1. Relâche les deux pédales, même désarmé. |
+| **+** ou **−** | Depuis Conduite, modifie le gain du profil actif de 5 points, même en roulant. |
+| **←** ou **→** | Désarmé, ouvre Réglages FFB ou reviens à Conduite hors édition. |
+| **↑** ou **↓** | Sélectionne une ligne. |
+| **Croix** ou clic de la molette | Ouvre un réglage, puis valide la nouvelle valeur. |
+| **Molette**, **+ / −** ou flèches | Pendant l’édition, ajuste la valeur de 0 à 100 % par pas de 5. |
+| **Rond** | Annule la saisie en cours. Hors édition, revient à Conduite. |
+| **Triangle** | Revient à Conduite sans conserver une saisie non validée. Depuis Conduite, maintiens 1 s une fois désarmé pour ouvrir Diagnostic. |
 
-| Conduite | Rapides |
+### Lire les jauges et changer de sens
+
+| En conduite | Palette gauche | Palette droite |
+|---|---|---|
+| ![Profil, gain, pédales et consigne signée](cyd/01-avant.png) | ![Marche arrière en orange](cyd/06-confirmation-ar.png) | ![Marche avant en turquoise](cyd/07-confirmation-av.png) |
+
+**Gaz** et **Frein** indiquent l’appui sur les pédales. Pour connaître la consigne effectivement retenue par le D1, consulte la ligne **PWM variateur** du diagnostic. La jauge **Cons. FFB** indique la commande numérique signée de la station. Le couple réel du volant n’est pas mesuré.
+
+En **Sport**, immobilise la voiture, relâche les deux pédales et reste au neutre au moins **0,5 s**. Donne un seul coup de palette. L’ancien sens reste affiché pendant une [demande en attente](cyd/08-attente-ar.png). Après acquittement du D1 au neutre, l’encart central apparaît pendant **1,2 s**, sauf alerte prioritaire. Le sens validé reste ensuite en haut de Conduite. La station ne mesure pas la rotation des roues.
+
+En cas de refus, relâche les palettes et corrige la cause affichée avant de réessayer. Aucun appui refusé ne se déclenche plus tard. En **Race**, la marche arrière est indisponible. Consulte les [conditions de freinage et de changement de sens](technique.md#sélection-de-sens-et-freinage).
+
+### Régler et mémoriser les profils
+
+| Choisir l’effet | Modifier | Vérifier la sauvegarde |
+|---|---|---|
+| ![Six paramètres du profil actif](cyd/18-reglages.png) | ![Modification d’une valeur](cyd/19-edition.png) | ![Confirmation après relecture de la mémoire](cyd/20-memorisation.png) |
+
+Les trois profils proposent les mêmes effets, réglables séparément. Le changement de profil en conduite prend **0,5 s**. Le gain affiché est celui du profil choisi.
+
+- **Gain global** règle l’intensité du mélange. À zéro, le FFB se coupe. Pour le réactiver, désarme, remonte le gain, puis refais R3 et ☰.
+- **Recentrage** règle le rappel vers le milieu en conduite. **Amortissement** freine le mouvement du volant.
+- **Latéral + roulis** module les efforts en virage et à l’inclinaison du châssis. **Lacet** réagit à sa rotation autour de la verticale. **Bosses** traduit les variations d’accélération verticale.
+
+**Pour isoler le roulis**, vérifie d’abord que « Latéral + roulis » et le gain sont non nuls. Sur un [P2 d’origine](technique.md#profils-de-départ-et-réglages-par-le-g29), seul le recentrage est réglé au-dessus de zéro parmi les effets.
+
+La station applique les valeurs validées puis attend que les deux cartes soient désarmées et les effets arrêtés pour enregistrer. Après un changement en roulant, désarme, relâche les boutons et laisse la liaison se rétablir avant de couper le courant. La confirmation verte s’affiche dans **Réglages FFB**, hors édition. Si [l’enregistrement échoue](cyd/45-echec-sauvegarde.png), garde la station sous tension et vérifie le profil après la nouvelle tentative.
+
+## Diagnostic
+
+| Triangle maintenu 1 s | Perte du FFB en conduite | STOP physique |
+|---|---|---|
+| ![Roulis, lacet, PWM, âge et dernière coupure](cyd/22-diagnostic.png) | ![FFB interrompu, voiture toujours armée](cyd/39-ffb-interrompu.png) | ![Arrêt d’urgence verrouillé sur le D1](cyd/36-arret.png) |
+
+| Indication | Vérification |
 |---|---|
-| ![Conduite avec le profil P2 réglé à 60 %](visuels/conduite.png) | ![Choix du profil actif P1](visuels/rapides.png) |
-| **FFB avancé** | **Télémétrie** |
-| ![Modification du lacet de P1 à 10 % avant confirmation](visuels/ffb.png) | ![Accélération latérale et vitesse de lacet simulées](visuels/telemetrie.png) |
+| Roulis et lacet | Incline la voiture, puis fais-la pivoter à plat. Le roulis mesure un angle, le lacet une vitesse de rotation. L’IMU se calibre automatiquement au repos. |
+| PWM direction et variateur | Ce sont les consignes D6 et D7 rapportées par le D1. Désarmé et sans défaut, les deux valent normalement 1 500 µs. |
+| Âge télémétrie | Temps depuis la dernière trame reçue par la station. Ce nombre ne donne pas la latence complète du FFB. |
+| Dernière coupure | Dernière cause observée depuis la mise sous tension de la station. Un appui sur PS peut y remplacer un incident précédent. Pour garder la chronologie, utilise [FFB-5min.cmd](../FFB-5min.cmd). |
+| Arrêt d’urgence | Coupe l’alimentation de traction, vérifie le STOP et sa liaison D5–GND, puis redémarre le D1. Le relâchement du bouton seul ne réarme rien. |
 
-Ces aperçus proviennent du moteur de rendu de l’écran avec des **données simulées**. Les valeurs illustrent différents réglages et états de conduite.
+## Branchement sur la station
 
-### Ce que tu peux régler
+La cible est un **ESP32-2432S028**, ESP32 classique avec flash de 4 Mio et dalle ST7789 en paysage 320 × 240, tournée de 180°. Raccorde les trois fils hors tension.
 
-- **Rapides** permet de choisir P1, P2 ou P3 une fois désarmé. Le gain global reste accessible en conduite, avec une variation maximale de 5 points par validation. Luminosité, expo, progressivité et plage sont affichées mais non modifiables sur cette station.
-- **FFB avancé** donne accès au recentrage, à l’amortissement, à l’effort latéral, au lacet, aux bosses et au gain global. Chaque réglage va de 0 à 100 % par pas de 5 points. La station saute cette page quand la voiture est armée.
-- **Conduite** est la page à retrouver pour les gestes R3 et OPTIONS. La station propose quatre pages au total. Le cinquième repère du dessin correspond à la page Système que la V8 n’ouvre pas. Le D1 étalonne l’IMU automatiquement au démarrage.
+| Station S3 | CYD | Fonction |
+|---|---|---|
+| GPIO17 · TX | GPIO22 · RX | S3 → CYD, contenu à afficher |
+| GPIO18 · RX | GPIO27 · TX | CYD → S3, identification et confirmation de rendu |
+| GND | GND | Masse commune |
 
-Une confirmation applique la valeur en mémoire vive. Pour la conserver après extinction, désarme avec SHARE ou PS, relâche le bouton et laisse la liaison se rétablir. La S3 enregistre les valeurs après au moins 400 ms sans nouvelle validation, une fois les deux cartes désarmées et le retour de force coupé. Vérifie dans **Rapides**, hors édition, que `Non sauvegarde` a disparu. Le diagnostic série de la S3 indique `nvs=OK`, `PENDING` ou `ERROR`. Une coupure avant enregistrement perd les dernières modifications.
+Chaque carte reçoit son alimentation 5 V par sa propre prise USB. Utilise la prise USB-UART pour la S3 et réserve sa prise USB native au G29. Laisse les broches 3V3 séparées. Les GPIO utilisent des signaux **3,3 V**. La liaison UART v6 fonctionne à **115 200 bauds, 8N1**, sans contrôle de flux.
 
-### Lire les indications
+### Diagnostic de liaison
 
-| Indication | Interprétation |
-|---|---|
-| `FFB PRET` | La station a retenu la demande R3 pour la session. |
-| `FFB ON` | L’effet est autorisé. La consigne peut rester nulle au centre ou s’arrondir à zéro aux premiers crans. |
-| Pédales | Le pourcentage affiché est tronqué. La commande est arrondie au point le plus proche, avec un écart possible d’un point. [Exemple de calcul](technique.md#commandes-de-conduite). |
-| Consigne FFB | Pourcentage signé de commande numérique, sans mesure du couple mécanique. |
-| Direction | Échelle interne du D1 et de la S3, +1 000 à gauche et −1 000 à droite. |
-| Limite | Ce champ du CYD ne représente pas la course moteur disponible. La sélection AV ou AR se lit sur la LED du D1. |
-| Télémétrie | Accélération latérale, vitesse de lacet, état IMU et signal radio s’il est disponible. La V8 ne fournit ni tension LiPo ni mesure de RTT. |
+Si [Station hors ligne](cyd/00-hors-ligne.png) persiste, contrôle la masse et les deux croisements TX/RX. Vérifie que la S3 V11 et le CYD 1.8.0-cyd180 sont installés ensemble. Si l’affichage fonctionne mais que les réglages ne répondent pas, vérifie aussi le retour GPIO27 vers GPIO18, la liaison avec le D1 et la présence du G29. Relâche tous les boutons avant de réessayer.
 
-## Diagnostic de liaison
+La [station](../station/firmware/station-s3/main/main.cpp) envoie au plus 20 vues par seconde. Le [CYD](../station/firmware/dashboard-cyd/main/uart_link.cpp) confirme le numéro de la vue rendue environ toutes les 200 ms. Sans données fraîches, les barres d’appui et les changements de sens en attente ou confirmés expirent après 180 ms, les autres vues après 500 ms. Après 500 ms sans confirmation valide, la station suspend les réglages et annule une saisie en cours. Les commandes de conduite restent indépendantes de l’écran.
 
-Si `Attente liaison UART v5...` persiste, vérifie d’abord la masse et le croisement TX/RX. Si les valeurs bougent mais que la navigation ne répond pas, vérifie le retour GPIO27 vers GPIO18, la liaison avec le D1 et la présence du G29. Une saisie non validée est annulée quand l’affichage devient indisponible. La commande de la voiture reste indépendante du CYD.
+## Écran neuf ou issu de la V8
 
-La [station](../station/firmware/station-s3/main/main.cpp) utilise le protocole UART v5 et envoie un état toutes les 50 ms environ. Le [firmware CYD](../station/firmware/dashboard-cyd/main/uart_link.hpp) s’identifie en 1.6.0. Il renvoie le numéro de l’état rendu et un compteur environ toutes les 200 ms. À 500 ms sans données fraîches, l’écran repasse en attente. La station suspend les menus après 500 ms sans confirmation de rendu valide.
+Ces instructions concernent le **CYD ESP32-2432S028, dalle ST7789 et flash 4 Mo** du montage. La mise à jour automatique accepte la version 1.7.0-cyd180. Pour un CYD de la V8 en 1.6.0-cyd180, la table Rustler est identique. Pour un écran neuf, il faut aussi installer le chargeur et la table.
+
+Coupe les alimentations, débranche le faisceau UART et branche uniquement le CYD au PC. Identifie son port avec le gestionnaire de périphériques. Depuis la racine du dossier, dans un terminal **ESP-IDF 5.4.2**, compile la cible et remplace `COMx` ci-dessous par ce port. Choisis **une seule** des deux méthodes suivantes.
+
+- **CYD neuf dédié au projet** — Le premier flash écrit le chargeur à `0x1000`, la table à `0x8000` et l’application à `0x10000`.
+
+```sh
+idf.py -C station/firmware/dashboard-cyd -D IDF_TARGET=esp32 build
+idf.py -C station/firmware/dashboard-cyd -p COMx flash
+```
+
+- **CYD du dépôt V8 déjà identifié** — Mets à jour uniquement l’application. Le chargeur, la table et la mémoire des paramètres restent en place.
+
+```sh
+idf.py -C station/firmware/dashboard-cyd -D IDF_TARGET=esp32 build
+idf.py -C station/firmware/dashboard-cyd -p COMx app-flash
+```
+
+Un programme compilé localement peut avoir une empreinte différente de celle de l’image distribuée. Ces commandes ESP-IDF ne créent pas la sauvegarde de l’installateur. Si l’origine du programme en place est inconnue, identifie-le avant toute écriture.
+
+Attends la fin de la vérification. Vérifie que « Station hors ligne » est lisible à l’endroit. Débranche l’USB et reconnecte le faisceau hors tension. La station doit aussi être en V11.
 
 ## Compiler et tester
 
-Depuis la racine du dépôt, dans un terminal ESP-IDF 5.4.2, utilise un répertoire distinct de celui de la S3.
+Pour installer la version distribuée, suis la [procédure d’installation](../README.md#installation) avec `Installer-CYD.cmd`. Pour compiler les sources, utilise un terminal ESP-IDF 5.4.2 à la racine du dépôt.
 
 ```sh
 idf.py -C station/firmware/dashboard-cyd -D IDF_TARGET=esp32 build
 ```
 
-Hors tension, débranche le faisceau UART. Branche uniquement le CYD au PC, ferme tout moniteur série et remplace `COMx` par son port USB réel.
-
-**CYD déjà programmé pour le Rustler.** La partition `factory` commence à `0x10000`. Cette commande met à jour l’application seule et conserve le chargeur, la table de partitions et la NVS.
-
-```sh
-idf.py -C station/firmware/dashboard-cyd -p COMx app-flash
-```
-
-Sans la station, le message `Attente liaison UART v5...` doit être lisible à l’endroit. Coupe l’alimentation avant de rebrancher l’UART, puis vérifie que les jauges bougent dans le sens habituel.
-
-**Écran neuf de la même révision.** Installe aussi le chargeur et la table de partitions.
-
-```sh
-idf.py -C station/firmware/dashboard-cyd -p COMx flash monitor
-```
-
-Le test suivant utilise g++ avec C++17 sous Linux. Il vérifie l’encodage par la station, la réception par le CYD, les quatre pages, le rendu complet de chaque titre au pixel près, le rendu partiel, la réponse UART et le délai de perte de liaison. Le demi-tour appliqué par le pilote de la dalle reste à vérifier sur le matériel.
+Sous Linux avec g++ et C++17, lance le test du codec, du récepteur UART et du rendu RGB565. Pour recréer les 47 images dans un dossier séparé, la deuxième commande utilise aussi ImageMagick.
 
 ```sh
 sh station/firmware/dashboard-cyd/tests/ecran.sh
+sh station/firmware/dashboard-cyd/tests/ecran.sh --apercus
 ```
 
-Ajoute `--apercus` pour régénérer les quatre PNG de ce guide avec la commande `convert` d’ImageMagick. Le test ne vérifie ni les signaux électriques ni la dalle physique.
+Les [sources graphiques](../station/components/cyd_ui/atlas-source/README.md) permettent de modifier les éléments du rendu. Le test logiciel ne vérifie ni la liaison électrique ni l’orientation physique de la dalle.

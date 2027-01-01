@@ -11,24 +11,12 @@
 
 namespace rc::cyd_ui {
 
-enum class UiMode : std::uint8_t { View = 0, Edit = 1, Subpage = 2, Confirm = 3, Fault = 4 };
-
 struct SnapshotView {
   const contracts::UiModel* snapshot{};
   const contracts::Diag* diag{};
   std::optional<wire::DatedNotice> notice{};
   bool is_demo{};
   std::uint32_t cyd_version{};
-};
-
-struct View {
-  const contracts::UiModel& snapshot;
-  const contracts::Diag* const diag;
-  bool is_demo{};
-  std::uint32_t cyd_version{};
-
-  contracts::Page page() const;
-  UiMode mode() const { return static_cast<UiMode>(snapshot.ui_mode); }
 };
 
 struct StripeSink {
@@ -39,9 +27,7 @@ struct StripeSink {
 };
 
 using StripeHashes = std::array<std::uint32_t, kStripeCount>;
-using PageRenderer = void (*)(Canvas&, const View&);
-using Pages = std::array<PageRenderer, 5>;
-
+using Pages=void (*)(const contracts::Dashboard&, int, StripeBuffer&);
 // Pages integrees du tableau de bord sportif 320x240.
 Pages default_pages();
 

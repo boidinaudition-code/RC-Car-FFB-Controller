@@ -75,7 +75,7 @@ extern "C" void app_main() {
     const auto render_now = now_ms();
     const bool linked = link.has_fresh_snapshot(render_now);
     if (linked != was_linked) {
-      ESP_LOGI("dashboard-cyd", "Station UART v5 %s", linked ? "connectee" : "perdue");
+      ESP_LOGI("dashboard-cyd", "Station UART v6 %s", linked ? "connectee" : "perdue");
       was_linked = linked;
     }
 

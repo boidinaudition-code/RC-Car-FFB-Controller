@@ -1,104 +1,129 @@
-# Rustler G29 autonome V8 avec réglages du FFB
+# Rustler V11 · Référence technique
 
-Le G29 en USB natif pilote la station ESP32-S3 N16R8. Celle-ci communique avec le D1 mini Pro 16 Mo par ESP-NOW unicast chiffré. Après installation, aucun ordre, fichier ou maintien USB du PC n’est requis. Le D1 commande la direction sur D6 et le XL-5 sur D7 à environ 50 Hz. Le CYD est nécessaire pour modifier les réglages. La conduite reste autonome sans écran. Le retour de force est facultatif et démarre désactivé.
+[Accueil](../README.md) · [Brochage](brochage.pdf) · [Appairage](appairage.md) · [Guide du CYD](ecran.md) · [Essais](validation.md)
 
-[Guide de démarrage](../README.md) · [Schéma de câblage](brochage.pdf) · [Appairage](appairage.md) · [Menus CYD](ecran.md)
+La **station ESP32-S3** lit le G29, gère les profils et calcule les effets. Le **D1 mini Pro** reçoit les commandes par ESP-NOW, génère les impulsions du servo et du XL-5 et renvoie les mesures du châssis. Le **CYD** confirme le rendu des vues. Une fois les cartes installées, la conduite fonctionne sans ordinateur.
 
-Le logiciel ne mesure ni le régime, ni le profil du variateur, ni la tension des batteries. La 3S vidéo de la [B2 Mini](../hardware/vehicle/b2_mini/README.md) reste indépendante de la 2S de traction. La LED du D1 indique la sélection du logiciel. La LED du XL-5 indique son propre état.
+## Cadences et liaisons
+
+| Trajet ou fonction | Cadence nominale | Rôle |
+|---|---:|---|
+| LSM6DSOX → D1 | 208 Hz | Paires accéléromètre et gyroscope, bus I²C à 400 kHz |
+| Boucle de la S3 | 5 ms | Rapports USB disponibles, radio, menus et calcul du ressort |
+| S3 → D1 | 10 ms en conduite, 20 ms avant | Commandes de direction et de traction |
+| D1 → S3 | 10 ms | Télémétrie et acquittement de commande |
+| D1 → servo et XL-5 | Environ 20 ms par voie | Impulsions décalées, une seule sortie haute à la fois |
+| S3 → CYD | 50 ms au minimum entre vues courantes | Vue complète, 32 octets de données utiles sur UART v6 |
+| CYD → S3 | Environ 200 ms en fonctionnement | Numéro de vue rendu, compteur et état du rendu |
+
+Ces périodes ne s’additionnent pas pour donner le délai ressenti. Les boucles sont asynchrones. Le [banc logiciel](validation.md) distingue la disponibilité d’un rapport USB, le début de l’impulsion et la première consigne FFB. La réaction mécanique exige une mesure sur matériel.
+
+## Commandes de conduite
+
+La [station](../station/firmware/station-s3/main/steering.hpp) attend le G29 natif `046D:C24F`, révision `0x6401`, interface 0, entrées `0x81` et sorties `0x01`. Le volant conserve sa plage USB native. La plage de conduite est de **270°**, soit ±135° autour du milieu. Le [calcul de la course](../station/components/usb_transport/include/wheel_range.hpp) utilise les mesures propres à ce G29 puis prolonge chaque demi-course linéairement.
+
+| Position de jante | Valeur HID brute | Origine |
+|---|---:|---|
+| −135° | 23 221 | Limite calculée, D6 à 1 100 µs |
+| −90° | 26 483 | Relevé à gauche |
+| 0° | 33 007 | Centre de référence, D6 à 1 500 µs |
+| +90° | 39 899 | Relevé à droite |
+| +135° | 43 345 | Limite calculée, D6 à 1 900 µs |
+
+La zone morte centrale vaut environ ±1,5°. La consigne radio va de +1 000 à gauche à −1 000 à droite. Au-delà des limites, la consigne D6 reste bornée. Les impulsions de **1 100 et 1 900 µs** correspondent aux butées relevées sur ce châssis.
+
+### Pédales et sortie D7
+
+| Pédale normalisée | Repos | 20 % | 50 % | 100 % |
+|---|---:|---:|---:|---:|
+| Accélérateur en AV | 1 500 µs | 1 600 µs | 1 750 µs | 2 000 µs |
+| Frein en AV, si autorisé | 1 500 µs | 1 400 µs | 1 250 µs | 1 000 µs |
+| Accélérateur en AR, Sport | 1 500 µs | 1 460 µs | 1 400 µs | 1 300 µs |
+
+Les octets 6 et 7 du rapport G29, indexés à partir de zéro, donnent l’accélérateur et le frein. Les valeurs 247 à 255 correspondent au repos. La S3 arrondit la course restante au millième puis au pour cent. L’octet 147 donne ainsi 405 ‰, puis 41 % et 1 705 µs en avant. Un point vaut 5 µs en AV et en freinage. En AR, la S3 arrondit 40 % de la demande au point le plus proche. Cette échelle décrit la consigne électrique. Ni la vitesse ni la puissance ne sont mesurées.
+
+Le frein est prioritaire. La S3 conserve le pic de freinage AV d’un lot USB assez longtemps pour couvrir une période du variateur. Si l’accélérateur reste enfoncé, le pilote doit le relâcher avant de reprendre les gaz. L’embrayage ne pilote aucune sortie.
+
+## Sélection de sens et freinage
+
+Le **mode logiciel** Sport ou Race des deux cartes doit correspondre au **profil du XL-5**. Les deux cartes comparent leur mode. Le XL-5 ne le communique pas. Les profils P1, P2 et P3 du volant règlent uniquement les effets FFB.
+
+| Mode | Comportement du [D1](../d1/include/follow.hpp) |
+|---|---|
+| Sport · XL-5 profil 1 | La palette gauche sélectionne AR et la droite AV. En AR, une pression sur le frein impose le neutre. |
+| Race · XL-5 profil 2 | Marche avant et freinages répétés. La marche arrière est indisponible. |
+
+**Changement de sens.** La S3 exige les deux pédales libres et D7 au neutre pendant 500 ms. Le D1 exige de son côté au moins 300 ms au neutre. La S3 répète le choix sans accélérer et affiche une attente au bout de 75 ms. L’encart de 1,2 s démarre à la réception d’une télémétrie armée valide, D7 au neutre, avec acquittement d’une commande envoyée pour ce changement. Un refus exige un nouvel appui. L’acquittement décrit la sélection logicielle. Vérifie l’arrêt des roues avant de changer de sens.
+
+**Freinage Sport.** Le D1 autorise un seul freinage continu après trois impulsions AV consécutives d’au moins 1 600 µs. Le freinage doit débuter dans les 5 s suivant la dernière impulsion qualifiante. En dessous de 20 % de frein, D7 revient au neutre et le freinage prend fin. Un nouvel appui reste sans effet tant qu’une nouvelle série AV ne l’autorise pas. Cette règle vise à éviter qu’un deuxième freinage déclenche une marche arrière. Un redémarrage indépendant du XL-5 ou un faux contact peut désynchroniser le variateur et le D1.
+
+Lors des essais sur le véhicule, le neutre a été observé à 1 500 µs, l’extinction du voyant vers 1 550 µs et les premières rotations à vide vers 1 600 µs en AV. Ces relevés ne caractérisent pas la zone morte du frein ni la vitesse du véhicule.
+
+### Sélection du profil du XL-5
+
+Pour choisir le profil **moteur débranché**, alimente le D1 et attends le neutre. Depuis le XL-5 éteint, maintiens EZ-Set pendant le vert, le rouge et l’extinction. Relâche au premier éclat rouge pour Sport ou au groupe de deux éclats pour Race. Un relâchement dès le rouge fixe lance la calibration. Avec la LiPo 2S, vérifie le retour au vert fixe avant l’essai. [Notice Traxxas XL-5 3018R](https://wetronic.nl/files/traxxas-xl-5-esc-manual-trx3018.pdf#page=3)
+
+La couleur du voyant au neutre renseigne sur la protection basse tension. Elle ne permet pas de distinguer Sport de Race. Le choix du mode dans [G29.cmd](appairage.md#utiliser-g29cmd) doit correspondre au profil physique.
+
+## Armement et perte de liaison
+
+- **Armement.** Sur Conduite, attends au moins 500 ms au neutre, volant proche du milieu. Maintiens **☰** pendant 1 s puis relâche. La S3 vérifie la confirmation de l’armement du D1 pour cette session et émet la première commande de conduite au neutre. Chaque armement repart en AV.
+- **Désarmement.** PS demande l’arrêt et invalide la session. Une perte USB, un rapport G29 vieux de 100 ms ou une perte de session font aussi abandonner la conduite. Le D1 surveille la réception des commandes à 120 ms. La S3 surveille la télémétrie et la progression des acquittements à 150 ms. Un D1 appairé sans défaut local revient à 1 500 µs sur D6 et D7. Le retour de liaison impose un nouvel armement.
+- **Arrêt physique D5.** L’ouverture du contact normalement fermé vers GND coupe D6 et bloque toute nouvelle impulsion D7. Le [générateur PWM](../d1/src/main.cpp) termine l’impulsion D7 déjà commencée pour éviter un créneau raccourci dans la plage inverse. Après ouverture de D5 ou défaut de minuterie, corrige la cause et redémarre le D1. La coupure des signaux ne coupe pas l’énergie du variateur, du servo ou du G29.
 
 ## Du châssis au volant
 
-Le D1 lit le LSM6DSOX à l’adresse 0x6A. Les entrées SDA et SCL sont D2/GPIO4 et D1/GPIO5. Les axes du capteur sont X vers l’avant, Y vers la gauche et Z vers le haut. Dans la [CAO de la B2 Mini](../hardware/vehicle/b2_mini/README.md#sens-du-montage), ces trois directions correspondent à −Y, +X et +Z. Les mesures d’accélération et de rotation sont stockées par paires dans la FIFO à 208 Hz. Les échelles sont ±16 g et ±2 000 °/s. Les lectures à 400 kHz se font en dehors des impulsions de direction et de traction. La vérification d’identité, des tags et du compteur FIFO permet de rejeter les lectures incohérentes.
+Le [pilote du LSM6DSOX](../d1/include/imu.hpp) utilise l’adresse `0x6A`, SDA sur D2/GPIO4 et SCL sur D1/GPIO5. Oriente **X vers l’avant, Y vers la gauche, Z vers le haut**. Dans la [CAO B2 Mini](../hardware/vehicle/b2_mini/README.md#sens-du-montage), ce repère correspond à −Y, +X et +Z.
 
-Au démarrage, 416 échantillons stables à plat et désarmé fixent le biais du gyroscope et la verticale. Le filtre se stabilise sur 42 échantillons supplémentaires. Ce zéro est refait à chaque démarrage en RAM. Il ne remplace pas un étalonnage six faces. La verticale est suivie avec les vitesses de rotation et corrigée lentement près du repos. La gravité estimée est soustraite puis les six composantes sont filtrées à 12 Hz avant transmission.
+1. **Calage à l’arrêt.** Désarmé et à plat, le D1 relève 416 paires stables pour estimer la verticale et le biais du gyroscope, puis attend 42 paires de stabilisation. La trace passe de `CAL` à `OK` avec `n=458`. Le zéro reste en mémoire vive.
+2. **Traitement.** Le D1 lit la FIFO entre les impulsions, suit la verticale et soustrait la gravité. Un filtre Butterworth d’ordre 4 à 24 Hz traite les six composantes. Le roulis est calculé séparément à partir de la verticale estimée. Un roulis vers la droite est positif.
+3. **Transmission.** Les accélérations sont en cm/s², les rotations en dixièmes de degré par seconde et le roulis en dixièmes de degré. Le D1 n’annonce la mesure valide que si son âge estimé reste inférieur à 15 ms. Cet âge exclut le retard du filtre et la traversée radio.
+4. **Récupération.** Une rupture du flux invalide les mesures. Le pilote attend une seconde avant de réessayer et ne réinitialise le capteur qu’une fois désarmé. Laisse la voiture immobile pendant le nouveau calage. Le retour de l’IMU ne réactive pas les effets à lui seul.
 
-La télémétrie ESP-NOW à 50 Hz utilise les bits de validité 0 et 5. Les accélérations sont exprimées en cm/s², les rotations en dixièmes de degré par seconde. L’âge fourni par le D1 est estimé à partir du rythme de lecture et du nombre de paires en attente. Il exclut le retard du filtre et le temps de transmission. À 15 ms ou plus les mesures perdent leur validité. En cas de capteur absent, de saturation, d’erreur I²C ou de rupture du flux, la conduite reste possible et le capteur reste indisponible jusqu’au redémarrage du D1.
+## Force envoyée au volant
 
-La station convertit les mesures en m/s² et rad/s. Toutes les 10 ms, elle calcule le rappel au centre et l’amortissement d’après la position et le mouvement du volant. En virage, l’accélération latérale et le lacet modulent le rappel. Les variations verticales ajoutent du relief pendant le mouvement. Les composantes dynamiques apparaissent après 60 ms au-dessus de 0,65 m/s² dans le plan horizontal ou 0,22 rad/s en lacet. Un choc vertical seul au repos n’active pas ces composantes.
+Le G29 reçoit un ressort natif dont la station règle la cible, la pente et l’intensité maximale. La consigne signée du CYD est positive vers la gauche. Elle décrit la demande de la station avant le dernier contrôle de la tâche USB. Aucun capteur ne mesure le couple appliqué.
+
+| Situation | Comportement |
+|---|---|
+| [Démarrage](../station/firmware/station-s3/main/auto_center.hpp) | La station attend la fin du balayage USB et une position stable. Le ressort de centrage peut agir sur la course native, hors plage de conduite. Une entrée du pilote peut interrompre cette phase. |
+| [Veille](../station/firmware/station-s3/main/idle_center.hpp) | Après centrage réussi, un rappel peut maintenir la jante au milieu avant l’armement. Il fonctionne sans effet IMU ni butées. PS l’interrompt. SHARE reste une commande secondaire de désarmement qui peut relancer cette veille après 650 ms de neutre stable. |
+| [Conduite](../station/firmware/station-s3/main/feedback.hpp) | R3 maintenu 1 s puis relâché prépare le FFB pour cette session. Il faut une IMU valide, un gain non nul et l’accord des deux cartes. Une fois armé, bouge légèrement la jante au-delà de sa zone morte pour engager les effets IMU. |
+| [Butées virtuelles](../station/components/usb_transport/include/wheel_range.hpp) | Avec FFB actif, le ressort se renforce après 127° de chaque côté et atteint sa limite numérique à 135°. Au retour, il se libère progressivement jusqu’à 124°. Cet effet est indépendant du gain des profils et ne bloque pas mécaniquement le volant. |
+
+Le [modèle](../station/components/ffb_model/model.cpp) additionne recentrage, amortissement et effets du châssis. Le réglage **Latéral + roulis** commande aussi l’effort opposé à l’inclinaison. Un roulis à droite sollicite ainsi le volant vers la gauche. Le lacet et l’effort latéral utilisent un seuil de mouvement. Le roulis et les bosses disposent de voies indépendantes de ce seuil. Le mélange IMU est multiplié par cinq avant saturation, sans multiplier le rappel de base.
+
+En [grand braquage](../station/firmware/station-s3/main/proto_ffb.hpp), une poussée vers l’extérieur s’appuie sur une position de référence bornée. La cible d’une même poussée ne se recale pas sur chaque déplacement de la jante. La contribution dynamique s’atténue entre 4,7 et 5 s sans mouvement détecté du volant. Une jante immobile peut donc afficher **FFB ON** avec une consigne nulle.
+
+En conduite avec effets actifs, un silence radio de 60 à moins de 100 ms peut suspendre la force à zéro si la dernière mesure était valide. Il faut ensuite bouger la jante pour retrouver l’effet. À 100 ms de silence, ou dès qu’une mesure est invalide, la préférence FFB est annulée. La tâche USB surveille séparément la fraîcheur de sa consigne et du rapport HID à 40 ms. **Carré** coupe les effets de conduite. Après une coupure, désarme et refais R3 puis ☰.
 
 ## Profils de départ et réglages par le G29
 
-| Profil | Gain | Recentrage | Amortissement | Effort latéral | Lacet | Bosses |
+| Profil initial | Gain | Recentrage | Amortissement | Latéral + roulis | Lacet | Bosses |
 |---|---:|---:|---:|---:|---:|---:|
 | P1 | 5 % | 5 % | 5 % | 5 % | 5 % | 5 % |
 | P2 | 5 % | 100 % | 0 % | 0 % | 0 % | 0 % |
 | P3 | 5 % | 5 % | 5 % | 5 % | 5 % | 5 % |
 
-P1 est sélectionné au premier lancement. La S3 lit les boutons du G29 et envoie les valeurs et la sélection au CYD par UART v5. La navigation exige un affichage acquitté depuis moins de 500 ms et une liaison avec le D1. La perte d’affichage annule la saisie en cours. Les pages sont Conduite, Rapides, FFB avancé et Télémétrie. La page Système du logiciel d’origine est hors parcours.
+Au premier lancement sans valeurs enregistrées, P1 est actif. Les trois profils utilisent le même modèle. [L3](ecran.md#navigation) change de profil avec les pédales relâchées. Armé, le passage dure 500 ms, par pas de 5 points. Un deuxième appui repart des valeurs intermédiaires. Le gain affiché correspond à la cible.
 
-La page Rapides propose le gain et, une fois désarmé, le profil. FFB avancé propose les cinq effets et le gain. Seul le gain est éditable pendant une session armée, par pas de 5 points et un cran par confirmation. Le changement de profil s’effectue à force coupée. Les commandes validées prennent effet en RAM. La station écrit les trois profils et l’index actif au format de 20 octets dans la NVS, espace `rustler_ffb`, clé `profiles`. Elle attend 400 ms après la dernière modification et le désarmement des deux cartes avec liaison établie. Elle relit chaque sauvegarde. Une erreur laisse l’indication en attente et le diagnostic série `nvs=ERROR`. Le code ne reformate jamais la NVS.
-
-## Force envoyée au volant
-
-Le gain multiplie la somme des effets. Le G29 fournit lui-même la dépendance à l’angle. Les poids maximaux relatifs sont 1 pour le recentrage, 0,5 pour l’amortissement, 0,6 pour l’effort latéral, 0,3 pour le lacet et 0,15 pour les bosses. La contribution IMU totale est bornée à ±0,6 et le mélange à ±1. Un profil de recentrage pur reste comparable au banc. Un recentrage déjà à 100 % peut masquer les effets qui renforcent le rappel.
-
-La commande interne va de 0 à 1 000 millièmes en valeur absolue. La plage disponible augmente avec le mouvement du volant à raison de 19,6 points de pourcentage par seconde au maximum, jusqu’au gain choisi. Le modèle limite aussi les hausses de consigne. Il annule une composante qui aiderait le braquage. Cette version ne transmet qu’un ressort symétrique haute résolution centré, type 0x0B. Aucun couple constant ni cible décalée. Au centre ou à gain nul, le logiciel demande l’arrêt de l’effet.
-
-Pour une commande non nulle, CLIP vaut la partie entière de 255 fois la commande normalisée, avec un minimum de 1. La pente K vaut la partie entière de 15 × CLIP / 255. En P2 après montée du gain, 55 % donne CLIP 140 et K 8. Le réglage essayé au banc à 59 % correspond à 150 et 8. À 60 %, les valeurs passent à 153 et 9. La différence de pente peut être perceptible. Il s’agit d’une commande numérique, sans capteur de couple dans le volant ou le train avant.
-
-Le format UART historique limite les champs de la jauge. La V8 transmet la consigne signée en pour cent arrondi dans `ffb_permille` lorsque le FFB est actif. Le champ `ffb_cap_permille` fixe l’échelle de la jauge à 100 si le FFB est disponible, à 0 sinon. Les noms historiques sont conservés dans le codec v5. Le gain et les cinq effets sont en pour cent. Dès le premier pas P1, le code 1/255 peut encore s’afficher 0.
-
-## Commandes du retour de force
-
-R3 seul, bit 10, maintenu 1 seconde puis relâché au repos, demande le FFB pour la session. OPTIONS reste l’armement du véhicule. Si R3 est ignoré ou si l’IMU manque, OPTIONS peut toujours armer sans FFB. La demande commence seulement après l’accord du D1 et de la station. Le volant doit bouger après l’armement. Après 250 ms sans variation suffisante, la consigne peut diminuer mais ne monte plus. Sur le CYD compatible, la station transmet la préférence, la consigne, l’accélération latérale, le lacet et l’âge local de la mesure. Les quatre vues ont été testées par rendu simulé.
-
-Carré, bit 1, annule le FFB. Le logiciel le surveille aussi dans la tâche USB. Perte de mesure, télémétrie absente pendant 60 ms, changement de session, désarmement, commande de STOP ou perte USB annulent la préférence. La tâche USB demande l’arrêt de l’effet si sa consigne ou la position date de 40 ms. Une erreur de transfert peut bloquer la conduite. Un acquittement USB ne garantit pas l’arrêt mécanique. Le G29 peut conserver un effet si l’hôte se bloque. La coupure physique indépendante du 24 V reste le moyen de couper la puissance du volant.
-
-## Simulation du retour de force
-
-Les tests simulent les boutons du G29, le bus I²C, la mémoire NVS, les GPIO, l’USB et la radio. Le scénario de bout en bout démarre en P1 et observe CLIP 1. Il choisit P2 avec le G29, vérifie CLIP 140 à 55 %, monte à 60 % pendant l’armement, vérifie CLIP 153 et confirme la sauvegarde après désarmement. Le banc USB séparé contrôle les octets transmis, les passages au centre et les arrêts. Le balayage du modèle couvre chaque gain de 0 à 100 % par pas de 5.
-
-Avec le profil de test distinct des valeurs de départ (50, 25, 10, 75, 60, 65 % dans l’ordre du tableau), à environ 40° de braquage gauche, la simulation passe de CLIP 31 à 44 en lacet seul et à 82 lors d’un essai séparé avec accélération latérale et lacet. Les essais incluent la bosse en virage, les pertes de liaison et le STOP. Les vérifications de migration utilisent des mémoires simulées. L’image du D1 finit 128 octets avant le secteur d’appairage. Les efforts, la latence réelle et le fonctionnement sur le véhicule restent à vérifier.
-
-## Commandes de conduite
-
-| Pédale normalisée | Repos | 20 % | 50 % | 100 % |
-|---|---:|---:|---:|---:|
-| Accélérateur en AV | 1 500 | 1 600 | 1 750 | 2 000 |
-| Frein AV autorisé | 1 500 | 1 400 | 1 250 | 1 000 |
-| Accélérateur en AR, Sport | 1 500 | 1 460 | 1 400 | 1 300 |
-
-Valeurs en µs, après compensation du repos du pédalier. Le G29 natif 046D:C24F, bcd 6401, fournit l’accélérateur à l’octet 6 et le frein à l’octet 7. De 255 à 247 inclus, la pédale est au repos. De 247 à 0, la [station](../station/firmware/station-s3/main/steering.hpp) arrondit d’abord la position au millième puis au pour cent. Par exemple, l’octet 147 donne 405 ‰ puis 41 %, soit 1 705 µs en avant. Le CYD tronque les millièmes pour afficher les pédales. L’octet 198 donne ainsi 19 % à l’écran pour 20 % commandés, soit 1 600 µs en avant. Chaque point vaut 5 µs en AV et en freinage. En AR, on arrondit d’abord les 40 % de la demande au point le plus proche. Ce pourcentage porte sur la course du signal, sans mesure de la vitesse ou de la puissance. L’embrayage reste inactif.
-
-Le G29 atteint ici les deux butées de direction vers ±90°. Les valeurs brutes 26 483, 33 007 et 39 899 correspondent à 1 100, 1 500 et 1 900 µs. La bande centrale est de ±400 unités brutes. Le D1 conserve ces butées à chaque démarrage.
-
-Lors des essais sur le véhicule, le XL-5 revient au neutre à 1 500 µs, la LED s’éteint vers 1 550 µs et les roues libres commencent à tourner en AV vers 1 600 µs. Les nouvelles courses, les palettes et le freinage attendent un essai sur le véhicule. Ne déduis pas la course mécanique de la seule largeur d’impulsion.
-
-## Sélection de sens et freinage
-
-Le bit 5 du masque de boutons G29 correspond à la palette gauche et le bit 4 à la droite. Un appui sélectionne le sens jusqu’au prochain choix ou désarmement. La station exige 500 ms avec les deux pédales au repos et confirmation de la consigne au neutre. Un appui simultané ou trop tôt est ignoré jusqu’au relâchement. Le volant peut être braqué. Un changement est transmis sans couple jusqu’à l’acquittement d’une trame de transition par le D1. Le D1 exige également un neutre préalable de 300 ms. Ces temporisations ne mesurent pas l’arrêt des roues.
-
-En **Sport**, le XL-5 interprète la première commande négative après l’avant comme un freinage et peut interpréter la suivante comme une marche arrière. Le D1 n’autorise donc le début d’un freinage qu’après trois impulsions AV consécutives d’au moins 1 600 µs et pendant 5 s après la dernière impulsion qualifiante. Un freinage commencé dans cette fenêtre peut se prolonger. La demande sous 20 % revient au neutre et termine un freinage en cours. Les appuis suivants sont neutralisés jusqu’à une nouvelle séquence AV suffisante. Ce sont des choix pour le banc. La zone neutre réelle du côté frein reste à relever. Le D1 ignore les pertes de contact sur le câble du variateur et les redémarrages du XL-5 seul. Ils peuvent désynchroniser les deux appareils. En AR, le frein demande le neutre. Aucun automatisme ne simule un second appui.
-
-En **Race**, le frein reste linéaire et répétable. Le profil 2 du XL-5 désactive la marche arrière. Régler impérativement le même profil sur les deux cartes et sur le XL-5. Un XL-5 laissé en Sport avec le firmware configuré en Race peut reculer sur un deuxième freinage.
-
-[Notice Traxxas XL-5, référence 3018R, pages 2 à 4](https://wetronic.nl/files/traxxas-xl-5-esc-manual-trx3018.pdf#page=3). Voir « XL-5 Operation » et « Profile Selection ». Le maintien jusqu’à extinction suivi du choix par éclats rouges est distinct de la calibration du neutre et des fins de course. La LiPo 2S exige la protection basse tension active, avec voyant vert fixe au neutre.
-
-## Armement et perte de liaison
-
-- Sur la page Conduite, après 500 ms au repos, volant proche du centre et session prête, un appui neuf sur OPTIONS (bit 9) maintenu 1 s puis relâché déclenche ARM. Le D1 confirme et reçoit une première commande RUN au neutre. Chaque armement repart en AV.
-- SHARE (bit 8) ou PS (bit 24) demande STOP. Un défaut USB, des rapports HID périmés à 100 ms ou une perte de session annulent l’autorisation. L’envoi nominal est toutes les 20 ms. Le D1 abandonne la conduite en l’absence de commande valide pendant 120 ms. Le délai de télémétrie de la station est de 150 ms. Sans STOP physique, le D1 appairé revient à la direction centrée et à D7 au neutre. La reprise de liaison impose un nouvel armement.
-- D5 ouvert interrompt D6 et bloque toute nouvelle impulsion sur D7. Le créneau D7 commencé se termine normalement pour éviter une impulsion raccourcie dans la plage inverse. Une ouverture de D5 ou une erreur du générateur d’impulsions impose de redémarrer le D1. La réaction du XL-5 à l’absence de signal reste à vérifier. La coupure électrique est distincte.
-- Le champ de limite du CYD ne reflète pas la pleine course AV ni le sens engagé. Les diagnostics série facultatifs à 115 200 bauds indiquent la sélection sur la S3 et les durées sur le D1. Les durées retournées en télémétrie sont les consignes calculées.
+La S3 applique les réglages validés en mémoire vive. Après au moins 400 ms sans modification, les deux cartes désarmées et les effets arrêtés, elle [enregistre et relit](../station/firmware/station-s3/main/tuning_store.hpp) un bloc de 20 octets dans la NVS, espace `rustler_ffb`, clé `profiles`. Le bloc contient la version du format, le profil actif et les 18 valeurs. Une erreur laisse la modification en attente. L’armement et la demande de FFB ne sont jamais restaurés à la mise sous tension.
 
 ## Contrat interne des deux cartes
 
-Les trames gardent la structure v5. Le kit V8 associe les identifiants `RC8 S3` et `RC7 D1`. Le champ de version du D1 distingue Race (0x70000) et Sport (0x70001). Un désaccord avec la S3 empêche l’armement. Cette vérification exclut le XL-5, qui ne communique aucun profil.
+L’[ESP-NOW](../station/components/radio/session.cpp) chiffré unicast et l’[UART de l’écran](../station/components/wire/codec.cpp) utilisent chacun leur propre version de trame, toutes deux à 6. Le D1 annonce `0x90000` en Race ou `0x90001` en Sport. La version d’application S3 est `11.0.0-g29`, celle du CYD `1.8.0-cyd180`. Les préfixes série `RC7 D1`, `RC8 S3` et `V10.1` ont été conservés pour les outils de diagnostic.
 
-- AV utilise le champ accelerator de 0 à 100. Le frein AV utilise brake par pas de dix, de 0 à 1 000. La valeur 1 impose le neutre après freinage si l’accélérateur reste enfoncé.
-- AR utilise accelerator nul et brake égal à 2 + 10 × le pourcentage inverse limité à 40. La valeur 2 sélectionne l’AR au neutre et 3 maintient la coupure due au frein. Ces valeurs sont exclues en Race. Ce codage sépare le choix de sens et la largeur finalement envoyée sur D7.
+| Commande radio | Encodage |
+|---|---|
+| Traction AV | `accelerator` de 0 à 100 et `brake` à 0 |
+| Frein AV | `accelerator` à 0 et `brake` de 0 à 1 000 par pas de 10. La valeur réservée 1 impose le neutre après freinage. |
+| Traction AR en Sport | `accelerator` à 0 et `brake = 2 + 10 × pourcentage inverse` limité à 402. La valeur 2 sélectionne AR au neutre et 3 maintient la coupure due au frein. |
 
 ## Installation et confidentialité
 
-G29.cmd utilise Python 3.10 ou plus récent avec Tk, esptool 5.1.0 et pyserial 3.5. Le premier lancement peut nécessiter Internet. Les seules images distribuées sont celles du [kit courant](../images/). Les empreintes des programmes reconnus pour une mise à jour sont conservées dans [installation.py](../installation.py). Il vérifie les deux cartes avant écriture. Un firmware inconnu ou un secteur réservé occupé par des données étrangères entraîne un refus.
+L’[appairage local](appairage.md) occupe le secteur `0x48000` du D1 et les derniers 4 Kio de la partition `factory` de la S3 qui démarre à `0x10000`. L’enregistrement `RC6PAIR1` de 64 octets contient les identifiants des deux cartes, le canal, les clés, le mode et un CRC32. Les images génériques ne contiennent aucune clé personnelle. Les cartes conservent leurs données d’appairage en clair pour redémarrer seules. Garde le fichier local, les sauvegardes et les journaux privés hors du dépôt.
 
-Les chemins et ports sont relus dans `%LOCALAPPDATA%\Rustler-G29\ports-v5.json`. Les anciens programmes reconnus et la table de partitions de la station sont sauvegardés dans `%LOCALAPPDATA%\Rustler-G29\Sauvegardes` avant remplacement. Les nouvelles sauvegardes de programmes excluent le secteur d’appairage. Pour le [passage depuis la V5.2](appairage.md#passage-du-banc-v52-au-kit-autonome), un résidu identifié dans une sauvegarde antérieure au mode autonome est copié séparément dans `Avant-V8-D1.bin` ou `Avant-V8-S3.bin`. Ces copies précèdent l’écriture de la paire. La table de partitions, le chargeur de démarrage de la S3 et sa NVS sont conservés. Une bascule Sport/Race seule réécrit uniquement les deux secteurs réservés.
-
-Le fichier privé rc_pairing_local.hpp reste sur le PC. Les binaires fournis n’embarquent aucune clé personnelle. Les deux cartes stockent néanmoins les clés en clair dans leur flash pour pouvoir redémarrer seules. Le D1 utilise le secteur 0x48000. La station réserve les derniers 4 Kio de la partition d’application factory commençant à 0x10000. Un enregistrement de 64 octets contient la signature RC6PAIR1, les MAC station et voiture, le canal, les clés PMK et LMK, le mode à l’octet 53 (0 Race, 1 Sport), six octets nuls et le CRC32 sur les 60 premiers octets. Le CRC détecte les erreurs de copie. Il n’assure pas le secret. Les deux fichiers .bin seuls ne provisionnent pas les cartes.
-
-## Compiler et vérifier
-
-Les commandes de compilation, les tests hors ligne et les résultats des essais sur le Rustler figurent dans [le guide de validation](validation.md).
+[Compiler et vérifier les cibles](validation.md) · [Installer sur le banc](../README.md#installation)
 
 ## Références techniques
 
