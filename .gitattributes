@@ -2,6 +2,7 @@
 *.cmd -text
 *.bin binary
 *.png binary
+*.jpg binary
 *.pdf binary
 *.stl binary
 *.step -text

@@ -4,11 +4,11 @@ Le G29 en USB natif pilote la station ESP32-S3 N16R8. Celle-ci communique avec l
 
 [Guide de démarrage](../README.md) · [Schéma de câblage](brochage.pdf) · [Appairage](appairage.md) · [Menus CYD](ecran.md)
 
-Le logiciel ne mesure ni le régime, ni le profil du variateur, ni la tension des batteries. La 3S vidéo de la [tour B](../hardware/vehicle/tour_b/README.md) reste indépendante de la 2S de traction. La LED du D1 indique la sélection du logiciel. La LED du XL-5 indique son propre état.
+Le logiciel ne mesure ni le régime, ni le profil du variateur, ni la tension des batteries. La 3S vidéo de la [B2 Mini](../hardware/vehicle/b2_mini/README.md) reste indépendante de la 2S de traction. La LED du D1 indique la sélection du logiciel. La LED du XL-5 indique son propre état.
 
 ## Du châssis au volant
 
-Le D1 lit le LSM6DSOX à l’adresse 0x6A. Les entrées SDA et SCL sont D2/GPIO4 et D1/GPIO5. Les axes du capteur sont X vers l’avant, Y vers la gauche et Z vers le haut. Dans la [CAO de la tour](../hardware/vehicle/tour_b/README.md#sens-du-montage), ces trois directions correspondent à −Y, +X et +Z. Les mesures d’accélération et de rotation sont stockées par paires dans la FIFO à 208 Hz. Les échelles sont ±16 g et ±2 000 °/s. Les lectures à 400 kHz se font en dehors des impulsions de direction et de traction. La vérification d’identité, des tags et du compteur FIFO permet de rejeter les lectures incohérentes.
+Le D1 lit le LSM6DSOX à l’adresse 0x6A. Les entrées SDA et SCL sont D2/GPIO4 et D1/GPIO5. Les axes du capteur sont X vers l’avant, Y vers la gauche et Z vers le haut. Dans la [CAO de la B2 Mini](../hardware/vehicle/b2_mini/README.md#sens-du-montage), ces trois directions correspondent à −Y, +X et +Z. Les mesures d’accélération et de rotation sont stockées par paires dans la FIFO à 208 Hz. Les échelles sont ±16 g et ±2 000 °/s. Les lectures à 400 kHz se font en dehors des impulsions de direction et de traction. La vérification d’identité, des tags et du compteur FIFO permet de rejeter les lectures incohérentes.
 
 Au démarrage, 416 échantillons stables à plat et désarmé fixent le biais du gyroscope et la verticale. Le filtre se stabilise sur 42 échantillons supplémentaires. Ce zéro est refait à chaque démarrage en RAM. Il ne remplace pas un étalonnage six faces. La verticale est suivie avec les vitesses de rotation et corrigée lentement près du repos. La gravité estimée est soustraite puis les six composantes sont filtrées à 12 Hz avant transmission.
 

@@ -7,7 +7,7 @@
 
 Pilote un **Traxxas Rustler 4×4** avec le volant, les pédales et les palettes d’un **Logitech G29**. La station ESP32-S3 lit le volant en USB et communique avec le D1 mini Pro de la voiture en ESP-NOW. Le mouvement du châssis module le retour de force. Tu peux régler les effets sur le CYD avec les boutons du G29, sans ordinateur et sans reflasher.
 
-**[Télécharger le kit complet](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip)** · [Brochage A4](docs/brochage.pdf) · [Tour B et socle M2](hardware/vehicle/tour_b/README.md) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Réglages FFB](#retour-de-force-et-profils-cyd) · [Diagnostic](#diagnostic-rapide) · [Essais](docs/validation.md)
+**[Télécharger le kit complet](https://github.com/boidinaudition-code/RC-Car-FFB-Controller/archive/refs/heads/main.zip)** · [Brochage A4](docs/brochage.pdf) · [B2 Mini et socle M2](hardware/vehicle/b2_mini/README.md) · [Installation](#installation) · [Commandes](#commandes-du-g29) · [Réglages FFB](#retour-de-force-et-profils-cyd) · [Diagnostic](#diagnostic-rapide) · [Essais](docs/validation.md)
 
 > **État du prototype**
 >
@@ -43,15 +43,17 @@ flowchart LR
 | Capteur | Adafruit LSM6DSOX 4438, adresse `0x6A` | Accélérations et rotations à 208 Hz. Le capteur agit sur le retour de force, jamais sur la direction. |
 | Traction | Traxxas XL-5 3018R, servo d’origine, LiPo 2S 7,4 V | Le BEC du XL-5 alimente le servo. Un convertisseur MP1584EN séparé alimente le D1. |
 
-## Tour B et vidéo FPV
+## B2 Mini et vidéo FPV
 
-[**Télécharger les pièces STEP et STL**](hardware/vehicle/tour_b/Rustler-Tour-B-M2.zip) · [Notice illustrée](hardware/vehicle/tour_b/Rustler-Guide-B.pdf) · [Socle 07 seul](hardware/vehicle/socle/pieces/07_Socle_M2.stl) · [Montage et visserie](hardware/vehicle/tour_b/README.md)
+[**Guide de montage et visserie**](hardware/vehicle/b2_mini/README.md) · [Kit STEP et STL](hardware/vehicle/b2_mini/Rustler-B2-Mini-STEP-STL.zip) · [Notice illustrée en cinq planches](hardware/vehicle/b2_mini/Rustler-B2-Mini.pdf) · [Socle 07](hardware/vehicle/b2_mini/STL/07_Socle_M2.stl)
 
-[![Tour B sur le socle avec ses deux supports Avatar et la patte SMA de l’ESP](hardware/vehicle/tour_b/Rustler-Tour-B.png)](hardware/vehicle/tour_b/README.md)
+[![B2 Mini, position du GM3 entre les longerons et comparaison des hauteurs](hardware/vehicle/b2_mini/Rustler-B2-Mini.png)](hardware/vehicle/b2_mini/README.md)
 
-Le socle se fixe sur deux oreilles **transversales espacées de 44 mm**. Le BEC 5 V est à l’avant et l’IMU à l’arrière. Les étages supérieurs portent le D1 mini Pro, le Moonlight avec son ventilateur centré de 25 × 25 × 9 mm et le GM3 V2. La tour est contrôlée en CAO. La course de la caméra, l’ouverture de la coque et le refroidissement restent à vérifier sur la voiture.
+La **B2 Mini** recule l’axe vidéo de **20 mm**. Son pont amovible place le GM3 V2-20 entre les bras du renfort 6719. Le Moonlight, son ventilateur centré de 25 × 25 × 9 mm et les trois antennes se logent sous la coque dans le modèle. Le socle 07 reste en place sur les deux fixations transversales espacées de 44 mm, BEC 5 V à l’avant et IMU à l’arrière. Prévois dix inserts M2 de Ø extérieur 3,5 × 4 mm, dont six à poser si le socle est déjà équipé.
 
-Pour remplacer le socle à petits avant-trous, réimprime uniquement **07**. Teste d’abord le logement Ø 3,2 sur l’éprouvette. Le montage complet demande 18 inserts M2 de Ø extérieur 3,5 × 4 mm, dont quatre pour le socle. Les [plans de la station](hardware/README.md) restent indépendants de la tour.
+**Commence par les [trois outils de contrôle](hardware/vehicle/b2_mini/README.md#mesures-avant-impression).** Le jeu latéral estimé est de 0,5 mm par côté. Essaie d’abord Z41 avec deux cales de 5 mm, ou plus haut si les mesures l’imposent. À Z36 sans cale, les coins avant de la nacelle risquent de toucher le renfort. Valide les dégagements sur la voiture avant de réduire les cales ou de découper le pare-brise. Conserve le renfort intact.
+
+Les [plans de la station](hardware/README.md) et la [notice de l’ancienne tour B](hardware/vehicle/tour_b/README.md) restent disponibles.
 
 ## Branchement
 

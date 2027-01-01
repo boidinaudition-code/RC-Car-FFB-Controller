@@ -14,7 +14,7 @@ Le tableau distingue ce qui a été observé sur le véhicule, ce que reproduise
 | Direction | Mouvement à 1 450 et 1 550 µs, avec 1 450 µs vers la gauche. Butées relevées à 1 100 et 1 900 µs. | Neutre 1 500 µs. Les deux sens et les fins de course sont propres à ce châssis. |
 | XL-5 et moteur | Le contact du fil de signal a été rétabli. Neutre accepté à 1 500 µs. Vers 1 550 µs, la LED s’éteint. Vers 1 600 µs, les roues libres tournent lentement vers l’avant et s’arrêtent au relâchement. | Vérifier le connecteur avant de modifier les consignes. Un BEC à 6 V ne prouve pas que le signal arrive au variateur. Ces seuils ont été observés à vide. |
 | G29, ressort seul | Le réglage à 59 % a donné un ressenti satisfaisant au banc. | P2 isole le ressort. Ses paliers 55 et 60 % encadrent ce repère. Le test ne valide ni le mélange IMU ni le couple à 100 %. |
-| Premier étage | La photo du montage montre le BEC à l’avant et l’IMU à l’arrière. Les deux fixations au châssis sont transversales. | Utiliser le [socle 07](../hardware/vehicle/tour_b/README.md) et contrôler le sens des axes du capteur après remontage. |
+| Premier étage | La photo du montage montre le BEC à l’avant et l’IMU à l’arrière. Les deux fixations au châssis sont transversales. | Utiliser le [socle 07](../hardware/vehicle/b2_mini/README.md#sens-du-montage) et contrôler le sens des axes du capteur après remontage. |
 
 ## Vérifications automatisées
 
@@ -40,15 +40,48 @@ sh tests/verify.sh
 | [Radio et voiture](../tests/test_radio.cpp) | 24 scénarios incluant neutre, sens, STOP, coupures, changement de profil et de gain, lacet et bosses. Le signal est vérifié sur GPIO simulés. |
 | [Menus](../tests/test_tuning_menu.cpp), [mémoire](../tests/test_tuning_store.cpp) et [écran](../station/firmware/dashboard-cyd/tests/ecran.cpp) | Boutons, crans, annulation, aller-retour UART, comparaison des pixels des quatre titres, rendu partiel, perte d’écran, écriture désarmée, erreurs et relecture NVS. |
 | [Cohérence](../tests/test_coherence.py) | Contrats identiques entre les deux environnements de compilation, inventaire des images, liens relatifs et ancres des guides. |
-| [Kit mécanique](../tests/test_tour_b.py) | Intégrité du ZIP, correspondance avec les fichiers séparés, 16 couples STEP/STL et diamètre des 18 logements sur les cinq tailles de perçage. |
+| [B2 Mini](../tests/test_b2_mini.py) | 36 fichiers du ZIP identiques aux exports séparés, 16 paires STEP/STL, deux assemblages STEP, dix logements Ø 3,2 × 5,2, pont de 47 et sept épaisseurs de cales. |
+| [Ancienne tour B](../tests/test_tour_b.py) | Intégrité du ZIP, correspondance avec les fichiers séparés, 16 couples STEP/STL et diamètre des 18 logements sur les cinq tailles de perçage. |
 
 Le scénario `imu_menu` commence sur P1, passe sur P2, règle 55 % puis confirme 60 % pendant l’armement. Il obtient les limites numériques 1, 140 et 153 sur 255, puis lit le gain enregistré après désarmement. Les [résultats du modèle](technique.md) précisent le profil de mesure employé pour isoler les effets de l’IMU.
 
-Le 31 décembre 2026, la suite locale a réussi les 75 tests Python, les deux tests CTest (station et USB), les essais du capteur, de la mémoire, des menus et du CYD ainsi que les 24 scénarios radio. Le test des quatre titres détecte le défaut avec l’ancien bandeau et passe avec le nouveau. Les [captures](ecran.md#navigation) sont issues du rendu simulé.
+Le 1er janvier 2027, la suite locale a réussi les 78 tests Python, dont les trois contrôles de la B2 Mini, les deux tests CTest (station et USB), les essais du capteur, de la mémoire, des menus et du CYD ainsi que les 24 scénarios radio. Les empreintes des quatre images de distribution sont inchangées. Le test des quatre titres détecte le défaut avec l’ancien bandeau et passe avec le nouveau. Les [captures](ecran.md#navigation) sont issues du rendu simulé.
 
 La [migration V5.2 vers V8](appairage.md#passage-du-banc-v52-au-kit-autonome) a également été rejouée avec les binaires distribués du D1 V5.2 et de la station V5. Les mémoires, les anciennes données du secteur, les ports et l’appairage étaient simulés. Le lanceur initial a reproduit le refus du secteur D1. Avec les sauvegardes correspondantes, le nouveau lanceur a terminé la mise à jour en Sport et en Race, puis une seconde exécution sans écriture. Les tests incluent aussi les sauvegardes absentes ou altérées, les paires différentes et la reprise après la première écriture. La migration sur les cartes physiques reste à confirmer.
 
-### Tour B et socle M2
+### B2 Mini
+
+Le [guide de montage](../hardware/vehicle/b2_mini/README.md) détaille les mesures et la pose du pont. Pour rejouer le [contrôle CAO](../hardware/vehicle/b2_mini/verifier.py) depuis la racine, installer les [dépendances mécaniques](../hardware/README.md#régénérer-et-contrôler-les-pièces) puis lancer la commande suivante.
+
+```sh
+python hardware/vehicle/b2_mini/verifier.py
+```
+
+Le 1er janvier 2027, le réimport avec CadQuery 2.7.0 a confirmé les seize STEP unitaires et les maillages STL fermés avec un écart de volume maximal de **0,0291 %** pour un seuil de 0,1 %. Les deux soustractions entre le socle 07 et le [socle de référence](../hardware/vehicle/socle/pieces/07_Socle_M2.step) ne laissent aucun volume résiduel mesurable.
+
+| Contrôle statique | [Z41 avec deux cales de 5](../hardware/vehicle/b2_mini/Assemblages/Rustler-B2-Z41.step) | [Z36 sans cale](../hardware/vehicle/b2_mini/Assemblages/Rustler-B2-Z36.step) |
+|---|---:|---:|
+| Solides valides dans le STEP | 38 | 36 |
+| Gabarit GM3 au plus près du renfort estimé | 0,5 mm | 0,5 mm avec coins dégagés |
+| Ventilateur au plus près du pont | 1,3 mm | 1,3 mm |
+| Ventilateur au plus près du gabarit GM3 | 10,7 mm | 5,7 mm |
+
+Lors de la conception, l’essai séparé avec un gabarit rectangulaire plein à Z36 a montré **154,8 mm³ d’interférence avec les plots avant**. Le STEP Z36 suppose les coins dégagés sur 5 mm. Les essais de dépose par positions successives ont porté sur le recul du pont de 0 à 4 mm puis son levage, et sur la coque seule de 0 à 12 mm puis son levage. La [notice du kit](../hardware/vehicle/b2_mini/LIRE-MOI.txt) précise leur portée. Le vérificateur ci-dessus contrôle les positions assemblées uniquement.
+
+#### Relevés sur la voiture
+
+À compléter sur la voiture avant de retenir la position la plus basse. L’armature et le pare-brise sont estimés. Les attaches 6720, la flexion, les fils et les mouvements combinés de la nacelle peuvent imposer davantage de jeu.
+
+| Relevé ou essai | Repère pour la vérification | Résultat réel |
+|---|---|---|
+| Largeur minimale entre longerons | Jauge 47/48 sur toute la longueur, contrôle du centrage | À mesurer |
+| Hauteur P des plots et dégagement d sous les coins | Plus grand P depuis le dessus de 07, plus petit d entre les deux coins | À mesurer |
+| Cales et vis du GM3 | [Calcul de la hauteur](../hardware/vehicle/b2_mini/README.md#choix-des-cales), engagement utile des quatre vis | À déterminer |
+| Montage et dépose | Pont, verrouillage de coque, vis, dégagement des câbles et des trois antennes | À essayer hors tension |
+| Mouvement et visibilité | Braquage, compression, angles combinés, autotest du GM3 et champ de vision | À vérifier |
+| Température et portée | Température du Moonlight à l’arrêt, portée vidéo coque fermée et portée ESP avec puis sans vidéo | À vérifier |
+
+### Ancienne tour B et socle M2
 
 Le contrôle CAO complet s’exécute séparément de la simulation. Installer les [dépendances mécaniques](../hardware/README.md#régénérer-et-contrôler-les-pièces) puis lancer la commande suivante depuis la racine.
 

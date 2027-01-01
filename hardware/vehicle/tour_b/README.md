@@ -1,8 +1,10 @@
 # Tour B du Rustler 4×4
 
+> **Ancienne version.** Pour le pont encastré entre les longerons, utiliser le [guide B2 Mini](../b2_mini/README.md). Seul le socle 07 est commun. La numérotation des autres pièces et la visserie de cette page s’appliquent à la tour B.
+
 [Kit STEP et STL](Rustler-Tour-B-M2.zip) · [Guide illustré de 5 pages](Rustler-Guide-B.pdf) · [Socle 07 en STL](../socle/pieces/07_Socle_M2.stl) · [Socle 07 en STEP](../socle/pieces/07_Socle_M2.step) · [Modèle paramétrique](modele.py)
 
-**Si la tour est déjà imprimée, seul le socle 07 change.** Les quatre anciens avant-trous de 2,5 mm étaient trop petits pour les inserts retenus. Les pièces 01 à 06 restent compatibles. Commencer par l’éprouvette 00 avant de poser les inserts au fer.
+**Pour corriger le premier tirage de la tour B, remplacer le socle par la pièce 07.** Les quatre anciens avant-trous de 2,5 mm étaient trop petits pour les inserts retenus. Les pièces 01 à 06 restent compatibles. Commencer par l’éprouvette 00 avant de poser les inserts au fer.
 
 ![Socle, tour assemblée, vue éclatée et détail des supports du Moonlight et des antennes](Rustler-Tour-B.png)
 

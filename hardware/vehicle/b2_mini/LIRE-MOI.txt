@@ -1,0 +1,140 @@
+TRAXXAS RUSTLER 4×4     /     B2 MINI     /     PROTOTYPE D’AJUSTEMENT
+GM3 V2-20, VTX Moonlight et ventilateur centré de 25 × 25 × 9 mm
+Cotes en millimètres. Lire les cinq planches du PDF avant la première impression.
+
+01   L’ORDRE DES ESSAIS
+
+1. Imprimer d’abord les trois pièces 00 du dossier Reglage/STL, à 100 %.
+   Éliminer la bordure et contrôler les cotes imprimées au pied à coulisse.
+   Les jeux latéraux calculés ne sont que de 0,50 mm par côté.
+
+2. Enlever la carrosserie. Essayer la jauge sous le pare-brise entre les faces
+   droites des bras, sur la longueur occupée par le GM3. L’extrémité à un trou
+   mesure 47 mm, celle à deux trous 48 mm. Si 47 mm ne passent pas librement,
+   ne pas forcer. La zone des deux plots avant est plus étroite et se contrôle
+   en hauteur. Vérifier également l’entraxe des fixations et le centrage.
+
+3. Poser les deux pieds de la nacelle sur un plan. Mesurer ce qui passe sous les
+   deux extrémités avant en regard des plots du renfort. Sur le peigne, le nombre
+   de petits trous en face d’une lame donne son épaisseur, de 1 à 5 mm.
+   Si le corps de la jauge gêne, utiliser des cales d’épaisseur ou mesurer au
+   pied à coulisse. Retenir la plus petite valeur, sans soulever la nacelle.
+   Contrôler aussi les extrémités des silentblocs et le moteur central.
+
+4. Coque verrouillée, relever la hauteur maximale P des deux plots avant du 6719
+   depuis le plan des quatre inserts du socle. Le modèle prend P = 40,45.
+   Pour une marge verticale de 0,55 et un dégagement mesuré d, choisir une cale
+   par pied d’épaisseur au moins égale à P + 0,55 − d − 36. Arrondir au-dessus,
+   au réglage disponible. La formule traite uniquement les deux plots avant.
+   En cas de flexion, retenir plus de jeu. Aucun appui permanent sur le renfort.
+
+5. Monter d’abord avec deux cales de 5 mm ou davantage si le relevé l’impose.
+   Descendre uniquement après contrôle avec la vraie carrosserie et le GM3.
+   Si le corps, un bras, le faisceau ou un silentbloc touche, remonter la nacelle.
+   Les cales 7 et 10 servent de repli. Employer deux cales de même épaisseur.
+   Si Z36 est retenu, enlever les deux cales et adapter les quatre vis du GM3.
+
+02   CONTENU DU KIT
+
+Les STEP et les STL individuels sont placés sur le plan d’impression. Le pont est
+retourné pour imprimer les crochets vers le haut. Les STEP dans Assemblages sont
+des maquettes de contrôle à l’échelle 1, avec des volumes d’équipements simplifiés.
+Ne pas imprimer ces assemblages complets. Les dossiers STL et STEP se correspondent.
+
+  • Rustler-B2-Z41.step   Deux cales de 5. Gabarit GM3 rectangulaire 47 × 46 × 61,5.
+  • Rustler-B2-Z36.step   Sans cale. Sous Z41, la simulation réserve un corps
+    central large de 34 et deux pieds de 7 × 15,4, centrés en X = ±20 et Y = 20.
+    Le reste des coins est supposé libre sur 5 de hauteur. Ce dégagement doit
+    être relevé en vrai. L’enveloppe pleine à Z36 traverse les deux plots.
+    La hauteur seule ne suffit pas si le bas réel dépasse du volume réservé.
+
+  • 01_Plateau_ESP             1 exemplaire, passe-cloison SMA à droite.
+  • 02_Berceau_Moonlight       1 exemplaire, deux rails et inserts arrière.
+  • 03_Pont_GM3                1 exemplaire, deux crochets à l’avant.
+  • 04_Cale_..._x2             Choisir une épaisseur et imprimer deux exemplaires
+                               du même fichier. Chaque fichier contient une cale.
+  • 05_Clip_Avatar_D et G      1 de chaque, TPU conseillé. D et G vus du conducteur.
+  • 07_Socle_M2                Réutiliser le socle de la tour B s’il est déjà posé.
+                               Sinon, imprimer 1 exemplaire. BEC devant, IMU derrière.
+
+Les anciens ponts et anciennes entretoises de la tour B ne sont pas utilisés.
+Conserver les tunnels et les trous dégagés. Vérifier les surplombs dans le
+trancheur, notamment les retours du berceau et les bras arrière. Retirer tout
+support dans les rainures et tester le coulissement avant de monter les cartes.
+La languette de chaque crochet mesure 3 mm d’épaisseur. La rainure fait 3,8 mm.
+Les pièces sollicitées et exposées à la chaleur nécessitent un matériau adapté.
+L’impression, le fluage et la tenue aux chocs restent à valider sur la voiture.
+
+03   INSERTS, VIS ET MONTAGE
+
+Les inserts M2 du projet font Ø 3,5 × 4. Les logements de pose sont prévus à
+Ø 3,2 sur 5,2 de profondeur. Valider d’abord sur 00_Eprouvette, série de 3,0 à
+3,4 par pas de 0,1 du côté à méplat vers l’extrémité arrondie. Le diamètre
+dépend de la pièce et de l’impression. Poser les inserts à chaud hors électronique.
+Les trous de passage courants font Ø 2,4. Les vis du matériel CADDX demandent
+un contrôle de profondeur avant serrage.
+
+  07     Quatre inserts sur le socle, déjà présents si on le réutilise.
+  01     Quatre inserts sous les appuis du berceau, posés par le haut.
+  02     Deux inserts verticaux en bout de rails, également posés par le haut.
+         Total 10 inserts, dont 6 nouveaux si les quatre du socle sont en place.
+
+A. Fixer la platine 01 sur les quatre plots de 07 avec quatre M2 × 6 à tête
+   fraisée 90° affleurante. Contrôler la portée et l’absence de dépassement.
+   Positionner le D1 en travers à l’avant. Prévoir des liens par les fentes.
+B. Engager le VTX ventilé dans 02 par l’arrière, ventilateur au-dessus.
+   Le fixer par dessous avant d’accoupler 02 à 01. Le perçage retenu est
+   20 × 20. Épaisseur de passage 3. Utiliser quatre vis M2 avec la longueur
+   d’engagement autorisée par le VTX. Les têtes vont dans les dégagements de 01.
+C. Fixer 02 sur 01. Prévoir deux M2 × 8 devant, deux M2 × 10 derrière avec
+   les clips 05 de 3 mm sous les têtes. Contrôler la prise de filet en tenant
+   compte de la compression éventuelle du TPU. Immobiliser les clips et vérifier
+   qu’ils ne pivotent pas. Les tiges sont supposées de Ø 4. Ne pas tirer sur
+   les IPEX. Garder les fils hors du ventilateur et des rails.
+D. Le passe-cloison SMA ou RP-SMA entre par le perçage de 6,6 dans la patte
+   d’épaisseur 2,4. Le fouet est réservé sur 110 depuis l’écrou, avec Ø 10 supposé.
+   Vérifier le flanc droit avec le servo, la batterie principale et la 3S vidéo.
+E. Fixer le GM3 sur le pont 03 par dessous, entraxes 41 × 8,5. Conserver les
+   silentblocs. Les quatre logements sous tête font Ø 4,2 × 2,1. Vérifier les
+   têtes des vis, Ø 3,8 × 2 visé. L’épaisseur traversée sous la nacelle vaut
+   1,9 + épaisseur de cale. Ajouter uniquement la prise de filet utile mesurée
+   sur le GM3. À chaque changement de cales, adapter la longueur des vis.
+F. Avec la coque en place, présenter le pont 4 mm en arrière. Le descendre,
+   l’avancer de 4 mm pour engager les deux crochets, puis verrouiller les deux
+   M2 × 8 arrière depuis le dessus. Pour déposer, faire l’inverse. Laisser du
+   mou au câble caméra et aux liaisons du GM3. Débrancher ce qui empêcherait
+   leur passage avant de retirer la carrosserie.
+
+04   OUVERTURE DE CARROSSERIE ET LIMITES
+
+Origine au milieu des quatre inserts du socle, dessus des plots à Z0. X positif
+à gauche, Y vers l’arrière. Recul vidéo +20. Appuis du châssis transversaux
+espacés de 44. Renfort estimé à partir de l’éclaté et des photos, centré sur
+X0, axe avant en Y6 et Z37. L’ouverture modélisée couvre, en projection, de
+Y −2,5 au centre avant à Y +60 derrière. Largeur maximale 52. Pans avant de
+X ±17,5 à Y −2,5 jusqu’à X ±26 à Y +1. Angles arrondis de rayon 2,4 en plan.
+La projection ne correspond pas à la longueur de surface du pare-brise incliné.
+Démonter la coque et repérer les rondelles, les pattes et les bras avant toute
+coupe. Conserver les fixations et le renfort. Ajuster progressivement sur le
+véhicule. La photo ne permet pas de produire un patron de découpe fiable.
+
+Contrôles numériques réalisés
+  • Réimport des deux STEP d’assemblage, 36 et 38 solides valides.
+  • Contrôle des pièces unitaires, réimport STEP et vérification des maillages STL.
+  • Contrôle des volumes statiques de chaque configuration hors contact entre
+    les deux références simplifiées de carrosserie. Vérification de l’accès aux vis.
+  • Essais du pont vers l’arrière de 0 à 4 par pas de 0,5 puis levage par étapes
+    jusqu’à 52. Essais de recul de coque de 0 à 12 par pas de 2 puis levage
+    par étapes. Contrôles discrets sur les principaux volumes exposés.
+  • Le premier essai à Z41 ne donne que 0,5 de jeu théorique par côté.
+    Un gabarit GM3 rectangulaire plein à Z36 présente un chevauchement avec
+    les plots du 6719. La version sans cale dépend du dégagement réel des coins.
+
+Ces vérifications ne couvrent pas les positions combinées du GM3, les fils, les
+attaches 6720, les flancs réels, la flexion, les vibrations et les chocs. Vérifier
+hors tension le passage des bras et des câbles sans forcer les moteurs. Contrôler
+ensuite l’autotest. Surveiller la température du Moonlight à l’arrêt et tester la
+portée vidéo et ESP avec carrosserie fermée avant roulage. Les deux antennes
+vidéo doivent être raccordées avant d’alimenter le VTX.
+
+Références disponibles dans le PDF du kit.
