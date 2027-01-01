@@ -1,4 +1,4 @@
-# Rustler 4×4 au volant du Logitech G29
+# Contrôler une voiture RC avec un volant à retour de force
 
 [![Rustler V11 · Commandes du G29 vers la voiture, mesures de l’IMU vers le volant](docs/rustler.svg)](docs/technique.md)
 
